@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: inventra-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: INVENTRA_CORS_ORIGINS
+        sync: false
