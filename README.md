@@ -1,18 +1,70 @@
 # INVENTRA
 
-Inventory intelligence and working-capital optimisation research prototype.
+**Inventory intelligence and working-capital decision support under demand uncertainty.**
 
-## Current capabilities
+INVENTRA is a research prototype for exploring how demand forecasts, replenishment lead times, service targets and limited working capital interact in a single-product inventory system.
+
+> **Research status:** prototype, not a validated commercial optimisation system. Simulated outcomes depend on user-entered assumptions and should not be interpreted as observed savings or guaranteed recommendations.
+
+## Application
 
 - CSV and Excel sales-history upload
 - User-selected date, product and quantity columns
-- Product-level daily demand aggregation, with zero days inserted only inside the observed date range
-- Demand profile and visualisations
-- Chronological 80/20 forecasting benchmark: historical average, 7-day moving average and exponential smoothing
-- Cash-constrained lost-sales inventory simulation
+- Product-level daily demand aggregation, with zero-sales days inserted only inside the observed date range
+- Demand distribution, time-series and weekday analytics
+- Chronological forecasting benchmark: historical average, 7-day moving average and simple exponential smoothing
+- Cash-funded replenishment simulation with lost sales and fixed supplier lead time
 - Candidate safety-stock comparison across forecasting methods
 - Service-level constrained policy selection
-- CSV export of policy comparison
+- Validation policy frontier and CSV export
+
+## Research evaluation design
+
+The inventory optimiser uses a three-way chronological split:
+
+1. **Development period (first 60%)**: provides the demand history used to construct candidate policies.
+2. **Validation period (next 20%)**: compares candidate forecast-method and safety-stock combinations and selects one policy.
+3. **Final holdout (last 20%)**: evaluates the frozen selected policy. It is not used to select the policy.
+
+The selected method and safety-stock level are carried into the final holdout without re-optimising the policy. This reduces the direct selection bias that occurs when the same observations are used both to select and report the best policy.
+
+The holdout is still only one historical period. Repeatedly changing assumptions after inspecting its results turns it into another validation set. Stronger empirical evaluation should use rolling-origin testing across multiple forecast origins, multiple products and alternative demand regimes.
+
+## Model outline
+
+The simulator represents a single product with daily demand, lost sales, cash-funded procurement, a fixed lead time and per-unit daily holding costs.
+
+For each day:
+
+- Sales are limited by available inventory.
+- Unfilled demand is recorded as lost sales.
+- Replenishment is based on a forecast protection-period demand target plus a candidate safety-stock buffer.
+- Orders are constrained by available cash and are not placed if they cannot arrive before the end of the evaluation horizon.
+- Remaining inventory is assigned a user-specified terminal recovery value.
+
+The candidate policy is selected on validation data subject to the requested fill-rate target. If no candidate meets that target, the engine selects the highest-fill candidate, breaking ties by terminal wealth.
+
+## Important assumptions and limitations
+
+The Online Retail transaction dataset does not contain verified stock on hand, unconstrained demand, supplier lead times, procurement costs, actual stockouts or inventory availability. The optimiser therefore requires user-supplied assumptions for those variables.
+
+Current model scope:
+
+- One product at a time
+- Lost sales rather than backorders
+- Fixed supplier lead time
+- Deterministic forecast-based replenishment
+- Cash-paid procurement
+- Fixed selling price, unit cost and daily holding cost
+- User-defined terminal recovery rate for remaining on-hand inventory
+
+Not currently represented: multiple interacting products, supplier capacity, minimum order quantities, stochastic lead times, trade credit, returns, taxes, variable pricing, perishability, or endogenous information acquisition.
+
+Forecast errors can be dominated by rare bulk transactions and abrupt changes in demand. A good result for one product or time window is not evidence of general model superiority.
+
+## Data source
+
+The research dataset used in the initial experiments is the [UCI Online Retail dataset](https://archive.ics.uci.edu/dataset/352/online+retail), containing transaction records from a UK-based online retailer. The dataset is historical and should not be treated as a representative sample of all retail businesses.
 
 ## Run locally
 
@@ -21,14 +73,16 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Model assumptions and limitations
+## Testing
 
-The uploaded sales dataset does not reveal true unconstrained demand, stock on hand, supplier lead time, procurement cost, actual stockouts or inventory availability. Those values must be supplied by the user or treated as explicit assumptions.
+The inventory engine has unit tests for core accounting behaviour, lead-time handling, policy selection and invalid inputs. GitHub Actions runs the tests and compiles the application and engine on pushes to `main`.
 
-The simulator models a single product, lost sales, cash-paid procurement, a fixed lead time, per-unit daily holding costs and terminal recovery of remaining on-hand inventory. It does not currently model taxes, returns, variable pricing, supplier capacity, minimum order quantities, credit terms, multiple products or stochastic lead times.
-
-The displayed best-performing policy is selected from a finite candidate grid using the same evaluation period on which its performance is reported. This creates selection bias and makes it a retrospective comparison, not an independent future recommendation. A proper research evaluation should use chronological training, validation for policy selection, and an untouched final holdout for reporting. It is not a proof of global optimality and is not a validated claim of real-world savings.
+```bash
+python -m pip install numpy pandas pytest
+python -m compileall -q app.py inventra_engine.py
+python -m pytest -q
+```
 
 ## Research integrity
 
-INVENTRA is a research prototype. Report assumptions, benchmark methods, data limitations and out-of-sample results. Do not describe simulated stockouts or profits as observed business outcomes.
+Report all assumptions, data-cleaning decisions, forecast benchmarks, validation rules and out-of-sample results. Distinguish observed sales from latent demand, and simulated stockouts from recorded stockouts. Do not claim global optimality, causal impact or real-world savings from this prototype.
