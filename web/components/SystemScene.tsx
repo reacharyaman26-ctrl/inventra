@@ -5,7 +5,7 @@ import * as THREE from 'three';
 type Props={mode:string;onMode:(mode:string)=>void};
 const nodes=[{name:'DEMAND',mode:'Demand',p:[0,2.0,0] as [number,number,number],color:0xc8f27a},{name:'CAPITAL',mode:'Capital',p:[1.8,0,0.4] as [number,number,number],color:0x74c9a0},{name:'INVENTORY',mode:'Inventory',p:[0,-1.8,0.6] as [number,number,number],color:0x91a8ff},{name:'RISK',mode:'Risk',p:[-1.8,0,-0.3] as [number,number,number],color:0xe7a96d}];
 export default function SystemScene({mode,onMode}:Props){
- const host=useRef<HTMLDivElement>(null);
+ const host=useRef<HTMLDivElement>(null);\n const modeRef=useRef(mode);modeRef.current=mode;
  useEffect(()=>{
   const el=host.current;if(!el)return;
   const scene=new THREE.Scene();
@@ -34,7 +34,7 @@ export default function SystemScene({mode,onMode}:Props){
   el.addEventListener('pointerdown',pointerDown);el.addEventListener('pointermove',pointerMove);el.addEventListener('pointerup',pointerUp);el.addEventListener('pointercancel',pointerUp);
   const resize=new ResizeObserver(()=>{if(!el.clientWidth||!el.clientHeight)return;camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight);});resize.observe(el);
   const clock=new THREE.Clock();
-  const animate=()=>{frame=requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!down){ry+=.0018;rx+=(0-rx)*.012;}group.rotation.set(rx,ry,0);core.rotation.y=t*.12;wire.rotation.y=-t*.08;knot.rotation.x=t*.2;knot.rotation.y=t*.28;particles.rotation.y=-t*.012;nodeObjects.forEach((o,i)=>{o.scale.setScalar(1+Math.sin(t*1.6+i)*.12);});renderer.render(scene,camera);};animate();
+  const animate=()=>{frame=requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!down){ry+=.0018;rx+=(0-rx)*.012;}group.rotation.set(rx,ry,0);core.rotation.y=t*.12;wire.rotation.y=-t*.08;knot.rotation.x=t*.2;knot.rotation.y=t*.28;particles.rotation.y=-t*.012;nodeObjects.forEach((o,i)=>{const focused=nodes[i].mode===modeRef.current;o.scale.setScalar((focused?1.65:1)+Math.sin(t*1.6+i)*.12);const material=o.material as THREE.MeshStandardMaterial;material.emissiveIntensity=focused?2.8:1.1;});renderer.render(scene,camera);};animate();
   return()=>{cancelAnimationFrame(frame);resize.disconnect();el.removeEventListener('pointerdown',pointerDown);el.removeEventListener('pointermove',pointerMove);el.removeEventListener('pointerup',pointerUp);el.removeEventListener('pointercancel',pointerUp);scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Points||o instanceof THREE.Line){o.geometry.dispose();const m=o.material;if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}});renderer.dispose();renderer.domElement.remove();};
  },[]);
  return <div className="scene-wrap">
