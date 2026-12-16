@@ -107,7 +107,7 @@ async def analyze(
         raise HTTPException(status_code=400, detail="At least 25 calendar observations are required for model validation.")
     initial_window = max(20, min(int(len(daily) * 0.6), len(daily) - 5))
     scores, predictions = rolling_origin_backtest(daily.to_numpy(), initial_window=initial_window, step=1)
-    scores = scores.replace({np.nan: None}).to_dict(orient="records")
+    scores = __import__("json").loads(scores.to_json(orient="records"))
     series = [{"day": d.strftime("%Y-%m-%d"), "demand": float(v), "forecast": None} for d, v in daily.items()]
     shifts = detect_demand_shifts(daily.to_numpy(), window=max(5, min(14, len(daily) // 2)), threshold=2.0)
     return {
