@@ -171,3 +171,57 @@ def bayesian_poisson_reorder_point(history, *, lead_protection_days: int, servic
         "service_level": service_level,
         "lead_protection_days": horizon,
     }
+
+
+def value_of_information_gamma_poisson(*, prior_shape=1.0, prior_rate=1.0,
+                                      sample_days=7, protection_days=4,
+                                      underage_cost=5.0, overage_cost=1.0,
+                                      information_cost=0.0, simulations=5000,
+                                      seed=42):
+    """Monte Carlo Bayesian value of a demand-information sample.
+
+    A latent Poisson demand rate has a Gamma prior. An optional sample of
+    sample_days observations updates the posterior before the replenishment
+    decision. Baseline and informed newsvendor decisions are evaluated on
+    common simulated latent rates and future demand.
+    """
+    if prior_shape <= 0 or prior_rate <= 0:
+        raise ValueError("Gamma prior parameters must be positive.")
+    if sample_days < 1 or protection_days < 1 or simulations < 100:
+        raise ValueError("Sample days, protection days and simulations are too small.")
+    if underage_cost <= 0 or overage_cost <= 0 or information_cost < 0:
+        raise ValueError("Underage/overage costs must be positive and information cost non-negative.")
+
+    fractile = underage_cost / (underage_cost + overage_cost)
+    baseline_p = prior_rate / (prior_rate + protection_days)
+    baseline_q = int(nbinom.ppf(fractile, prior_shape, baseline_p))
+
+    rng = np.random.default_rng(seed)
+    latent = rng.gamma(prior_shape, 1.0 / prior_rate, simulations)
+    signal = rng.poisson(latent * sample_days)
+    actual = rng.poisson(latent * protection_days)
+
+    post_shape = prior_shape + signal
+    post_rate = prior_rate + sample_days
+    post_p = post_rate / (post_rate + protection_days)
+    informed_q = nbinom.ppf(fractile, post_shape, post_p).astype(int)
+
+    def loss(q):
+        return underage_cost * np.maximum(actual - q, 0) + overage_cost * np.maximum(q - actual, 0)
+
+    base_loss = float(np.mean(loss(baseline_q)))
+    informed_loss = float(np.mean(loss(informed_q)))
+    gross = base_loss - informed_loss
+    net = gross - information_cost
+    return {
+        "baseline_order_quantity": baseline_q,
+        "mean_informed_order_quantity": float(np.mean(informed_q)),
+        "baseline_expected_loss": base_loss,
+        "informed_expected_loss": informed_loss,
+        "gross_value_of_information": float(gross),
+        "information_cost": float(information_cost),
+        "net_value_of_information": float(net),
+        "acquire_information": bool(net > 0),
+        "simulations": int(simulations),
+        "critical_fractile": float(fractile),
+    }
