@@ -5,7 +5,8 @@ import * as THREE from 'three';
 type Props={mode:string;onMode:(mode:string)=>void};
 const nodes=[{name:'DEMAND',mode:'Demand',p:[0,2.0,0] as [number,number,number],color:0xc8f27a},{name:'CAPITAL',mode:'Capital',p:[1.8,0,0.4] as [number,number,number],color:0x74c9a0},{name:'INVENTORY',mode:'Inventory',p:[0,-1.8,0.6] as [number,number,number],color:0x91a8ff},{name:'RISK',mode:'Risk',p:[-1.8,0,-0.3] as [number,number,number],color:0xe7a96d}];
 export default function SystemScene({mode,onMode}:Props){
- const host=useRef<HTMLDivElement>(null);\n const modeRef=useRef(mode);modeRef.current=mode;
+ const host=useRef<HTMLDivElement>(null);
+ const modeRef=useRef(mode);modeRef.current=mode;
  useEffect(()=>{
   const el=host.current;if(!el)return;
   const scene=new THREE.Scene();
