@@ -12,9 +12,9 @@ INVENTRA is a research prototype for exploring how demand forecasts, replenishme
 - User-selected date, product and quantity columns
 - Product-level daily demand aggregation, with zero-sales days inserted only inside the observed date range
 - Demand distribution, time-series and weekday analytics
-- Chronological forecasting benchmark: historical average, 7-day moving average and simple exponential smoothing
+- Expanding-window rolling-origin forecasting benchmark: historical average, 7-day moving average, simple exponential smoothing, Croston SBA, TSB intermittent-demand smoothing and Holt linear trend
 - Cash-funded replenishment simulation with lost sales and fixed supplier lead time
-- Candidate safety-stock comparison across forecasting methods
+- Candidate safety-stock comparison across six forecasting methods
 - Service-level constrained policy selection
 - Validation policy frontier and CSV export
 
@@ -33,6 +33,20 @@ The inventory optimiser uses a three-way chronological split:
 The selected method and safety-stock level are carried into the final holdout without re-optimising the policy. This reduces the direct selection bias that occurs when the same observations are used both to select and report the best policy.
 
 The holdout is still only one historical period. Repeatedly changing assumptions after inspecting its results turns it into another validation set. Stronger empirical evaluation should use rolling-origin testing across multiple forecast origins, multiple products and alternative demand regimes.
+
+
+## Advanced research modules
+
+- **Rolling-origin evaluation:** expanding-window one-step-ahead backtests with MAE, RMSE, WAPE and MASE where defined.
+- **Intermittent-demand models:** Croston's Syntetos-Boylan approximation (SBA) and Teunter-Syntetos-Babai (TSB).
+- **Trend benchmark:** Holt linear trend smoothing.
+- **Demand-shift diagnostics:** rolling mean deviations from an initial baseline. These are exploratory flags, not formal proof of a structural break.
+- **Bayesian replenishment benchmark:** Gamma-Poisson demand-rate learning with a negative-binomial posterior predictive reorder quantile. Assumes conditionally iid Poisson demand with a constant unknown rate.
+- **Endogenous information acquisition experiment:** Monte Carlo Bayesian value-of-sample-information calculation. A hypothetical demand sample updates the Gamma-Poisson posterior before a newsvendor decision; the result is compared with an information-acquisition cost.
+- **Capital and lead-time stress testing:** freeze a validation-selected policy and examine simulated fill rate and terminal wealth under alternative cash budgets and lead times.
+- **Research exports:** dataset profile, model comparison, forecast-level CSVs, regime diagnostics and a Markdown research-run snapshot.
+
+These are research baselines and controlled experiments. They are not all interchangeable and should not be described as universally optimal. In particular, the Gamma-Poisson models are unsuitable when integer count, conditional independence and stable-rate assumptions are implausible.
 
 ## Model outline
 
