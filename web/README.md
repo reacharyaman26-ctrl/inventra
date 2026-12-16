@@ -1,6 +1,8 @@
 # INVENTRA web application
 
-The premium Next.js interface and FastAPI research engine deploy together as Vercel Services. The backend runs in a Vercel container so the scientific Python stack is not constrained by the standard serverless bundle size.
+The premium Next.js interface and FastAPI research engine are deployed together as Vercel Services. The backend runs in a Vercel container to support the scientific Python stack.
+
+**Live prototype:** https://inventra-hackeraw012-3200.vercel.app
 
 ## Local development
 
@@ -31,6 +33,10 @@ In the deployed app, the frontend defaults to the same-origin `/api` route. No p
 - Cash-constrained procurement policy selection using a development/validation/final-holdout split.
 - Gamma-Poisson reorder-point and simulated value-of-information analysis.
 - Explicit warnings separating observed sales from simulated inventory outcomes.
+
+## Upload constraints
+
+The API currently accepts uploads up to 4 MB. CSV files are gzip-compressed in the browser before transfer. Excel files are not compressed by the browser, so large workbooks should be filtered to the required product and exported as CSV before upload. The selected product's transactions must retain their date, product identifier and quantity columns.
 
 ## Scope and limitations
 
