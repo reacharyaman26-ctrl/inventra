@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+import gzip
 from io import StringIO
 
 import pandas as pd
@@ -29,6 +30,8 @@ def mapping_fields():
 
 
 def test_health():
+    docs = client.get("/api/docs")
+    assert docs.status_code == 200
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
@@ -44,6 +47,16 @@ def test_inspect_csv():
     assert body["rows"] == 64
     assert body["suggested"]["date"] == "Date"
     assert "SKU-A" in body["products"]
+
+
+def test_inspect_gzipped_csv():
+    compressed = gzip.compress(sales_csv())
+    response = client.post(
+        "/api/inspect",
+        files={"file": ("sales.csv.gz", compressed, "application/gzip")},
+    )
+    assert response.status_code == 200
+    assert response.json()["rows"] == 64
 
 
 def test_analyze_uses_rolling_origin_models():
