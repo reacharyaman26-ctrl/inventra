@@ -5,6 +5,7 @@ Observed sales are not treated as observed inventory or stockout data.
 """
 from __future__ import annotations
 
+import gzip
 import io
 import json
 import os
@@ -23,7 +24,7 @@ if ROOT not in sys.path:
 from advanced_models import (FORECAST_METHODS, rolling_origin_backtest, detect_demand_shifts, forecast_demand, bayesian_poisson_reorder_point, value_of_information_gamma_poisson)
 from inventra_engine import evaluate_policies, simulate_policy
 
-app = FastAPI(title="INVENTRA API", version="0.1.0", description="Inventory intelligence and research API")
+app = FastAPI(title="INVENTRA API", version="0.1.0", description="Inventory intelligence and research API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 origins = os.getenv("INVENTRA_CORS_ORIGINS", "http://localhost:3000").split(",")
 app.add_middleware(
     CORSMiddleware,
@@ -37,9 +38,11 @@ app.add_middleware(
 async def read_table(file: UploadFile) -> pd.DataFrame:
     name = (file.filename or "").lower()
     raw = await file.read()
-    if len(raw) > 25 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="File exceeds the 25 MB preview upload limit.")
+    if len(raw) > 4 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Upload exceeds the 4 MB transfer limit. CSV files are compressed in your browser before upload; if the compressed file is still too large, filter the data or use a smaller export.")
     try:
+        if name.endswith(".csv.gz"):
+            return pd.read_csv(io.BytesIO(gzip.decompress(raw)))
         if name.endswith(".csv"):
             return pd.read_csv(io.BytesIO(raw))
         if name.endswith((".xlsx", ".xls")):
@@ -57,12 +60,12 @@ def suggest(columns: list[str]) -> dict[str, str | None]:
     return {"date": date, "product": product, "quantity": quantity}
 
 
-@app.get("/health")
+@app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "inventra-api", "version": app.version}
 
 
-@app.post("/inspect")
+@app.post("/api/inspect")
 async def inspect(file: UploadFile = File(...)) -> dict[str, Any]:
     frame = await read_table(file)
     columns = [str(c) for c in frame.columns]
@@ -81,7 +84,7 @@ async def inspect(file: UploadFile = File(...)) -> dict[str, Any]:
     }
 
 
-@app.post("/analyze")
+@app.post("/api/analyze")
 async def analyze(
     file: UploadFile = File(...),
     date_column: str = Form(...),
@@ -157,7 +160,7 @@ async def analyze(
     }
 
 
-@app.post("/capital-intelligence")
+@app.post("/api/capital-intelligence")
 async def capital_intelligence(
     file: UploadFile = File(...),
     date_column: str = Form(...),
@@ -217,7 +220,7 @@ async def capital_intelligence(
     }
 
 
-@app.post("/optimise")
+@app.post("/api/optimise")
 async def optimise(
     file: UploadFile = File(...),
     date_column: str = Form(...),
