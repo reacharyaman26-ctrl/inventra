@@ -25,7 +25,10 @@ Open http://localhost:3000. The API health endpoint is http://localhost:8000/hea
 
 - Premium dark command-centre UI and five workspaces.
 - CSV/XLSX inspection and column mapping through the API.
-- Daily demand aggregation and rolling-origin comparison of the six existing forecasting methods.
+- Daily demand aggregation, rolling-origin comparison of six forecasting methods, weekday profile, empirical demand distribution and descriptive shift alerts.
+- Validation-selected inventory policy simulation with a frozen final chronological holdout.
+- Gamma-Poisson reorder-point estimation and Monte Carlo value-of-information experiment.
+- CSV exports for model comparisons and the demand/backtest series.
 - Research limitations are shown explicitly; capital, stock-on-hand and service level are not fabricated from sales data.
 - Existing Streamlit research app and model files remain intact.
 
