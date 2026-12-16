@@ -122,3 +122,45 @@ def test_negative_opening_cash_is_rejected():
     except ValueError:
         return
     raise AssertionError("Expected negative opening cash to raise ValueError")
+
+
+
+def test_policy_evaluation_accepts_generator_inputs():
+    table, recommendation = evaluate_policies(
+        (x for x in [2, 2, 2, 2]),
+        (x for x in [2, 3]),
+        opening_cash=20,
+        opening_inventory=0,
+        unit_cost=1,
+        selling_price=2,
+        daily_holding_cost=0,
+        lead_time=0,
+        service_target=50,
+        inventory_recovery=1,
+        safety_stock_grid=(x for x in [0, 2]),
+    )
+    assert len(table) == 6
+    assert recommendation["selected"]["method"] in {
+        "Historical average",
+        "7-day moving average",
+        "Exponential smoothing",
+    }
+
+
+def test_fractional_lead_time_is_rejected():
+    try:
+        simulate_policy(
+            [1, 1], [1],
+            method="Historical average",
+            safety_stock=0,
+            opening_cash=10,
+            opening_inventory=0,
+            unit_cost=1,
+            selling_price=2,
+            daily_holding_cost=0,
+            lead_time=1.5,
+            inventory_recovery=1,
+        )
+    except ValueError:
+        return
+    raise AssertionError("Expected fractional lead time to raise ValueError")
