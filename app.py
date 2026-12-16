@@ -133,8 +133,11 @@ try:
         train = daily.iloc[:split]
         test = daily.iloc[split:]
         history = train.tolist()
+        # Warm-start exponential smoothing using the complete training period.
         level = float(train.iloc[0])
         alpha = .2
+        for observed in train.iloc[1:]:
+            level = alpha * float(observed) + (1 - alpha) * level
         forecast_rows = []
 
         for date, actual in test.items():
