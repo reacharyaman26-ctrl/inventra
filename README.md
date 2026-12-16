@@ -18,6 +18,10 @@ INVENTRA is a research prototype for exploring how demand forecasts, replenishme
 - Service-level constrained policy selection
 - Validation policy frontier and CSV export
 
+## Research methodology
+
+See [the detailed methodology note](docs/research_methodology.md) for the model structure, forecasting baselines, evaluation design and research limitations.
+
 ## Research evaluation design
 
 The inventory optimiser uses a three-way chronological split:
