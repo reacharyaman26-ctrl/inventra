@@ -348,4 +348,158 @@ elif page == "Inventory optimiser":
                 st.dataframe(validation_table.round(2),hide_index=True,use_container_width=True)
                 st.download_button("Export validation policy comparison",validation_table.to_csv(index=False).encode("utf-8"),"inventra_validation_policy_comparison.csv","text/csv",use_container_width=True)
                 st.caption("Important: the final holdout is evaluated once for this run. Repeatedly changing assumptions after viewing holdout results can turn it into another validation set. For a formal study, preserve a final untouched dataset or use rolling-origin evaluation.")
+
+elif page == "Capital intelligence":
+    st.markdown('<div class="hero"><div class="eyebrow">04 / Connect inventory to finance</div><h1>Capital intelligence</h1><p>Translate probabilistic demand into a reorder point, affordable purchase plan and value-of-information decision.</p></div>',unsafe_allow_html=True)
+    if daily is None:
+        st.info("Import a sales file in the sidebar to begin.")
+    elif not np.allclose(daily.to_numpy(),np.round(daily.to_numpy())):
+        st.warning("The Bayesian Gamma-Poisson modules require integer daily demand counts. This product contains fractional quantities, so this module is disabled for this series.")
+    else:
+        st.markdown("#### Bayesian demand and replenishment")
+        a,b,c=st.columns(3)
+        with a: cash=st.number_input("Available cash",min_value=0.0,value=1000.0,step=100.0,key="cap_cash")
+        with b: inventory=st.number_input("On-hand inventory",min_value=0,value=50,step=5,key="cap_inv")
+        with c: unit_cost=st.number_input("Procurement cost per unit",min_value=.01,value=1.0,step=.1,key="cap_cost")
+        d,e,fcol=st.columns(3)
+        with d: lead=st.number_input("Supplier lead time (days)",min_value=0,max_value=90,value=3,key="cap_lead")
+        with e: service=st.slider("Target cycle service level (%)",50,99,90,key="cap_service")
+        with fcol: prior_strength=st.number_input("Gamma prior strength",min_value=.1,value=2.0,step=.5,key="cap_prior")
+        mean_daily=float(daily.mean())
+        prior_rate=prior_strength/max(mean_daily,1e-6)
+        posterior=bayesian_poisson_reorder_point(daily.to_numpy(),lead_protection_days=int(lead)+1,service_level=service/100,prior_shape=prior_strength,prior_rate=prior_rate)
+        reorder=int(posterior["reorder_point"])
+        gap=max(0,reorder-int(inventory))
+        affordable=int(np.floor(cash/unit_cost))
+        order=min(gap,affordable)
+        a,b,c=st.columns(3)
+        with a: metric_card("BAYESIAN REORDER POINT",f"{reorder:,}","Predictive quantile over lead time + review day")
+        with b: metric_card("AFFORDABLE ORDER",f"{order:,}","Units affordable from available cash")
+        with c: metric_card("CAPITAL SHORTFALL",f"{max(0,gap-affordable)*unit_cost:,.2f}","Cash needed to reach reorder point")
+        st.markdown(f"Posterior mean demand: **{posterior['posterior_mean_daily']:.2f} units/day** · Predictive mean over protection period: **{posterior['predictive_mean']:.1f}** · Predictive SD: **{posterior['predictive_sd']:.1f}**")
+        st.caption("Assumption: conditionally iid Poisson daily demand with an unknown constant rate and a Gamma prior. It does not capture serial dependence or structural demand shifts. Treat this as a benchmark, not a universal reorder rule.")
+        st.markdown("---")
+        st.markdown("#### Endogenous information acquisition")
+        st.write("Should the firm pay to obtain an additional demand sample before choosing its order? This experiment compares a prior-only newsvendor decision with a Bayesian posterior decision after a hypothetical sample.")
+        x1,x2,x3=st.columns(3)
+        with x1: sample_days=st.slider("Information sample length (days)",1,30,7)
+        with x2: protection_days=st.slider("Decision protection period (days)",1,30,int(lead)+1)
+        with x3: info_cost=st.number_input("Cost of acquiring information",min_value=0.0,value=10.0,step=1.0)
+        y1,y2=st.columns(2)
+        with y1: underage=st.number_input("Cost per unit of under-ordering",min_value=.01,value=5.0,step=.5)
+        with y2: overage=st.number_input("Cost per unit of over-ordering",min_value=.01,value=1.0,step=.1)
+        voi=value_of_information_gamma_poisson(prior_shape=prior_strength,prior_rate=prior_rate,sample_days=sample_days,protection_days=protection_days,underage_cost=underage,overage_cost=overage,information_cost=info_cost,simulations=5000,seed=42)
+        x1,x2,x3,x4=st.columns(4)
+        with x1: metric_card("BASELINE EXPECTED LOSS",f"{voi['baseline_expected_loss']:.2f}")
+        with x2: metric_card("INFORMED EXPECTED LOSS",f"{voi['informed_expected_loss']:.2f}")
+        with x3: metric_card("GROSS VALUE OF INFO",f"{voi['gross_value_of_information']:.2f}")
+        with x4: metric_card("NET VALUE OF INFO",f"{voi['net_value_of_information']:.2f}")
+        if voi["acquire_information"]:
+            st.success("Under these assumptions, acquiring information has positive estimated net value.")
+        else:
+            st.warning("Under these assumptions, the estimated information benefit does not cover its cost.")
+        st.caption("Monte Carlo Bayesian value-of-sample-information experiment. It assumes a Gamma-Poisson process, known underage/overage costs and a sample arriving before the ordering decision. This is model-based, not an observed commercial value.")
+        st.download_button("Export Bayesian capital and information results",pd.DataFrame([voi]).to_csv(index=False).encode("utf-8"),"inventra_capital_information_results.csv")
+
+elif page == "Experiment studio":
+    st.markdown('<div class="hero"><div class="eyebrow">05 / Stress-test the system</div><h1>Experiment studio</h1><p>Probe demand shifts, capital scarcity and supplier delays. See where a chosen policy becomes fragile.</p></div>',unsafe_allow_html=True)
+    if daily is None:
+        st.info("Import a sales file in the sidebar to begin.")
+    elif len(daily)<30:
+        st.warning("At least 30 daily observations are required for the experiment studio.")
+    else:
+        st.markdown("#### Demand regime diagnostics")
+        z1,z2=st.columns(2)
+        with z1: shift_window=st.slider("Rolling diagnostic window",5,min(60,len(daily)//2),14)
+        with z2: shift_threshold=st.slider("Standardised deviation threshold",1.0,4.0,2.0,.25)
+        shifts=detect_demand_shifts(daily.to_numpy(),window=shift_window,threshold=shift_threshold)
+        flagged=int(shifts["Shift flag"].sum())
+        a,b,c=st.columns(3)
+        with a: metric_card("FLAGGED OBSERVATIONS",f"{flagged:,}")
+        with b: metric_card("BASELINE MEAN",f"{shifts['Baseline mean'].iloc[0]:,.2f}")
+        with c: metric_card("FLAG RATE",f"{flagged/len(shifts)*100:.1f}%")
+        fig=go.Figure()
+        fig.add_trace(go.Scatter(x=daily.index,y=daily.values,name="Observed sales",line=dict(color="#17251f",width=1.5)))
+        fig.add_trace(go.Scatter(x=daily.index,y=shifts[f"{shift_window}-day rolling mean"],name="Rolling mean",line=dict(color="#27956c",width=2)))
+        flagged_rows=shifts[shifts["Shift flag"]]
+        fig.add_trace(go.Scatter(x=daily.index[flagged_rows["Observation"].astype(int)],y=flagged_rows["Actual demand"],mode="markers",name="Shift flag",marker=dict(color="#d18b35",size=7)))
+        st.plotly_chart(chart_theme(fig,350),use_container_width=True)
+        st.caption("Flags identify deviations from an initial baseline under a simple rolling-mean rule. They are diagnostic alerts, not proof of a statistically confirmed regime change.")
+        with st.expander("View regime diagnostic table"):
+            st.dataframe(shifts.round(3),hide_index=True,use_container_width=True)
+            st.download_button("Export regime diagnostics",shifts.to_csv(index=False).encode("utf-8"),"inventra_regime_diagnostics.csv")
+        st.markdown("---")
+        st.markdown("#### Capital and lead-time stress test")
+        st.write("Select a policy on validation data, then hold its forecasting method and safety-stock setting fixed while varying opening cash and supplier lead time.")
+        a,b,c=st.columns(3)
+        with a: base_cash=st.number_input("Base opening cash",min_value=0.0,value=1000.0,step=100.0,key="stress_cash")
+        with b: stress_cost=st.number_input("Unit purchase cost",min_value=.01,value=1.0,step=.1,key="stress_cost")
+        with c: stress_price=st.number_input("Selling price",min_value=0.0,value=1.79,step=.1,key="stress_price")
+        d,e=st.columns(2)
+        with d: stress_holding=st.number_input("Holding cost / unit / day",min_value=0.0,value=.05,step=.01,key="stress_hold")
+        with e: stress_target=st.slider("Validation fill-rate target (%)",50,99,80,key="stress_target")
+        de=int(len(daily)*.6); ve=int(len(daily)*.8)
+        dev=daily.iloc[:de].to_numpy(); val=daily.iloc[de:ve].to_numpy()
+        hist=daily.iloc[:ve].to_numpy(); test=daily.iloc[ve:].to_numpy()
+        if len(dev)>=10 and len(val)>=5 and len(test)>=5:
+            _,rec=evaluate_policies(dev,val,opening_cash=base_cash,opening_inventory=0,unit_cost=stress_cost,selling_price=stress_price,daily_holding_cost=stress_holding,lead_time=2,service_target=stress_target,inventory_recovery=.75,safety_stock_grid=range(0,501,50))
+            policy=rec["selected"]
+            cash_levels=sorted(set([max(0.0,base_cash*.5),base_cash,base_cash*1.5,base_cash*2]))
+            lead_levels=[0,1,2,4,6]
+            rows=[]
+            for cap in cash_levels:
+                for lt in lead_levels:
+                    sim=simulate_policy(hist,test,method=policy["method"],safety_stock=policy["safety_stock"],opening_cash=cap,opening_inventory=0,unit_cost=stress_cost,selling_price=stress_price,daily_holding_cost=stress_holding,lead_time=lt,inventory_recovery=.75)
+                    rows.append({"Opening cash":cap,"Lead time":lt,"Fill rate (%)":sim.fill_rate,"Terminal wealth":sim.terminal_wealth,"Unfilled demand":sim.stockout_units})
+            stress=pd.DataFrame(rows)
+            st.info(f"Frozen validation-selected policy: {policy['method']} · Safety stock: {policy['safety_stock']:.0f}.")
+            heat=px.density_heatmap(stress,x="Lead time",y="Opening cash",z="Fill rate (%)",text_auto=".1f",color_continuous_scale="Greens")
+            st.plotly_chart(chart_theme(heat,350),use_container_width=True)
+            st.dataframe(stress.round(2),hide_index=True,use_container_width=True)
+            st.download_button("Export capital stress test",stress.to_csv(index=False).encode("utf-8"),"inventra_capital_leadtime_stress.csv")
+        else:
+            st.warning("Insufficient observations for the 60/20/20 stress-test split.")
+
+elif page == "Research export":
+    st.markdown('<div class="hero"><div class="eyebrow">06 / Turn analysis into evidence</div><h1>Research export</h1><p>Generate reproducible tables and a methodology snapshot for your paper. Every result stays tied to its assumptions.</p></div>',unsafe_allow_html=True)
+    if daily is None:
+        st.info("Import a sales file in the sidebar to generate research outputs.")
+    elif len(daily)<30:
+        st.warning("At least 30 daily observations are required for the research export.")
+    else:
+        scores,preds=rolling_origin_backtest(daily.to_numpy(),initial_window=max(20,int(len(daily)*.6)))
+        stats=pd.DataFrame({"Statistic":["Observations","Start date","End date","Total recorded sales","Mean daily sales","Median daily sales","Daily standard deviation","Zero-sales days (%)"],"Value":[len(daily),str(daily.index.min().date()),str(daily.index.max().date()),float(daily.sum()),float(daily.mean()),float(daily.median()),float(daily.std()),float(daily.eq(0).mean()*100)]})
+        st.markdown("#### Dataset profile")
+        st.dataframe(stats,hide_index=True,use_container_width=True)
+        st.markdown("#### Rolling-origin model comparison")
+        st.dataframe(scores.round(3),hide_index=True,use_container_width=True)
+        st.download_button("Download model comparison CSV",scores.to_csv(index=False).encode("utf-8"),"inventra_research_model_comparison.csv")
+        st.download_button("Download all forecast predictions",preds.to_csv(index=False).encode("utf-8"),"inventra_research_predictions.csv")
+        method_text=", ".join(FORECAST_METHODS)
+        report=f"""# INVENTRA research run
+
+## Dataset
+- Selected product: {product}
+- Daily observations: {len(daily)}
+- Period: {daily.index.min().date()} to {daily.index.max().date()}
+- Total recorded sales: {daily.sum():.2f}
+- Mean daily sales: {daily.mean():.4f}
+- Median daily sales: {daily.median():.4f}
+- Daily standard deviation: {daily.std():.4f}
+- Zero-sales days: {daily.eq(0).mean()*100:.2f}%
+
+## Forecasting design
+Expanding-window, one-step-ahead rolling-origin evaluation. Initial training window: {max(20,int(len(daily)*.6))} observations.
+Models: {method_text}.
+Metrics: MAE, RMSE, WAPE and MASE where defined.
+
+## Model limitations
+Recorded sales are not necessarily unconstrained demand. The transaction data do not contain verified stock on hand, procurement costs, supplier lead times, cash balances or actual stockout events. Inventory and capital outputs are simulations using user-entered assumptions. The Bayesian demand module assumes a Gamma-Poisson process; the value-of-information experiment assumes a sample is available before the ordering decision. Regime flags are diagnostics, not causal or definitive change-point evidence.
+
+## Reproducibility
+Save the uploaded source data, column mappings, product selection, model parameters and exported CSV files alongside this report. Report all data cleaning and assumptions in the paper. Do not describe simulated stockouts or wealth as observed business outcomes.
+"""
+        st.download_button("Download research run report (Markdown)",report.encode("utf-8"),"inventra_research_run.md","text/markdown",use_container_width=True)
+        st.download_button("Download dataset profile CSV",stats.to_csv(index=False).encode("utf-8"),"inventra_dataset_profile.csv")
+
 st.markdown('<div style="margin-top:42px;padding-top:14px;border-top:1px solid #e4eae4;color:#8a968e;font-size:10px;letter-spacing:.5px">INVENTRA · RESEARCH PROTOTYPE · MODEL OUTPUTS DEPEND ON USER-SUPPLIED ASSUMPTIONS</div>',unsafe_allow_html=True)
