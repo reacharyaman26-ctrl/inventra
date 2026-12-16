@@ -58,45 +58,57 @@ if uploaded_file is not None:
                 df.columns
             )
 
-        data = df.copy()
 
-        data[date_col] = pd.to_datetime(
-            data[date_col],
-            errors="coerce"
-        )
+data = df.copy()
 
-        data[quantity_col] = pd.to_numeric(
-            data[quantity_col],
-            errors="coerce"
-        )
+# Explicitly convert dates to a consistent datetime format
+data["_parsed_date"] = pd.to_datetime(
+    data[date_col],
+    errors="coerce",
+    utc=True
+).dt.tz_convert(None)
 
-        data = data.dropna(
-            subset=[date_col, quantity_col]
-        )
+# Convert quantities to numeric values
+data["_quantity"] = pd.to_numeric(
+    data[quantity_col],
+    errors="coerce"
+)
 
-        data = data[data[quantity_col] > 0]
+# Remove invalid observations
+data = data.dropna(
+    subset=["_parsed_date", "_quantity", product_col]
+)
 
-        products = sorted(
-            data[product_col].dropna().unique(),
-            key=str
-        )
+data = data[data["_quantity"] > 0]
 
-        selected_product = st.selectbox(
-            "Select product to analyse",
-            products
-        )
+products = sorted(
+    data[product_col].unique(),
+    key=str
+)
 
-        product_data = data[
-            data[product_col] == selected_product
-        ].copy()
+selected_product = st.selectbox(
+    "Select product to analyse",
+    products,
+    format_func=str
+)
 
-        daily_demand = (
-            product_data
-            .assign(Date=product_data[date_col].dt.normalize())
-            .groupby("Date")[quantity_col]
-            .sum()
-            .sort_index()
-        )
+product_data = data[
+    data[product_col] == selected_product
+].copy()
+
+# Aggregate transactions into daily demand
+product_data["_date"] = (
+    product_data["_parsed_date"].dt.normalize()
+)
+
+daily_demand = (
+    product_data
+    .groupby("_date")["_quantity"]
+    .sum()
+    .sort_index()
+)
+
+
 
         if len(daily_demand) == 0:
             st.warning("No valid demand observations found.")
