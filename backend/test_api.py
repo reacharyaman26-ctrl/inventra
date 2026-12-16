@@ -84,3 +84,24 @@ def test_optimise_selects_on_validation_and_reports_final_holdout():
     assert body["selected_policy"]["method"]
     assert 0 <= body["final_holdout"]["fill_rate"] <= 100
     assert "not observed business savings" in body["warning"]
+
+
+def test_capital_intelligence_returns_bayesian_outputs():
+    data = {
+        **mapping_fields(),
+        "lead_time": "3",
+        "service_level": "0.9",
+        "underage_cost": "5",
+        "overage_cost": "1",
+        "information_cost": "10",
+    }
+    response = client.post(
+        "/capital-intelligence",
+        data=data,
+        files={"file": ("sales.csv", sales_csv(), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["bayesian_reorder"]["reorder_point"] >= 0
+    assert "net_value_of_information" in body["value_of_information"]
+    assert len(body["assumptions"]) >= 3
