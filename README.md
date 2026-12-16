@@ -27,7 +27,7 @@ The uploaded sales dataset does not reveal true unconstrained demand, stock on h
 
 The simulator models a single product, lost sales, cash-paid procurement, a fixed lead time, per-unit daily holding costs and terminal recovery of remaining on-hand inventory. It does not currently model taxes, returns, variable pricing, supplier capacity, minimum order quantities, credit terms, multiple products or stochastic lead times.
 
-The recommended policy is the best among the tested finite candidate grid under the selected service constraint. It is not a proof of global optimality and is not a validated claim of real-world savings.
+The displayed best-performing policy is selected from a finite candidate grid using the same evaluation period on which its performance is reported. This creates selection bias and makes it a retrospective comparison, not an independent future recommendation. A proper research evaluation should use chronological training, validation for policy selection, and an untouched final holdout for reporting. It is not a proof of global optimality and is not a validated claim of real-world savings.
 
 ## Research integrity
 
