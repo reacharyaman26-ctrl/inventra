@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from advanced_models import FORECAST_METHODS, rolling_origin_backtest, detect_demand_shifts
+from advanced_models import (FORECAST_METHODS, rolling_origin_backtest, detect_demand_shifts, forecast_demand, bayesian_poisson_reorder_point, value_of_information_gamma_poisson)
 from inventra_engine import evaluate_policies, simulate_policy
 
 app = FastAPI(title="INVENTRA API", version="0.1.0", description="Inventory intelligence and research API")
@@ -108,9 +108,21 @@ async def analyze(
         raise HTTPException(status_code=400, detail="At least 25 calendar observations are required for model validation.")
     initial_window = max(20, min(int(len(daily) * 0.6), len(daily) - 5))
     scores, predictions = rolling_origin_backtest(daily.to_numpy(), initial_window=initial_window, step=1)
-    scores = __import__("json").loads(scores.to_json(orient="records"))
-    series = [{"day": d.strftime("%Y-%m-%d"), "demand": float(v), "forecast": None} for d, v in daily.items()]
+    scores = json.loads(scores.to_json(orient="records"))
+    best_method = str(scores[0]["Method"])
+    best_predictions = predictions[predictions["Method"] == best_method]
+    prediction_by_origin = {int(row["Origin"]): float(row["Forecast"]) for _, row in best_predictions.iterrows()}
+    series = [
+        {"day": d.strftime("%Y-%m-%d"), "demand": float(v), "forecast": prediction_by_origin.get(i)}
+        for i, (d, v) in enumerate(daily.items())
+    ]
     shifts = detect_demand_shifts(daily.to_numpy(), window=max(5, min(14, len(daily) // 2)), threshold=2.0)
+    shift_records = json.loads(shifts.tail(90).to_json(orient="records"))
+    weekday = daily.groupby(daily.index.day_name()).mean()
+    weekday_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    histogram_counts, histogram_edges = np.histogram(daily.to_numpy(), bins=min(12, max(5, int(np.sqrt(len(daily))))))
+    histogram = [{"range": f"{histogram_edges[i]:.0f}-{histogram_edges[i+1]:.0f}", "days": int(histogram_counts[i])} for i in range(len(histogram_counts))]
+    latest_forecasts = {method: forecast_demand(daily.to_numpy(), method) for method in FORECAST_METHODS}
     return {
         "product": str(selected_product),
         "metrics": {
@@ -127,12 +139,78 @@ async def analyze(
         },
         "series": series,
         "forecast_metrics": scores,
+        "best_method": best_method,
+        "latest_forecasts": [{"method": method, "next_day_forecast": float(value)} for method, value in latest_forecasts.items()],
+        "weekday_profile": [{"weekday": day, "average_demand": float(weekday[day]) if day in weekday.index else 0.0} for day in weekday_order],
+        "demand_distribution": histogram,
+        "shift_summary": {"flags": int(shifts["Shift flag"].fillna(False).sum()), "observations_checked": int(len(shifts)), "baseline_mean": float(shifts["Baseline mean"].iloc[0])},
+        "shift_records": shift_records,
         "validation": {"design": "expanding-window rolling-origin, one-step-ahead", "initial_window": initial_window, "origins": int(len(predictions) // len(FORECAST_METHODS))},
-        "demand_shift_flags": int(shifts["Shift flag"].fillna(False).sum()),
         "limitations": [
             "Sales history does not reveal actual inventory, stockouts, supplier lead times or procurement costs.",
             "Zero demand is inserted only between the first and last observed transaction.",
             "Rolling-origin scores describe this dataset and validation design, not universal model superiority.",
+            "Latest one-step forecasts are not multi-day replenishment plans.",
+        ],
+    }
+
+
+@app.post("/capital-intelligence")
+async def capital_intelligence(
+    file: UploadFile = File(...),
+    date_column: str = Form(...),
+    product_column: str = Form(...),
+    quantity_column: str = Form(...),
+    selected_product: str = Form(...),
+    lead_time: int = Form(7),
+    service_level: float = Form(0.90),
+    underage_cost: float = Form(5.0),
+    overage_cost: float = Form(1.0),
+    information_cost: float = Form(0.0),
+) -> dict[str, Any]:
+    frame = await read_table(file)
+    required = [date_column, product_column, quantity_column]
+    if any(c not in frame.columns for c in required):
+        raise HTTPException(status_code=400, detail="One or more selected columns do not exist.")
+    frame = frame.copy()
+    frame["_date"] = pd.to_datetime(frame[date_column], errors="coerce", utc=True).dt.tz_convert(None)
+    frame["_quantity"] = pd.to_numeric(frame[quantity_column], errors="coerce")
+    frame["_product"] = frame[product_column].astype(str)
+    frame = frame.dropna(subset=["_date", "_quantity"])
+    frame = frame[(frame["_quantity"] > 0) & (frame["_product"] == str(selected_product))]
+    if frame.empty:
+        raise HTTPException(status_code=400, detail="No positive-quantity observations match this product.")
+    frame["_day"] = frame["_date"].dt.normalize()
+    daily = frame.groupby("_day")["_quantity"].sum().sort_index()
+    daily = daily.reindex(pd.date_range(daily.index.min(), daily.index.max(), freq="D"), fill_value=0.0).astype(float)
+    if lead_time < 0 or not 0 < service_level < 1:
+        raise HTTPException(status_code=400, detail="Lead time must be non-negative and service level between 0 and 1.")
+    if not np.allclose(daily.to_numpy(), np.round(daily.to_numpy())):
+        raise HTTPException(status_code=400, detail="The Gamma-Poisson count model requires integer daily demand.")
+    history = daily.to_numpy(dtype=int)
+    try:
+        reorder = bayesian_poisson_reorder_point(history, lead_protection_days=max(1, lead_time + 1), service_level=service_level)
+        voi = value_of_information_gamma_poisson(
+            prior_shape=1.0 + float(history.sum()),
+            prior_rate=1.0 + len(history),
+            sample_days=7,
+            protection_days=max(1, lead_time + 1),
+            underage_cost=underage_cost,
+            overage_cost=overage_cost,
+            information_cost=information_cost,
+            simulations=3000,
+            seed=42,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Capital intelligence could not be calculated: {exc}") from exc
+    return {
+        "product": str(selected_product),
+        "bayesian_reorder": reorder,
+        "value_of_information": voi,
+        "assumptions": [
+            "Gamma-Poisson demand assumes a constant latent daily rate and conditionally independent counts.",
+            "The information experiment is a simulated seven-day sample, not a real data purchase.",
+            "Neither output accounts for unobserved stockouts, supplier reliability or changing demand regimes.",
         ],
     }
 
