@@ -8,21 +8,28 @@
     "backend": {
       "root": ".",
       "entrypoint": "backend.main:app",
-      "framework": "fastapi"
+      "framework": "fastapi",
+      "installCommand": "pip install -r backend/requirements.txt"
     }
   },
   "rewrites": [
     {
       "source": "/api",
-      "destination": { "service": "backend" }
+      "destination": {
+        "service": "backend"
+      }
     },
     {
       "source": "/api/(.*)",
-      "destination": { "service": "backend" }
+      "destination": {
+        "service": "backend"
+      }
     },
     {
       "source": "/(.*)",
-      "destination": { "service": "web" }
+      "destination": {
+        "service": "web"
+      }
     }
   ]
 }
