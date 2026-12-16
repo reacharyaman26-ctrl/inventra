@@ -6,6 +6,7 @@ Observed sales are not treated as observed inventory or stockout data.
 from __future__ import annotations
 
 import io
+import json
 import os
 import sys
 from typing import Any
@@ -74,7 +75,7 @@ async def inspect(file: UploadFile = File(...)) -> dict[str, Any]:
         "columns": columns,
         "suggested": hints,
         "products": products,
-        "preview": __import__("json").loads(frame.head(5).to_json(orient="records", date_format="iso")),
+        "preview": json.loads(frame.head(5).to_json(orient="records", date_format="iso")),
     }
 
 
