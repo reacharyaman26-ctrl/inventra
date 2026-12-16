@@ -36,3 +36,4 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - run: python -m compileall -q backend advanced_models.py inventra_engine.py
       - run: python -c "from backend.main import app; print(app.title)"
+      - run: python -m pytest -q
