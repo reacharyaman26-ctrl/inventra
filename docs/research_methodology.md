@@ -18,11 +18,11 @@ This creates a daily sales series, not a direct measure of unconstrained custome
 
 ## 3. Forecasting baselines
 
-The forecast workspace compares three transparent methods:
+The forecasting engine compares six transparent methods:
 
 1. Historical average: the mean of the development sample, held fixed over the test horizon.
 2. Seven-day moving average: the mean of the most recent seven observed daily values.
-3. Simple exponential smoothing: a recursively updated level with smoothing parameter alpha = 0.2.
+3. Simple exponential smoothing: a recursively updated level with smoothing parameter alpha = 0.2.\n4. Croston's Syntetos-Boylan approximation (SBA) for intermittent demand.\n5. Teunter-Syntetos-Babai (TSB) intermittent-demand smoothing.\n6. Holt linear trend smoothing.
 
 Forecasts are evaluated chronologically using MAE, RMSE and WAPE. WAPE can be hard to interpret when aggregate demand is very low. Large bulk transactions can dominate MAE and RMSE.
 
