@@ -5,3 +5,9 @@ venv/
 .env
 .streamlit/secrets.toml
 .DS_Store
+
+# Next.js frontend
+web/node_modules/
+web/.next/
+web/out/
+web/.vercel/
