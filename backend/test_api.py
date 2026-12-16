@@ -29,14 +29,14 @@ def mapping_fields():
 
 
 def test_health():
-    response = client.get("/health")
+    response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
 
 def test_inspect_csv():
     response = client.post(
-        "/inspect",
+        "/api/inspect",
         files={"file": ("sales.csv", sales_csv(), "text/csv")},
     )
     assert response.status_code == 200
@@ -48,7 +48,7 @@ def test_inspect_csv():
 
 def test_analyze_uses_rolling_origin_models():
     response = client.post(
-        "/analyze",
+        "/api/analyze",
         data=mapping_fields(),
         files={"file": ("sales.csv", sales_csv(), "text/csv")},
     )
@@ -72,7 +72,7 @@ def test_optimise_selects_on_validation_and_reports_final_holdout():
         "service_target": "80",
     }
     response = client.post(
-        "/optimise",
+        "/api/optimise",
         data=data,
         files={"file": ("sales.csv", sales_csv(), "text/csv")},
     )
@@ -96,7 +96,7 @@ def test_capital_intelligence_returns_bayesian_outputs():
         "information_cost": "10",
     }
     response = client.post(
-        "/capital-intelligence",
+        "/api/capital-intelligence",
         data=data,
         files={"file": ("sales.csv", sales_csv(), "text/csv")},
     )
