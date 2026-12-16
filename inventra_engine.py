@@ -65,10 +65,22 @@ def simulate_policy(
     Orders are paid for when placed. No terminal pipeline is permitted:
     orders that cannot arrive by the final test day are not placed.
     """
-    train_values = [max(0.0, float(x)) for x in train]
-    test_values = [max(0.0, float(x)) for x in test]
+    train_values = [float(x) for x in train]
+    test_values = [float(x) for x in test]
     if not train_values or not test_values:
         raise ValueError("Training and test periods must both contain observations.")
+    if not np.all(np.isfinite(train_values + test_values)):
+        raise ValueError("Demand observations must all be finite numbers.")
+    if any(x < 0 for x in train_values + test_values):
+        raise ValueError("Demand observations cannot be negative.")
+    numeric_inputs = [
+        opening_cash, opening_inventory, unit_cost, selling_price,
+        daily_holding_cost, safety_stock, inventory_recovery
+    ]
+    if not all(np.isfinite(float(x)) for x in numeric_inputs):
+        raise ValueError("All financial and inventory inputs must be finite numbers.")
+    if opening_cash < 0 or opening_inventory < 0 or safety_stock < 0:
+        raise ValueError("Opening cash, opening inventory and safety stock cannot be negative.")
     if unit_cost <= 0 or selling_price < 0 or daily_holding_cost < 0:
         raise ValueError("Costs must be non-negative and unit cost must be positive.")
     if lead_time < 0:
