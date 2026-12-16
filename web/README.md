@@ -1,6 +1,6 @@
 # INVENTRA web application
 
-The premium Next.js interface and FastAPI research engine deploy together as Vercel Services.
+The premium Next.js interface and FastAPI research engine deploy together as Vercel Services. The backend runs in a Vercel container so the scientific Python stack is not constrained by the standard serverless bundle size.
 
 ## Local development
 
