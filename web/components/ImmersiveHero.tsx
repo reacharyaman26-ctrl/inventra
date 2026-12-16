@@ -1,4 +1,5 @@
 'use client';
+import './immersive.css';
 import {useState} from 'react';
 import {Activity,Boxes,BrainCircuit,Orbit,RadioTower,ShieldCheck,Sparkles,TrendingUp,Wallet} from 'lucide-react';
 
