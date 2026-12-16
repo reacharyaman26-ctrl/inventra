@@ -266,8 +266,15 @@ try:
                 )
 
             chosen = recommendation["selected"]
-            st.subheader("Recommended tested policy")
+            st.subheader("Best-performing tested policy")
             st.info(recommendation["status"])
+            st.warning(
+                "Research caveat: the policy is selected using performance on "
+                "the displayed evaluation period. This makes it a retrospective "
+                "best among the tested candidates, not an independently validated "
+                "future recommendation. Use a separate validation period and "
+                "untouched final holdout before claiming predictive performance."
+            )
 
             m1, m2, m3, m4 = st.columns(4)
             m1.metric("Forecast method", chosen["method"])
