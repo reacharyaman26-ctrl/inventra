@@ -5,6 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from inventra_engine import evaluate_policies, simulate_policy
+from advanced_models import (FORECAST_METHODS, rolling_origin_backtest, detect_demand_shifts, bayesian_poisson_reorder_point, value_of_information_gamma_poisson)
 
 st.set_page_config(
     page_title="INVENTRA | Operations Intelligence",
@@ -61,7 +62,7 @@ with st.sidebar:
     st.markdown("---")
     page = st.radio(
         "WORKSPACE",
-        ["Overview", "Demand analytics", "Forecast lab", "Inventory optimiser"],
+        ["Overview", "Demand analytics", "Forecast lab", "Inventory optimiser", "Capital intelligence", "Experiment studio", "Research export"],
         label_visibility="visible",
     )
     st.markdown("---")
@@ -134,37 +135,13 @@ def chart_theme(fig, height=320):
     )
     return fig
 
-def forecast_data(series):
-    split = int(len(series) * .8)
-    train = series.iloc[:split]
-    test = series.iloc[split:]
-    history = train.tolist()
-    alpha = .2
-    level = float(train.iloc[0])
-    for value in train.iloc[1:]:
-        level = alpha * float(value) + (1-alpha) * level
-    rows = []
-    for date, actual in test.items():
-        preds = {
-            "Historical average": float(train.mean()),
-            "7-day moving average": float(np.mean(history[-7:])),
-            "Exponential smoothing": level,
-        }
-        rows.append({"Date":date, "Actual":float(actual), **preds})
-        value = float(actual)
-        history.append(value)
-        level = alpha*value + (1-alpha)*level
-    frame = pd.DataFrame(rows)
-    metrics = []
-    for method in ["Historical average","7-day moving average","Exponential smoothing"]:
-        err = frame["Actual"] - frame[method]
-        metrics.append({
-            "Method":method,
-            "MAE":float(np.mean(np.abs(err))),
-            "RMSE":float(np.sqrt(np.mean(err**2))),
-            "WAPE (%)":float(np.sum(np.abs(err))/max(np.sum(np.abs(frame["Actual"])),1)*100),
-        })
-    return train, test, frame, pd.DataFrame(metrics).sort_values("MAE")
+def forecast_data(series, initial_window=None):
+    if initial_window is None:
+        initial_window = max(20, int(len(series) * .6))
+    metrics, predictions = rolling_origin_backtest(
+        series.to_numpy(), initial_window=int(initial_window), step=1
+    )
+    return metrics, predictions, int(initial_window)
 
 # ---------- Page shell ----------
 st.markdown(
@@ -244,27 +221,34 @@ elif page == "Demand analytics":
         st.dataframe(profile.round(2),hide_index=True,use_container_width=True)
 
 elif page == "Forecast lab":
-    st.markdown('<div class="hero"><div class="eyebrow">02 / Test the signal</div><h1>Forecast lab</h1><p>Benchmark transparent forecasting baselines on a chronological holdout. No random shuffling, no hidden model magic.</p></div>',unsafe_allow_html=True)
+    st.markdown('<div class="hero"><div class="eyebrow">02 / Test the signal</div><h1>Forecast lab</h1><p>Compare classical, trend and intermittent-demand models using expanding-window rolling-origin backtesting.</p></div>',unsafe_allow_html=True)
     if daily is None:
         st.info("Import a sales file in the sidebar to begin.")
     elif len(daily)<25:
-        st.warning("At least 25 calendar observations are required for the current benchmark.")
+        st.warning("At least 25 calendar observations are required for rolling-origin evaluation.")
     else:
-        train,test,frame,metrics=forecast_data(daily)
+        default_window=max(20,int(len(daily)*.6))
+        initial_window=st.slider("Initial training window (days)",20,len(daily)-5,min(default_window,len(daily)-5),step=1)
+        with st.spinner("Running expanding-window backtests across six forecasting models..."):
+            metrics,predictions,window=forecast_data(daily,initial_window)
         best=metrics.iloc[0]
-        a,b,c=st.columns(3)
-        with a: metric_card("TRAINING DAYS",f"{len(train):,}")
-        with b: metric_card("TEST DAYS",f"{len(test):,}")
-        with c: metric_card("LOWEST MAE",f"{best['MAE']:,.2f}",best["Method"])
-        section("Model leaderboard","Lower error is better. WAPE can be sensitive to very low total demand.")
-        st.dataframe(metrics.round(2),hide_index=True,use_container_width=True)
-        section("Actual vs predicted","One-step-ahead forecasts. Each observed test day is added to history for the next prediction.")
-        melted=frame.melt(id_vars="Date",var_name="Series",value_name="Units")
-        fig=px.line(melted,x="Date",y="Units",color="Series",color_discrete_map={"Actual":"#17251f","Historical average":"#d18b35","7-day moving average":"#3b83a5","Exponential smoothing":"#27956c"})
+        a,b,c,d=st.columns(4)
+        with a: metric_card("ROLLING ORIGINS",f"{predictions['Origin'].nunique():,}")
+        with b: metric_card("MODELS TESTED",f"{len(metrics)}")
+        with c: metric_card("LOWEST MAE",f"{best['MAE']:,.2f}")
+        with d: metric_card("BEST MODEL",best["Method"])
+        section("Model leaderboard","Expanding-window one-step-ahead forecasts. Every forecast uses only observations available before its origin.")
+        st.dataframe(metrics.round(3),hide_index=True,use_container_width=True)
+        selected_method=st.selectbox("Inspect forecast path",FORECAST_METHODS,index=FORECAST_METHODS.index(best["Method"]))
+        chosen=predictions[predictions["Method"]==selected_method].copy()
+        chosen["Date"]=daily.index[chosen["Origin"].astype(int)]
+        chart_df=chosen[["Date","Actual","Forecast"]].melt(id_vars="Date",var_name="Series",value_name="Units")
+        fig=px.line(chart_df,x="Date",y="Units",color="Series",color_discrete_map={"Actual":"#17251f","Forecast":"#27956c"})
         st.plotly_chart(chart_theme(fig,390),use_container_width=True)
-        with st.expander("View test-period forecast values"):
-            st.dataframe(frame.round(2),hide_index=True,use_container_width=True)
-            st.download_button("Download forecast results",frame.to_csv(index=False).encode("utf-8"),"inventra_forecast_results.csv","text/csv")
+        with st.expander("Inspect all rolling-origin predictions"):
+            st.dataframe(predictions.round(2),hide_index=True,use_container_width=True)
+            st.download_button("Download rolling-origin predictions",predictions.to_csv(index=False).encode("utf-8"),"inventra_rolling_origin_predictions.csv")
+        st.caption("Croston SBA and TSB are designed for intermittent demand. Holt linear trend extrapolates a smoothed level and trend. No single model is assumed to be best; compare out-of-sample errors for this dataset.")
 
 elif page == "Inventory optimiser":
     st.markdown('<div class="hero"><div class="eyebrow">03 / Decide with constraints</div><h1>Inventory optimiser</h1><p>Compare candidate replenishment policies under cash, lead-time and service-level assumptions.</p></div>',unsafe_allow_html=True)
