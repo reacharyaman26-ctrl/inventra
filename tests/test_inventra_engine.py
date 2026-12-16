@@ -139,7 +139,7 @@ def test_policy_evaluation_accepts_generator_inputs():
         inventory_recovery=1,
         safety_stock_grid=(x for x in [0, 2]),
     )
-    assert len(table) == 6
+    assert len(table) == 12
     assert recommendation["selected"]["method"] in {
         "Historical average",
         "7-day moving average",
@@ -164,3 +164,56 @@ def test_fractional_lead_time_is_rejected():
     except ValueError:
         return
     raise AssertionError("Expected fractional lead time to raise ValueError")
+
+
+def test_advanced_forecasts_are_nonnegative_and_available():
+    from advanced_models import FORECAST_METHODS, forecast_demand
+
+    history = [0, 0, 4, 0, 0, 6, 0, 0, 5, 0, 3, 0]
+    assert len(FORECAST_METHODS) == 6
+    for method in FORECAST_METHODS:
+        assert forecast_demand(history, method) >= 0
+
+
+def test_rolling_origin_backtest_compares_all_models_without_future_rows():
+    from advanced_models import FORECAST_METHODS, rolling_origin_backtest
+
+    scores, predictions = rolling_origin_backtest(
+        [0, 1, 0, 2, 1, 0, 3, 2, 1, 0, 4, 2, 1, 0, 3],
+        initial_window=8,
+    )
+    assert set(scores["Method"]) == set(FORECAST_METHODS)
+    assert predictions["Origin"].min() == 8
+    assert predictions["Origin"].max() == 14
+    assert (predictions["Training observations"] == predictions["Origin"]).all()
+
+
+def test_bayesian_poisson_reorder_point_is_integer_and_ordered():
+    from advanced_models import bayesian_poisson_reorder_point
+
+    result = bayesian_poisson_reorder_point(
+        [1, 0, 2, 1, 3, 0, 2],
+        lead_protection_days=4,
+        service_level=0.9,
+    )
+    assert isinstance(result["reorder_point"], int)
+    assert result["predictive_mean"] > 0
+    assert result["predictive_sd"] > 0
+
+
+def test_value_of_information_accounts_for_information_cost():
+    from advanced_models import value_of_information_gamma_poisson
+
+    result = value_of_information_gamma_poisson(
+        prior_shape=2,
+        prior_rate=1,
+        sample_days=5,
+        protection_days=3,
+        underage_cost=5,
+        overage_cost=1,
+        information_cost=100000,
+        simulations=1000,
+        seed=7,
+    )
+    assert result["net_value_of_information"] < 0
+    assert result["acquire_information"] is False
