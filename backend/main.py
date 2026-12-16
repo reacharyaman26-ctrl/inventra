@@ -229,6 +229,7 @@ async def optimise(
     daily_holding_cost: float = Form(0),
     lead_time: int = Form(7),
     service_target: float = Form(90),
+    inventory_recovery: float = Form(1.0),
 ) -> dict[str, Any]:
     frame = await read_table(file)
     required = [date_column, product_column, quantity_column]
@@ -248,7 +249,7 @@ async def optimise(
     daily = daily.reindex(pd.date_range(daily.index.min(), daily.index.max(), freq="D"), fill_value=0.0).astype(float)
     if len(daily) < 40:
         raise HTTPException(status_code=400, detail="At least 40 daily observations are required for the three-way evaluation.")
-    if opening_cash < 0 or opening_inventory < 0 or unit_cost <= 0 or selling_price < 0 or daily_holding_cost < 0 or lead_time < 0 or not 0 <= service_target <= 100:
+    if opening_cash < 0 or opening_inventory < 0 or unit_cost <= 0 or selling_price < 0 or daily_holding_cost < 0 or lead_time < 0 or not 0 <= service_target <= 100 or not 0 <= inventory_recovery <= 1:
         raise HTTPException(status_code=400, detail="Check the financial assumptions, lead time and service target.")
     values = daily.to_numpy(dtype=float)
     train_end = int(len(values) * 0.6)
@@ -266,6 +267,7 @@ async def optimise(
             daily_holding_cost=daily_holding_cost,
             lead_time=lead_time,
             service_target=service_target,
+            inventory_recovery=inventory_recovery,
             safety_stock_grid=range(0, 401, 50),
         )
         chosen = selection["selected"]
@@ -279,6 +281,7 @@ async def optimise(
             selling_price=selling_price,
             daily_holding_cost=daily_holding_cost,
             lead_time=lead_time,
+            inventory_recovery=inventory_recovery,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Optimisation could not be completed: {exc}") from exc
