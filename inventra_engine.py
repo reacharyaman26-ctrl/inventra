@@ -11,6 +11,8 @@ from typing import Iterable
 import numpy as np
 import pandas as pd
 
+from advanced_models import FORECAST_METHODS, forecast_demand
+
 
 @dataclass
 class SimulationResult:
@@ -30,19 +32,7 @@ class SimulationResult:
 
 
 def _forecast(history: list[float], method: str, alpha: float = 0.2) -> float:
-    values = np.asarray(history, dtype=float)
-    if len(values) == 0:
-        return 0.0
-    if method == "Historical average":
-        return float(np.mean(values))
-    if method == "7-day moving average":
-        return float(np.mean(values[-7:]))
-    if method == "Exponential smoothing":
-        level = float(values[0])
-        for value in values[1:]:
-            level = alpha * float(value) + (1 - alpha) * level
-        return level
-    raise ValueError(f"Unknown forecasting method: {method}")
+    return forecast_demand(history, method, alpha=alpha)
 
 
 def simulate_policy(
@@ -195,11 +185,7 @@ def evaluate_policies(
         raise ValueError("The safety-stock grid must contain at least one candidate.")
 
     rows = []
-    methods = [
-        "Historical average",
-        "7-day moving average",
-        "Exponential smoothing",
-    ]
+    methods = FORECAST_METHODS
     for method in methods:
         for buffer in buffers:
             result = simulate_policy(
