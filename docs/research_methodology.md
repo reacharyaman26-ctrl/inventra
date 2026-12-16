@@ -76,3 +76,41 @@ Therefore:
 Potential extensions include intermittent-demand forecasting and Croston-style baselines; rolling-origin evaluation across several forecast origins; evaluation across a wider and pre-specified set of products; demand-shift and stress-test scenarios; supplier capacity, minimum order quantities and stochastic lead times; credit limits, trade credit and financing costs; multiple products competing for working capital; and explicit value-of-information and endogenous information-acquisition decisions.
 
 These extensions should be added only with corresponding tests and a clearly stated research hypothesis.
+
+
+## 8. Advanced forecasting and information models
+
+The research workbench includes six one-step forecasting methods:
+
+- Historical average
+- Seven-day moving average
+- Simple exponential smoothing
+- Croston's Syntetos-Boylan Approximation (SBA)
+- Teunter-Syntetos-Babai (TSB) intermittent-demand smoothing
+- Holt linear trend smoothing
+
+They are compared using expanding-window rolling-origin evaluation. At each origin, only observations before that origin are used to produce the next one-step forecast. MAE, RMSE, WAPE and MASE (when the initial training scale is non-zero) are reported. Croston SBA and TSB are relevant benchmarks for intermittent demand, while Holt's method provides a simple trend baseline. Their inclusion does not imply that they are appropriate for every demand process.
+
+### Gamma-Poisson Bayesian demand benchmark
+
+For integer-valued daily demand, the Bayesian module assumes:
+
+- Daily demand is conditionally Poisson given an unknown rate.
+- The unknown rate has a Gamma prior with user-specified shape and rate.
+- Conditional daily demand is independent and the underlying rate is constant over the modelled period.
+
+The posterior predictive distribution for aggregate demand over the lead-time protection period is negative-binomial. The selected reorder point is its user-selected service-level quantile. This model does not account for serial dependence, trend, excess zero inflation beyond the Poisson mixture, or regime changes. It should be compared against empirical and intermittent-demand alternatives.
+
+### Bayesian value of sample information
+
+The information-acquisition experiment assumes a Gamma-Poisson prior, a hypothetical sample of daily demand arriving before the ordering decision, and known underage and overage costs. Monte Carlo draws generate latent demand rates, information samples and future demand. A prior-predictive newsvendor decision is compared with a posterior-predictive decision after observing the sample. Gross value of information is the estimated reduction in expected mismatch cost; net value subtracts the user-entered information cost.
+
+This is a controlled theoretical experiment, not evidence that a real supplier, retailer or forecasting provider would deliver the assumed sample quality or price.
+
+### Demand-shift diagnostics
+
+The experiment studio flags rolling means that deviate from an initial baseline by a configurable standardised threshold. These flags are exploratory diagnostics. They are not a formal change-point test, do not establish causality and may be sensitive to outliers and non-stationarity.
+
+## 9. Research exports
+
+The research export workspace produces dataset-profile tables, rolling-origin model score tables, individual forecast predictions and a Markdown research-run snapshot. The user should preserve the raw source data, exact column mappings, product selection, model parameters and all exports to support reproducibility.
