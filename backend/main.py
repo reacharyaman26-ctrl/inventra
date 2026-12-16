@@ -37,6 +37,8 @@ app.add_middleware(
 async def read_table(file: UploadFile) -> pd.DataFrame:
     name = (file.filename or "").lower()
     raw = await file.read()
+    if len(raw) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File exceeds the 25 MB preview upload limit.")
     try:
         if name.endswith(".csv"):
             return pd.read_csv(io.BytesIO(raw))
