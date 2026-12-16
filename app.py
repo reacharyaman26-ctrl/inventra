@@ -4,7 +4,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 
-from inventra_engine import evaluate_policies
+from inventra_engine import evaluate_policies, simulate_policy
 
 st.set_page_config(
     page_title="INVENTRA | Operations Intelligence",
@@ -293,31 +293,75 @@ elif page == "Inventory optimiser":
             max_buffer=st.select_slider("Maximum safety stock to test",[200,400,600,800,1000,1500,2000],value=1000)
             submit=st.form_submit_button("Run policy analysis",type="primary",use_container_width=True)
         if submit:
-            split=int(len(daily)*.8)
-            with st.spinner("Evaluating candidate policies..."):
-                table,recommendation=evaluate_policies(
-                    daily.iloc[:split].to_numpy(),daily.iloc[split:].to_numpy(),
-                    opening_cash=cash,opening_inventory=stock,unit_cost=cost,
-                    selling_price=price,daily_holding_cost=holding,lead_time=lead,
-                    service_target=float(service),inventory_recovery=recovery/100,
-                    safety_stock_grid=range(0,int(max_buffer)+1,50),
-                )
-            chosen=recommendation["selected"]
-            st.info(recommendation["status"])
-            st.warning("Retrospective selection caveat: candidate policies are ranked on this evaluation period. Use a separate validation set to choose a policy and an untouched final holdout to report performance.")
-            a,b,c,d=st.columns(4)
-            with a: metric_card("SELECTED METHOD",chosen["method"])
-            with b: metric_card("SAFETY STOCK",f'{chosen["safety_stock"]:,.0f}')
-            with c: metric_card("MODELLED FILL RATE",f'{chosen["fill_rate"]:.2f}%')
-            with d: metric_card("TERMINAL WEALTH",f'{chosen["terminal_wealth"]:,.2f}')
-            section("Financial and service outcomes")
-            details=pd.DataFrame({"Metric":["Ending cash","Ending inventory","Total test demand","Units sold","Unfilled demand (modelled)","Procurement expenditure","Holding costs","Sales revenue","Cash-constrained days"],"Value":[chosen["ending_cash"],chosen["ending_inventory"],chosen["total_demand"],chosen["units_sold"],chosen["stockout_units"],chosen["procurement_cost"],chosen["holding_cost"],chosen["revenue"],chosen["cash_constraint_days"]]})
-            st.dataframe(details.round(2),hide_index=True,use_container_width=True)
-            section("Policy frontier","Each point is one tested forecast-method and safety-stock combination.")
-            fig=px.scatter(table,x="fill_rate",y="terminal_wealth",color="method",size="safety_stock",hover_data=["safety_stock","stockout_units"],labels={"fill_rate":"Fill rate (%)","terminal_wealth":"Terminal wealth","method":"Forecast"})
-            st.plotly_chart(chart_theme(fig,370),use_container_width=True)
-            section("All candidate policies")
-            st.dataframe(table.round(2),hide_index=True,use_container_width=True)
-            st.download_button("Export policy comparison",table.to_csv(index=False).encode("utf-8"),"inventra_policy_comparison.csv","text/csv",use_container_width=True)
+            # Three-way chronological design:
+            # 60% policy development, 20% policy selection, 20% untouched final evaluation.
+            validation_end = int(len(daily) * 0.8)
+            development_end = int(len(daily) * 0.6)
+            development = daily.iloc[:development_end].to_numpy()
+            validation = daily.iloc[development_end:validation_end].to_numpy()
+            final_history = daily.iloc[:validation_end].to_numpy()
+            final_holdout = daily.iloc[validation_end:].to_numpy()
 
+            if len(development) < 10 or len(validation) < 5 or len(final_holdout) < 5:
+                st.error("Not enough observations for the three-way chronological evaluation.")
+            else:
+                with st.spinner("Selecting a policy on validation data, then testing it on unseen data..."):
+                    validation_table, recommendation = evaluate_policies(
+                        development, validation,
+                        opening_cash=cash, opening_inventory=stock, unit_cost=cost,
+                        selling_price=price, daily_holding_cost=holding, lead_time=lead,
+                        service_target=float(service), inventory_recovery=recovery/100,
+                        safety_stock_grid=range(0,int(max_buffer)+1,50),
+                    )
+                    selected_policy = recommendation["selected"]
+                    final_result = simulate_policy(
+                        final_history, final_holdout,
+                        method=selected_policy["method"],
+                        safety_stock=selected_policy["safety_stock"],
+                        opening_cash=cash, opening_inventory=stock, unit_cost=cost,
+                        selling_price=price, daily_holding_cost=holding, lead_time=lead,
+                        inventory_recovery=recovery/100,
+                    )
+
+                st.success("Policy selection completed on the validation period. The final holdout was not used to choose the policy.")
+                st.caption(
+                    f"Development: {daily.index[0].date()} to {daily.index[development_end-1].date()} · "
+                    f"Validation: {daily.index[development_end].date()} to {daily.index[validation_end-1].date()} · "
+                    f"Untouched final holdout: {daily.index[validation_end].date()} to {daily.index[-1].date()}"
+                )
+                if not recommendation["service_feasible"]:
+                    st.warning(
+                        "No candidate met the target fill rate on validation data. "
+                        "The highest-fill candidate was carried forward unchanged to the final holdout."
+                    )
+                else:
+                    st.info("At least one candidate met the service target on validation data.")
+
+                section("Policy selected using validation data")
+                a,b,c=st.columns(3)
+                with a: metric_card("SELECTED METHOD",selected_policy["method"])
+                with b: metric_card("SAFETY STOCK",f'{selected_policy["safety_stock"]:,.0f}')
+                with c: metric_card("VALIDATION FILL RATE",f'{selected_policy["fill_rate"]:.2f}%')
+
+                section("Final holdout performance","These results come from the final 20% of the timeline, which was not used for policy selection.")
+                a,b,c,d=st.columns(4)
+                with a: metric_card("FINAL FILL RATE",f"{final_result.fill_rate:.2f}%")
+                with b: metric_card("TERMINAL WEALTH",f"{final_result.terminal_wealth:,.2f}")
+                with c: metric_card("UNFILLED DEMAND",f"{final_result.stockout_units:,.0f}")
+                with d: metric_card("ENDING CASH",f"{final_result.ending_cash:,.2f}")
+
+                details=pd.DataFrame({
+                    "Metric":["Ending cash","Ending inventory","Total test demand","Units sold","Unfilled demand (modelled)","Procurement expenditure","Holding costs","Sales revenue","Cash-constrained days"],
+                    "Value":[final_result.ending_cash,final_result.ending_inventory,final_result.total_demand,final_result.units_sold,final_result.stockout_units,final_result.procurement_cost,final_result.holding_cost,final_result.revenue,final_result.cash_constraint_days]
+                })
+                st.dataframe(details.round(2),hide_index=True,use_container_width=True)
+
+                section("Validation policy frontier","Candidate policies are compared on validation data only. The selected policy is then frozen before final testing.")
+                fig=px.scatter(validation_table,x="fill_rate",y="terminal_wealth",color="method",size="safety_stock",hover_data=["safety_stock","stockout_units"],labels={"fill_rate":"Validation fill rate (%)","terminal_wealth":"Validation terminal wealth","method":"Forecast"})
+                st.plotly_chart(chart_theme(fig,370),use_container_width=True)
+
+                section("All validation candidates")
+                st.dataframe(validation_table.round(2),hide_index=True,use_container_width=True)
+                st.download_button("Export validation policy comparison",validation_table.to_csv(index=False).encode("utf-8"),"inventra_validation_policy_comparison.csv","text/csv",use_container_width=True)
+                st.caption("Important: the final holdout is evaluated once for this run. Repeatedly changing assumptions after viewing holdout results can turn it into another validation set. For a formal study, preserve a final untouched dataset or use rolling-origin evaluation.")
 st.markdown('<div style="margin-top:42px;padding-top:14px;border-top:1px solid #e4eae4;color:#8a968e;font-size:10px;letter-spacing:.5px">INVENTRA · RESEARCH PROTOTYPE · MODEL OUTPUTS DEPEND ON USER-SUPPLIED ASSUMPTIONS</div>',unsafe_allow_html=True)
