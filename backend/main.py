@@ -57,12 +57,12 @@ def suggest(columns: list[str]) -> dict[str, str | None]:
     return {"date": date, "product": product, "quantity": quantity}
 
 
-@app.get("/health")
+@app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "inventra-api", "version": app.version}
 
 
-@app.post("/inspect")
+@app.post("/api/inspect")
 async def inspect(file: UploadFile = File(...)) -> dict[str, Any]:
     frame = await read_table(file)
     columns = [str(c) for c in frame.columns]
@@ -81,7 +81,7 @@ async def inspect(file: UploadFile = File(...)) -> dict[str, Any]:
     }
 
 
-@app.post("/analyze")
+@app.post("/api/analyze")
 async def analyze(
     file: UploadFile = File(...),
     date_column: str = Form(...),
@@ -157,7 +157,7 @@ async def analyze(
     }
 
 
-@app.post("/capital-intelligence")
+@app.post("/api/capital-intelligence")
 async def capital_intelligence(
     file: UploadFile = File(...),
     date_column: str = Form(...),
@@ -217,7 +217,7 @@ async def capital_intelligence(
     }
 
 
-@app.post("/optimise")
+@app.post("/api/optimise")
 async def optimise(
     file: UploadFile = File(...),
     date_column: str = Form(...),
