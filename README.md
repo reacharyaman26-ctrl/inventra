@@ -104,17 +104,3 @@ python -m pytest -q
 ## Research integrity
 
 Report all assumptions, data-cleaning decisions, forecast benchmarks, validation rules and out-of-sample results. Distinguish observed sales from latent demand, and simulated stockouts from recorded stockouts. Do not claim global optimality, causal impact or real-world savings from this prototype.
-
-
-## Premium web application (in development)
-
-The separate premium interface is in \`web/\`. It preserves the original Streamlit research workbench at the repository root and uses the FastAPI adapter in \`backend/\` to expose the existing forecasting and inventory simulation code.
-
-- Frontend: Next.js, React, Tailwind CSS, Recharts
-- API: FastAPI, pandas, SciPy
-- API endpoints: \`/health\`, \`/inspect\`, \`/analyze\`, \`/optimise\`
-- The optimisation endpoint uses a chronological 60% development / 20% validation / 20% final holdout split. Candidate policy selection occurs on validation data; the selected policy is then frozen and evaluated on the final holdout.
-
-See [the web application setup guide](web/README.md). Deployment configuration for the API is provided in \`render.yaml\`.
-
-**Important:** this is a development foundation, not a production SaaS launch. Authentication, tenant isolation, persistent storage, ERP integrations, billing, monitoring and security review remain outstanding. Demo dashboard figures are illustrative. Sales-only datasets cannot establish actual stock-on-hand, service level or working-capital availability.
