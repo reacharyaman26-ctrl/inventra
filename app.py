@@ -157,6 +157,127 @@ daily_demand = (
             )
 
             st.subheader("Statistical profile")
+            
+            st.divider()
+            st.header("Demand Forecasting Engine")
+
+            st.write(
+                "Compare forecasting methods using historical "
+                "training data and a chronological test period."
+            )
+
+            demand = daily_demand.astype(float)
+
+            if len(demand) < 20:
+                st.warning(
+                    "At least 20 observations are needed for forecasting."
+                )
+            else:
+                split = int(len(demand) * 0.8)
+
+                train = demand.iloc[:split]
+                test = demand.iloc[split:]
+
+                predictions = {
+                    "Historical Average": [],
+                    "Moving Average": [],
+                    "Exponential Smoothing": []
+                }
+
+                history = train.tolist()
+
+                for actual in test:
+                    predictions["Historical Average"].append(
+                        np.mean(train)
+                    )
+
+                    predictions["Moving Average"].append(
+                        np.mean(history[-7:])
+                    )
+
+                    alpha = 0.2
+                    predictions["Exponential Smoothing"].append(
+                        history[-1]
+                    )
+
+                    history.append(float(actual))
+
+                    history[-1] = (
+                        alpha * float(actual)
+                        + (1 - alpha) * history[-2]
+                    )
+
+                results = []
+
+                for method, values in predictions.items():
+                    predicted = np.array(values)
+                    actual = test.values
+
+                    mae = np.mean(np.abs(actual - predicted))
+                    rmse = np.sqrt(
+                        np.mean((actual - predicted) ** 2)
+                    )
+
+                    wape = (
+                        np.sum(np.abs(actual - predicted))
+                        / max(np.sum(np.abs(actual)), 1)
+                    ) * 100
+
+                    results.append({
+                        "Method": method,
+                        "MAE": round(mae, 2),
+                        "RMSE": round(rmse, 2),
+                        "WAPE (%)": round(wape, 2)
+                    })
+
+                results_df = pd.DataFrame(results)
+
+                st.subheader("Forecast accuracy comparison")
+                st.dataframe(
+                    results_df,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                best_method = results_df.loc[
+                    results_df["MAE"].idxmin(),
+                    "Method"
+                ]
+
+                st.success(
+                    f"Lowest test MAE: {best_method}"
+                )
+
+                st.subheader("Actual vs predicted demand")
+
+                forecast_chart = pd.DataFrame({
+                    "Date": test.index,
+                    "Actual demand": test.values,
+                    **{
+                        method: values
+                        for method, values in predictions.items()
+                    }
+                })
+
+                forecast_chart = forecast_chart.melt(
+                    id_vars="Date",
+                    var_name="Series",
+                    value_name="Demand"
+                )
+
+                fig = px.line(
+                    forecast_chart,
+                    x="Date",
+                    y="Demand",
+                    color="Series",
+                    title="Out-of-sample forecasting performance"
+                )
+
+                st.plotly_chart(
+                    fig,
+                    use_container_width=True
+                )
+
 
             stats = pd.DataFrame({
                 "Metric": [
