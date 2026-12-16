@@ -2,368 +2,322 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
+import plotly.graph_objects as go
 
 from inventra_engine import evaluate_policies
 
 st.set_page_config(
-    page_title="INVENTRA | Inventory Intelligence",
-    page_icon="📦",
-    layout="wide"
+    page_title="INVENTRA | Operations Intelligence",
+    page_icon="◈",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-st.title("INVENTRA")
-st.caption("Inventory Intelligence and Working Capital Optimisation")
-st.sidebar.title("INVENTRA")
-st.sidebar.caption("Decision support for inventory and liquidity")
+# ---------- Visual system ----------
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap');
+:root { --ink:#17251f; --muted:#748078; --paper:#f5f7f4; --line:#e4eae4; --green:#176b50; --lime:#c7f36b; }
+html, body, [class*="css"] { font-family:'DM Sans',sans-serif; }
+.stApp { background:var(--paper); color:var(--ink); }
+.block-container { padding-top:2rem; padding-bottom:3rem; max-width:1440px; }
+[data-testid="stSidebar"] { background:#14251f; border-right:1px solid #263b32; }
+[data-testid="stSidebar"] * { color:#edf4ee !important; }
+[data-testid="stSidebar"] [data-testid="stFileUploader"] section { background:#20372e; border:1px dashed #547363; }
+[data-testid="stSidebar"] .stRadio label { padding:9px 12px; border-radius:9px; }
+[data-testid="stSidebar"] .stRadio label:hover { background:#243b31; }
+.brand { font-size:25px; font-weight:800; letter-spacing:-1.2px; color:#f5fbf5; }
+.brand span { color:#c7f36b; }
+.brand-sub { color:#9bb2a4; font-size:10px; letter-spacing:2.1px; text-transform:uppercase; margin-top:2px; }
+.side-note { color:#9bb2a4; font-size:11px; line-height:1.6; }
+.eyebrow { color:#287354; font-family:'DM Mono',monospace; font-size:11px; letter-spacing:1.6px; text-transform:uppercase; }
+.hero { background:#173d30; color:#f5fbf5; border-radius:18px; padding:30px 34px; margin:4px 0 24px 0; position:relative; overflow:hidden; }
+.hero:after { content:'◈'; position:absolute; right:36px; top:-40px; font-size:190px; color:rgba(199,243,107,.08); }
+.hero h1 { color:#f5fbf5; font-size:36px; line-height:1.12; letter-spacing:-1.5px; margin:8px 0 10px 0; }
+.hero p { color:#c0d3c7; max-width:650px; font-size:14px; margin:0; }
+.hero .eyebrow { color:#c7f36b; }
+.metric-card { background:white; border:1px solid var(--line); border-radius:14px; padding:17px 19px; min-height:108px; }
+.metric-label { color:#78857d; font-size:11px; text-transform:uppercase; letter-spacing:1px; }
+.metric-value { color:#1b3328; font-size:27px; font-weight:800; letter-spacing:-1px; margin-top:8px; }
+.metric-foot { color:#87938b; font-size:11px; margin-top:2px; }
+.section-head { font-size:20px; font-weight:800; letter-spacing:-.5px; color:#1b3026; margin:20px 0 4px 0; }
+.section-sub { color:#7a877f; font-size:12px; margin-bottom:14px; }
+.panel { background:white; border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+.status-pill { display:inline-block; background:#e9f5ed; color:#176b50; border-radius:20px; padding:5px 10px; font-size:10px; font-weight:700; letter-spacing:.7px; }
+div[data-testid="stMetric"] { background:white; border:1px solid var(--line); padding:15px 17px; border-radius:13px; }
+div[data-testid="stMetricLabel"] { color:#78857d; font-size:11px; text-transform:uppercase; letter-spacing:.7px; }
+div[data-testid="stMetricValue"] { color:#1b3328; font-weight:800; }
+.stButton>button, .stFormSubmitButton>button { border-radius:9px; font-weight:700; min-height:42px; }
+.stButton>button[kind="primary"], .stFormSubmitButton>button[kind="primary"] { background:#176b50; border:1px solid #176b50; }
+[data-testid="stDataFrame"] { border:1px solid var(--line); border-radius:10px; }
+hr { border-color:var(--line); }
+footer { visibility:hidden; }
+</style>
+""", unsafe_allow_html=True)
 
-st.markdown(
-    "Upload transaction-level sales history to explore demand patterns, "
-    "compare forecasts and test inventory policies using your own assumptions."
-)
-
-uploaded_file = st.file_uploader(
-    "Upload sales history",
-    type=["csv", "xlsx"],
-    help="Expected fields include a transaction date, product identifier and quantity."
-)
-
-if uploaded_file is None:
-    st.info("Upload a CSV or Excel file to begin.")
-    st.markdown(
-        "**What INVENTRA does:** demand analytics, forecasting benchmarks, "
-        "and a working-capital-constrained inventory policy simulator."
+# ---------- Sidebar ----------
+with st.sidebar:
+    st.markdown('<div class="brand">INVENT<span>RA</span></div><div class="brand-sub">Operations intelligence</div>', unsafe_allow_html=True)
+    st.markdown("---")
+    page = st.radio(
+        "WORKSPACE",
+        ["Overview", "Demand analytics", "Forecast lab", "Inventory optimiser"],
+        label_visibility="visible",
     )
-    st.stop()
+    st.markdown("---")
+    st.markdown("**DATA SOURCE**")
+    uploaded_file = st.file_uploader("Import sales history", type=["csv", "xlsx"])
+    st.markdown('<div class="side-note">CSV or Excel · Transaction-level or daily sales<br>Supported formats: .csv, .xlsx</div>', unsafe_allow_html=True)
+    st.markdown("---")
+    st.markdown('<div class="side-note">INVENTRA RESEARCH EDITION<br>Decision support under demand uncertainty</div>', unsafe_allow_html=True)
 
-try:
-    if uploaded_file.name.lower().endswith(".csv"):
-        raw = pd.read_csv(uploaded_file)
-    else:
-        raw = pd.read_excel(uploaded_file)
-
-    if raw.empty:
-        st.error("The uploaded file contains no rows.")
-        st.stop()
-
-    st.success(f"Loaded {len(raw):,} transaction rows.")
-    with st.expander("Preview uploaded data"):
-        st.dataframe(raw.head(12), use_container_width=True)
-
-    st.subheader("1. Map your data")
-    a, b, c = st.columns(3)
-    with a:
-        date_col = st.selectbox("Date column", raw.columns)
-    with b:
-        product_col = st.selectbox("Product column", raw.columns)
-    with c:
-        quantity_col = st.selectbox("Quantity column", raw.columns)
-
-    data = raw.copy()
-    data["_date"] = pd.to_datetime(
-        data[date_col], errors="coerce", utc=True
-    ).dt.tz_convert(None)
-    data["_quantity"] = pd.to_numeric(data[quantity_col], errors="coerce")
-    data = data.dropna(subset=["_date", "_quantity", product_col])
-    data = data[data["_quantity"] > 0]
-
-    if data.empty:
-        st.error("No valid rows remain. Check the selected columns and quantity values.")
-        st.stop()
-
-    product_values = sorted(data[product_col].unique(), key=str)
-    product = st.selectbox(
-        "Choose a product",
-        product_values,
-        format_func=str
-    )
-    selected = data[data[product_col] == product].copy()
-    selected["_day"] = selected["_date"].dt.normalize()
-    daily = selected.groupby("_day")["_quantity"].sum().sort_index()
-
-    # Fill only gaps within the observed product-specific date range.
-    calendar = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
-    daily = daily.reindex(calendar, fill_value=0.0).astype(float)
-    daily.index.name = "Date"
-
-    st.divider()
-    st.header("2. Demand intelligence")
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Total recorded demand", f"{daily.sum():,.0f}")
-    k2.metric("Mean daily demand", f"{daily.mean():,.2f}")
-    k3.metric("Daily standard deviation", f"{daily.std():,.2f}")
-    k4.metric("Calendar days observed", f"{len(daily):,}")
-
-    demand_frame = daily.rename("Demand").reset_index()
-    demand_fig = px.line(
-        demand_frame, x="Date", y="Demand",
-        title="Daily recorded demand"
-    )
-    st.plotly_chart(demand_fig, use_container_width=True)
-
-    hist_fig = px.histogram(
-        x=daily.values, nbins=35,
-        labels={"x": "Units per day"},
-        title="Daily demand distribution"
-    )
-    st.plotly_chart(hist_fig, use_container_width=True)
-
-    profile = pd.DataFrame({
-        "Metric": ["Mean", "Median", "Standard deviation", "Minimum",
-                   "Maximum", "25th percentile", "75th percentile",
-                   "Zero-demand days (%)"],
-        "Value": [daily.mean(), daily.median(), daily.std(), daily.min(),
-                  daily.max(), daily.quantile(.25), daily.quantile(.75),
-                  (daily.eq(0).mean() * 100)]
-    })
-    with st.expander("Statistical profile"):
-        st.dataframe(profile, hide_index=True, use_container_width=True)
-
-    st.divider()
-    st.header("3. Forecasting benchmark")
-    st.caption(
-        "Chronological 80/20 split. These are rolling one-step-ahead "
-        "forecasts: each actual test observation becomes available before "
-        "the next day's forecast."
-    )
-
-    if len(daily) < 25:
-        st.warning("At least 25 calendar days are needed for this benchmark.")
-    else:
-        split = int(len(daily) * .8)
-        train = daily.iloc[:split]
-        test = daily.iloc[split:]
-        history = train.tolist()
-        # Warm-start exponential smoothing using the complete training period.
-        level = float(train.iloc[0])
-        alpha = .2
-        for observed in train.iloc[1:]:
-            level = alpha * float(observed) + (1 - alpha) * level
-        forecast_rows = []
-
-        for date, actual in test.items():
-            forecasts = {
-                "Historical average": float(train.mean()),
-                "7-day moving average": float(np.mean(history[-7:])),
-                "Exponential smoothing": level,
-            }
-            forecast_rows.append({
-                "Date": date,
-                "Actual": float(actual),
-                **forecasts
-            })
-            value = float(actual)
-            history.append(value)
-            level = alpha * value + (1 - alpha) * level
-
-        forecast_df = pd.DataFrame(forecast_rows)
-        metrics = []
-        for method in [
-            "Historical average",
-            "7-day moving average",
-            "Exponential smoothing",
-        ]:
-            error = forecast_df["Actual"] - forecast_df[method]
-            metrics.append({
-                "Method": method,
-                "MAE": np.mean(np.abs(error)),
-                "RMSE": np.sqrt(np.mean(error ** 2)),
-                "WAPE (%)": (
-                    np.sum(np.abs(error))
-                    / max(np.sum(np.abs(forecast_df["Actual"])), 1)
-                ) * 100,
-            })
-        metrics_df = pd.DataFrame(metrics).sort_values("MAE")
-        st.dataframe(
-            metrics_df.round(2), hide_index=True, use_container_width=True
-        )
-        st.plotly_chart(
-            px.line(
-                forecast_df.melt(
-                    id_vars="Date", var_name="Series", value_name="Units"
-                ),
-                x="Date", y="Units", color="Series",
-                title="Test-period actual demand and forecasts"
-            ),
-            use_container_width=True
-        )
-
-    st.divider()
-    st.header("4. Inventory and working-capital simulator")
-    st.warning(
-        "The sales file does not contain verified stock on hand, purchase "
-        "costs, supplier lead times or actual stockouts. Enter these below. "
-        "Simulation outputs are model estimates, not observed business results."
-    )
-
-    with st.form("inventory_inputs"):
-        x1, x2, x3 = st.columns(3)
-        with x1:
-            opening_cash = st.number_input(
-                "Opening available cash", min_value=0.0, value=1000.0, step=100.0
-            )
-            opening_inventory = st.number_input(
-                "Opening inventory (units)", min_value=0.0, value=300.0, step=10.0
-            )
-        with x2:
-            unit_cost = st.number_input(
-                "Purchase cost per unit", min_value=0.01, value=1.0, step=0.1
-            )
-            selling_price = st.number_input(
-                "Selling price per unit", min_value=0.0, value=1.79, step=0.1
-            )
-        with x3:
-            holding_cost = st.number_input(
-                "Holding cost per unit per day", min_value=0.0, value=0.05, step=0.01
-            )
-            lead_time = st.number_input(
-                "Supplier lead time (days)", min_value=0, value=3, step=1
-            )
-
-        y1, y2, y3 = st.columns(3)
-        with y1:
-            service_target = st.slider(
-                "Target fill rate (%)", min_value=50, max_value=99, value=80
-            )
-        with y2:
-            recovery = st.slider(
-                "Terminal inventory recovery (%)",
-                min_value=0, max_value=100, value=75
-            )
-        with y3:
-            max_buffer = st.select_slider(
-                "Maximum safety-stock tested",
-                options=[200, 400, 600, 800, 1000, 1500, 2000],
-                value=1000
-            )
-
-        run = st.form_submit_button(
-            "Run inventory policy analysis",
-            type="primary",
-            use_container_width=True
-        )
-
-    if run:
-        if len(daily) < 25:
-            st.error("Not enough daily observations to run a train/test simulation.")
+# ---------- Load and map data ----------
+raw = None
+daily = None
+product = None
+if uploaded_file is not None:
+    try:
+        if uploaded_file.name.lower().endswith(".csv"):
+            raw = pd.read_csv(uploaded_file)
         else:
-            split = int(len(daily) * .8)
-            train_values = daily.iloc[:split].to_numpy()
-            test_values = daily.iloc[split:].to_numpy()
+            raw = pd.read_excel(uploaded_file)
+        if raw.empty:
+            st.error("The uploaded file contains no rows.")
+            st.stop()
+        with st.sidebar:
+            st.markdown("**MAP YOUR COLUMNS**")
+            date_col = st.selectbox("Date field", raw.columns, key="map_date")
+            product_col = st.selectbox("Product field", raw.columns, key="map_product")
+            quantity_col = st.selectbox("Quantity field", raw.columns, key="map_quantity")
+        data = raw.copy()
+        data["_date"] = pd.to_datetime(data[date_col], errors="coerce", utc=True).dt.tz_convert(None)
+        data["_quantity"] = pd.to_numeric(data[quantity_col], errors="coerce")
+        data = data.dropna(subset=["_date", "_quantity", product_col])
+        data = data[data["_quantity"] > 0]
+        if data.empty:
+            st.error("No valid positive-quantity sales rows found. Check your column mapping.")
+            st.stop()
+        choices = sorted(data[product_col].unique(), key=str)
+        with st.sidebar:
+            product = st.selectbox("PRODUCT", choices, format_func=str)
+        selected = data[data[product_col] == product].copy()
+        selected["_day"] = selected["_date"].dt.normalize()
+        daily = selected.groupby("_day")["_quantity"].sum().sort_index()
+        calendar = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
+        daily = daily.reindex(calendar, fill_value=0.0).astype(float)
+        daily.index.name = "Date"
+    except Exception as exc:
+        st.error(f"Unable to read this dataset: {exc}")
+        st.stop()
 
-            with st.spinner("Evaluating candidate inventory policies..."):
-                table, recommendation = evaluate_policies(
-                    train_values,
-                    test_values,
-                    opening_cash=opening_cash,
-                    opening_inventory=opening_inventory,
-                    unit_cost=unit_cost,
-                    selling_price=selling_price,
-                    daily_holding_cost=holding_cost,
-                    lead_time=int(lead_time),
-                    service_target=float(service_target),
-                    inventory_recovery=float(recovery) / 100,
-                    safety_stock_grid=range(0, int(max_buffer) + 1, 50),
-                )
+# ---------- Shared helpers ----------
+def section(title, subtitle=None):
+    st.markdown(f'<div class="section-head">{title}</div>', unsafe_allow_html=True)
+    if subtitle:
+        st.markdown(f'<div class="section-sub">{subtitle}</div>', unsafe_allow_html=True)
 
-            chosen = recommendation["selected"]
-            st.subheader("Best-performing tested policy")
-            st.info(recommendation["status"])
-            st.warning(
-                "Research caveat: the policy is selected using performance on "
-                "the displayed evaluation period. This makes it a retrospective "
-                "best among the tested candidates, not an independently validated "
-                "future recommendation. Use a separate validation period and "
-                "untouched final holdout before claiming predictive performance."
-            )
-
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Forecast method", chosen["method"])
-            m2.metric("Safety stock", f'{chosen["safety_stock"]:,.0f} units')
-            m3.metric("Simulated fill rate", f'{chosen["fill_rate"]:.2f}%')
-            m4.metric("Modelled terminal wealth", f'{chosen["terminal_wealth"]:,.2f}')
-
-            detail = pd.DataFrame({
-                "Metric": [
-                    "Ending cash",
-                    "Ending inventory",
-                    "Total test demand",
-                    "Units sold",
-                    "Unfilled demand (modelled)",
-                    "Procurement expenditure",
-                    "Holding costs",
-                    "Sales revenue",
-                    "Days constrained by available cash",
-                ],
-                "Value": [
-                    chosen["ending_cash"],
-                    chosen["ending_inventory"],
-                    chosen["total_demand"],
-                    chosen["units_sold"],
-                    chosen["stockout_units"],
-                    chosen["procurement_cost"],
-                    chosen["holding_cost"],
-                    chosen["revenue"],
-                    chosen["cash_constraint_days"],
-                ],
-            })
-            st.dataframe(detail, hide_index=True, use_container_width=True)
-
-            st.subheader("Candidate policy comparison")
-            display = table[[
-                "method", "safety_stock", "terminal_wealth", "fill_rate",
-                "stockout_units", "ending_inventory", "ending_cash",
-                "procurement_cost", "holding_cost", "cash_constraint_days"
-            ]].rename(columns={
-                "method": "Forecast method",
-                "safety_stock": "Safety stock",
-                "terminal_wealth": "Terminal wealth",
-                "fill_rate": "Fill rate (%)",
-                "stockout_units": "Unfilled demand",
-                "ending_inventory": "Ending inventory",
-                "ending_cash": "Ending cash",
-                "procurement_cost": "Procurement cost",
-                "holding_cost": "Holding cost",
-                "cash_constraint_days": "Cash-constrained days",
-            })
-            st.dataframe(
-                display.round(2), hide_index=True, use_container_width=True
-            )
-
-            st.plotly_chart(
-                px.scatter(
-                    table,
-                    x="fill_rate",
-                    y="terminal_wealth",
-                    color="method",
-                    size="safety_stock",
-                    hover_data=["safety_stock", "stockout_units"],
-                    title="Service level versus modelled terminal wealth",
-                    labels={
-                        "fill_rate": "Fill rate (%)",
-                        "terminal_wealth": "Terminal wealth",
-                        "method": "Forecast method",
-                    }
-                ),
-                use_container_width=True
-            )
-
-            st.download_button(
-                "Download policy comparison (CSV)",
-                data=table.to_csv(index=False).encode("utf-8"),
-                file_name="inventra_policy_comparison.csv",
-                mime="text/csv",
-                use_container_width=True
-            )
-
-    st.divider()
-    st.caption(
-        "INVENTRA research prototype. Historical sales are not equivalent "
-        "to unconstrained customer demand: stockouts, returns, availability, "
-        "promotions and bulk transactions may affect the observed series. "
-        "The simulator uses explicit assumptions and should be validated "
-        "against real operational data before business use."
+def metric_card(label, value, foot=""):
+    st.markdown(
+        f'<div class="metric-card"><div class="metric-label">{label}</div>'
+        f'<div class="metric-value">{value}</div><div class="metric-foot">{foot}</div></div>',
+        unsafe_allow_html=True,
     )
 
-except Exception as exc:
-    st.error(f"INVENTRA could not process this file: {exc}")
-    st.exception(exc)
+def chart_theme(fig, height=320):
+    fig.update_layout(
+        height=height, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="DM Sans", color="#536158", size=11),
+        margin=dict(l=8,r=8,t=42,b=8),
+        legend=dict(orientation="h", y=1.12, x=0),
+        xaxis=dict(showgrid=False, linecolor="#e4eae4"),
+        yaxis=dict(showgrid=True, gridcolor="#edf1ed", zeroline=False),
+    )
+    return fig
+
+def forecast_data(series):
+    split = int(len(series) * .8)
+    train = series.iloc[:split]
+    test = series.iloc[split:]
+    history = train.tolist()
+    alpha = .2
+    level = float(train.iloc[0])
+    for value in train.iloc[1:]:
+        level = alpha * float(value) + (1-alpha) * level
+    rows = []
+    for date, actual in test.items():
+        preds = {
+            "Historical average": float(train.mean()),
+            "7-day moving average": float(np.mean(history[-7:])),
+            "Exponential smoothing": level,
+        }
+        rows.append({"Date":date, "Actual":float(actual), **preds})
+        value = float(actual)
+        history.append(value)
+        level = alpha*value + (1-alpha)*level
+    frame = pd.DataFrame(rows)
+    metrics = []
+    for method in ["Historical average","7-day moving average","Exponential smoothing"]:
+        err = frame["Actual"] - frame[method]
+        metrics.append({
+            "Method":method,
+            "MAE":float(np.mean(np.abs(err))),
+            "RMSE":float(np.sqrt(np.mean(err**2))),
+            "WAPE (%)":float(np.sum(np.abs(err))/max(np.sum(np.abs(frame["Actual"])),1)*100),
+        })
+    return train, test, frame, pd.DataFrame(metrics).sort_values("MAE")
+
+# ---------- Page shell ----------
+st.markdown(
+    f'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
+    f'<div><div class="eyebrow">INVENTORY & WORKING CAPITAL PLATFORM</div>'
+    f'<div style="font-size:12px;color:#7b887f;margin-top:3px">{page.upper()}</div></div>'
+    f'<div class="status-pill">● RESEARCH EDITION</div></div>',
+    unsafe_allow_html=True,
+)
+
+if page == "Overview":
+    st.markdown("""
+    <div class="hero">
+      <div class="eyebrow">A clearer view of inventory decisions</div>
+      <h1>Turn demand signals<br>into smarter decisions.</h1>
+      <p>Explore sales patterns, compare demand forecasts and test procurement strategies against working-capital constraints.</p>
+    </div>
+    """, unsafe_allow_html=True)
+    if daily is None:
+        section("Your workspace is ready", "Import a sales file from the sidebar to populate your operating dashboard.")
+        a,b,c = st.columns(3)
+        with a: metric_card("01 · DEMAND","Analyse","Understand daily demand and volatility")
+        with b: metric_card("02 · FORECAST","Compare","Benchmark simple forecasting methods")
+        with c: metric_card("03 · CAPITAL","Optimise","Simulate inventory policies under cash limits")
+        st.markdown("<br>", unsafe_allow_html=True)
+        st.info("Start by importing a CSV or Excel sales history using the left-hand panel.")
+    else:
+        section("Portfolio snapshot", f"Selected product: {product}")
+        a,b,c,d = st.columns(4)
+        with a: metric_card("TOTAL UNITS",f"{daily.sum():,.0f}", "Recorded positive sales")
+        with b: metric_card("DAILY AVERAGE",f"{daily.mean():,.1f}", "Units per calendar day")
+        with c: metric_card("VOLATILITY",f"{daily.std():,.1f}", "Standard deviation")
+        with d: metric_card("ZERO-DEMAND DAYS",f"{daily.eq(0).mean()*100:.1f}%", "Within observed date range")
+        section("Demand over time", "Daily aggregated sales, with zero-sales days inserted only between first and last transaction.")
+        fig=px.area(daily.rename("Units").reset_index(),x="Date",y="Units")
+        fig.update_traces(line_color="#176b50",fillcolor="rgba(23,107,80,.12)")
+        st.plotly_chart(chart_theme(fig,340),use_container_width=True)
+        section("Quick navigation","Choose a workspace to explore the dataset in more depth.")
+        a,b,c=st.columns(3)
+        with a:
+            st.markdown('<div class="panel"><b>Demand analytics</b><p style="color:#7a877f;font-size:12px">Distribution, seasonality and demand concentration.</p></div>',unsafe_allow_html=True)
+        with b:
+            st.markdown('<div class="panel"><b>Forecast lab</b><p style="color:#7a877f;font-size:12px">Chronological holdout benchmarks and error metrics.</p></div>',unsafe_allow_html=True)
+        with c:
+            st.markdown('<div class="panel"><b>Inventory optimiser</b><p style="color:#7a877f;font-size:12px">Test procurement policies under explicit assumptions.</p></div>',unsafe_allow_html=True)
+
+elif page == "Demand analytics":
+    st.markdown('<div class="hero"><div class="eyebrow">01 / Understand the signal</div><h1>Demand analytics</h1><p>Inspect demand levels, variation and the shape of the sales distribution before making inventory decisions.</p></div>',unsafe_allow_html=True)
+    if daily is None:
+        st.info("Import a sales file in the sidebar to begin.")
+    else:
+        a,b,c,d=st.columns(4)
+        with a: metric_card("TOTAL DEMAND",f"{daily.sum():,.0f}")
+        with b: metric_card("MEAN",f"{daily.mean():,.2f}","Units / day")
+        with c: metric_card("MEDIAN",f"{daily.median():,.2f}","Units / day")
+        with d: metric_card("STD. DEVIATION",f"{daily.std():,.2f}")
+        section("Demand timeline","Daily sales aggregated by date.")
+        fig=px.line(daily.rename("Units").reset_index(),x="Date",y="Units")
+        fig.update_traces(line_color="#176b50",line_width=2)
+        st.plotly_chart(chart_theme(fig,360),use_container_width=True)
+        left,right=st.columns(2)
+        with left:
+            section("Distribution","How frequently different daily demand levels occur.")
+            hist=px.histogram(x=daily.values,nbins=35)
+            hist.update_traces(marker_color="#3d9470")
+            hist.update_layout(xaxis_title="Units per day",yaxis_title="Days")
+            st.plotly_chart(chart_theme(hist,300),use_container_width=True)
+        with right:
+            section("Demand by weekday","Average demand for each weekday.")
+            weekday=daily.groupby(daily.index.day_name()).mean().reindex(["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"])
+            wf=px.bar(x=weekday.index,y=weekday.values)
+            wf.update_traces(marker_color="#176b50")
+            wf.update_layout(xaxis_title="",yaxis_title="Average units")
+            st.plotly_chart(chart_theme(wf,300),use_container_width=True)
+        section("Statistical profile")
+        profile=pd.DataFrame({"Metric":["Minimum","25th percentile","Median","75th percentile","90th percentile","95th percentile","Maximum","Zero-demand days (%)"],"Value":[daily.min(),daily.quantile(.25),daily.median(),daily.quantile(.75),daily.quantile(.9),daily.quantile(.95),daily.max(),daily.eq(0).mean()*100]})
+        st.dataframe(profile.round(2),hide_index=True,use_container_width=True)
+
+elif page == "Forecast lab":
+    st.markdown('<div class="hero"><div class="eyebrow">02 / Test the signal</div><h1>Forecast lab</h1><p>Benchmark transparent forecasting baselines on a chronological holdout. No random shuffling, no hidden model magic.</p></div>',unsafe_allow_html=True)
+    if daily is None:
+        st.info("Import a sales file in the sidebar to begin.")
+    elif len(daily)<25:
+        st.warning("At least 25 calendar observations are required for the current benchmark.")
+    else:
+        train,test,frame,metrics=forecast_data(daily)
+        best=metrics.iloc[0]
+        a,b,c=st.columns(3)
+        with a: metric_card("TRAINING DAYS",f"{len(train):,}")
+        with b: metric_card("TEST DAYS",f"{len(test):,}")
+        with c: metric_card("LOWEST MAE",f"{best['MAE']:,.2f}",best["Method"])
+        section("Model leaderboard","Lower error is better. WAPE can be sensitive to very low total demand.")
+        st.dataframe(metrics.round(2),hide_index=True,use_container_width=True)
+        section("Actual vs predicted","One-step-ahead forecasts. Each observed test day is added to history for the next prediction.")
+        melted=frame.melt(id_vars="Date",var_name="Series",value_name="Units")
+        fig=px.line(melted,x="Date",y="Units",color="Series",color_discrete_map={"Actual":"#17251f","Historical average":"#d18b35","7-day moving average":"#3b83a5","Exponential smoothing":"#27956c"})
+        st.plotly_chart(chart_theme(fig,390),use_container_width=True)
+        with st.expander("View test-period forecast values"):
+            st.dataframe(frame.round(2),hide_index=True,use_container_width=True)
+            st.download_button("Download forecast results",frame.to_csv(index=False).encode("utf-8"),"inventra_forecast_results.csv","text/csv")
+
+elif page == "Inventory optimiser":
+    st.markdown('<div class="hero"><div class="eyebrow">03 / Decide with constraints</div><h1>Inventory optimiser</h1><p>Compare candidate replenishment policies under cash, lead-time and service-level assumptions.</p></div>',unsafe_allow_html=True)
+    if daily is None:
+        st.info("Import a sales file in the sidebar to begin.")
+    elif len(daily)<25:
+        st.warning("At least 25 calendar observations are required for the current simulation.")
+    else:
+        st.markdown('<div class="panel"><b>Model assumptions</b><p style="color:#7a877f;font-size:12px">The sales file does not contain verified stock on hand, supplier lead times, procurement costs or actual stockouts. Enter assumptions below. Results are simulations, not observed business outcomes.</p></div>',unsafe_allow_html=True)
+        with st.form("optimiser_inputs"):
+            x1,x2,x3=st.columns(3)
+            with x1:
+                cash=st.number_input("Available opening cash",min_value=0.0,value=1000.0,step=100.0)
+                stock=st.number_input("Opening inventory (units)",min_value=0.0,value=300.0,step=10.0)
+            with x2:
+                cost=st.number_input("Purchase cost / unit",min_value=.01,value=1.0,step=.1)
+                price=st.number_input("Selling price / unit",min_value=0.0,value=1.79,step=.1)
+            with x3:
+                holding=st.number_input("Holding cost / unit / day",min_value=0.0,value=.05,step=.01)
+                lead=int(st.number_input("Supplier lead time (days)",min_value=0,value=3,step=1))
+            q1,q2=st.columns(2)
+            with q1:
+                service=st.slider("Target fill rate",50,99,80)
+            with q2:
+                recovery=st.slider("Terminal inventory recovery",0,100,75)
+            max_buffer=st.select_slider("Maximum safety stock to test",[200,400,600,800,1000,1500,2000],value=1000)
+            submit=st.form_submit_button("Run policy analysis",type="primary",use_container_width=True)
+        if submit:
+            split=int(len(daily)*.8)
+            with st.spinner("Evaluating candidate policies..."):
+                table,recommendation=evaluate_policies(
+                    daily.iloc[:split].to_numpy(),daily.iloc[split:].to_numpy(),
+                    opening_cash=cash,opening_inventory=stock,unit_cost=cost,
+                    selling_price=price,daily_holding_cost=holding,lead_time=lead,
+                    service_target=float(service),inventory_recovery=recovery/100,
+                    safety_stock_grid=range(0,int(max_buffer)+1,50),
+                )
+            chosen=recommendation["selected"]
+            st.info(recommendation["status"])
+            st.warning("Retrospective selection caveat: candidate policies are ranked on this evaluation period. Use a separate validation set to choose a policy and an untouched final holdout to report performance.")
+            a,b,c,d=st.columns(4)
+            with a: metric_card("SELECTED METHOD",chosen["method"])
+            with b: metric_card("SAFETY STOCK",f'{chosen["safety_stock"]:,.0f}')
+            with c: metric_card("MODELLED FILL RATE",f'{chosen["fill_rate"]:.2f}%')
+            with d: metric_card("TERMINAL WEALTH",f'{chosen["terminal_wealth"]:,.2f}')
+            section("Financial and service outcomes")
+            details=pd.DataFrame({"Metric":["Ending cash","Ending inventory","Total test demand","Units sold","Unfilled demand (modelled)","Procurement expenditure","Holding costs","Sales revenue","Cash-constrained days"],"Value":[chosen["ending_cash"],chosen["ending_inventory"],chosen["total_demand"],chosen["units_sold"],chosen["stockout_units"],chosen["procurement_cost"],chosen["holding_cost"],chosen["revenue"],chosen["cash_constraint_days"]]})
+            st.dataframe(details.round(2),hide_index=True,use_container_width=True)
+            section("Policy frontier","Each point is one tested forecast-method and safety-stock combination.")
+            fig=px.scatter(table,x="fill_rate",y="terminal_wealth",color="method",size="safety_stock",hover_data=["safety_stock","stockout_units"],labels={"fill_rate":"Fill rate (%)","terminal_wealth":"Terminal wealth","method":"Forecast"})
+            st.plotly_chart(chart_theme(fig,370),use_container_width=True)
+            section("All candidate policies")
+            st.dataframe(table.round(2),hide_index=True,use_container_width=True)
+            st.download_button("Export policy comparison",table.to_csv(index=False).encode("utf-8"),"inventra_policy_comparison.csv","text/csv",use_container_width=True)
+
+st.markdown('<div style="margin-top:42px;padding-top:14px;border-top:1px solid #e4eae4;color:#8a968e;font-size:10px;letter-spacing:.5px">INVENTRA · RESEARCH PROTOTYPE · MODEL OUTPUTS DEPEND ON USER-SUPPLIED ASSUMPTIONS</div>',unsafe_allow_html=True)
