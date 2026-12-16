@@ -83,3 +83,42 @@ def test_invalid_recovery_rate_is_rejected():
     except ValueError:
         return
     raise AssertionError("Expected invalid recovery rate to raise ValueError")
+
+
+
+def test_negative_demand_is_rejected():
+    try:
+        simulate_policy(
+            [1, -1], [1],
+            method="Historical average",
+            safety_stock=0,
+            opening_cash=10,
+            opening_inventory=0,
+            unit_cost=1,
+            selling_price=2,
+            daily_holding_cost=0,
+            lead_time=0,
+            inventory_recovery=1,
+        )
+    except ValueError:
+        return
+    raise AssertionError("Expected negative demand to raise ValueError")
+
+
+def test_negative_opening_cash_is_rejected():
+    try:
+        simulate_policy(
+            [1], [1],
+            method="Historical average",
+            safety_stock=0,
+            opening_cash=-10,
+            opening_inventory=0,
+            unit_cost=1,
+            selling_price=2,
+            daily_holding_cost=0,
+            lead_time=0,
+            inventory_recovery=1,
+        )
+    except ValueError:
+        return
+    raise AssertionError("Expected negative opening cash to raise ValueError")
