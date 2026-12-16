@@ -7,9 +7,8 @@
     },
     "backend": {
       "root": ".",
-      "entrypoint": "backend.main:app",
-      "framework": "fastapi",
-      "installCommand": "pip install -r backend/requirements.txt"
+      "entrypoint": "Dockerfile.vercel",
+      "runtime": "container"
     }
   },
   "rewrites": [
