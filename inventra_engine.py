@@ -83,8 +83,8 @@ def simulate_policy(
         raise ValueError("Opening cash, opening inventory and safety stock cannot be negative.")
     if unit_cost <= 0 or selling_price < 0 or daily_holding_cost < 0:
         raise ValueError("Costs must be non-negative and unit cost must be positive.")
-    if lead_time < 0:
-        raise ValueError("Lead time cannot be negative.")
+    if isinstance(lead_time, bool) or int(lead_time) != lead_time or lead_time < 0:
+        raise ValueError("Lead time must be a non-negative whole number of days.")
     if not 0 <= inventory_recovery <= 1:
         raise ValueError("Inventory recovery must be between 0 and 1.")
 
@@ -183,8 +183,16 @@ def evaluate_policies(
     If no policy reaches the requested service level, select the policy
     with the highest fill rate, breaking ties by terminal wealth.
     """
-    if not 0 <= service_target <= 100:
+    if not np.isfinite(float(service_target)) or not 0 <= service_target <= 100:
         raise ValueError("Service target must be between 0 and 100.")
+
+    # Materialise iterables once because every candidate reuses the same history.
+    # This also makes generator inputs behave consistently across all candidates.
+    train_values = tuple(float(x) for x in train)
+    test_values = tuple(float(x) for x in test)
+    buffers = tuple(float(x) for x in safety_stock_grid)
+    if not buffers:
+        raise ValueError("The safety-stock grid must contain at least one candidate.")
 
     rows = []
     methods = [
@@ -193,9 +201,9 @@ def evaluate_policies(
         "Exponential smoothing",
     ]
     for method in methods:
-        for buffer in safety_stock_grid:
+        for buffer in buffers:
             result = simulate_policy(
-                train, test,
+                train_values, test_values,
                 method=method,
                 safety_stock=float(buffer),
                 opening_cash=opening_cash,
