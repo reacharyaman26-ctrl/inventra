@@ -607,7 +607,7 @@ async def analyze_multiple(
         prediction_frame[prediction_columns].to_json(orient="records")
     )
     return {
-        "selection_rule": "Top SKUs by units in their own initial training window. Methods are ranked on a chronological validation window, then the selected method is tested on a final holdout of at least five observations where available.",
+        "selection_rule": "Top SKUs by units in their own initial 60% training window. Methods are ranked on a chronological validation window, then the selected method is tested on a final holdout of at least five observations where available.",
         "data_quality": {
             "input_rows": input_rows,
             "valid_rows": valid_rows,
