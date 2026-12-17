@@ -249,6 +249,12 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
     )
     assert response.status_code == 200, response.text
     payload = response.json()
+    quality = payload["data_quality"]
+    assert quality["input_rows"] == 30
+    assert quality["valid_selected_sku_rows"] == 30
+    assert quality["excluded_rows"] == 0
+    assert payload["date_range"]["start"] == "2025-01-01"
+    assert payload["date_range"]["end"] == "2025-01-30"
     pattern = payload["demand_pattern"]
     assert pattern["classification"] in {"smooth", "intermittent", "erratic", "lumpy", "insufficient non-zero observations"}
     assert pattern["positive_observations"] > 0
@@ -387,6 +393,9 @@ def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictio
     assert response.status_code == 200, response.text
     payload = response.json()
     assert payload["selected_skus"] == 3
+    assert payload["data_quality"]["input_rows"] == 90
+    assert payload["data_quality"]["valid_rows"] == 90
+    assert payload["data_quality"]["excluded_rows"] == 0
     assert len(payload["sku_summary"]) == 3
     assert len(payload["method_summary"]) == 8
     assert len(payload["forecast_predictions"]) == 3 * 10 * 8
