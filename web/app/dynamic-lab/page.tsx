@@ -83,6 +83,22 @@ export default function DynamicLab() {
     } catch (e: any) { setError(e.message || 'Could not run sensitivity analysis.'); }
     finally { setBusy(false); }
   };
+  const downloadSensitivityReplications = () => {
+    const rows = (sensitivity?.results || []).flatMap((point: any) =>
+      (point.replication_results || []).map((row: any) => ({
+        parameter: sensitivity.parameter,
+        parameter_value: point.parameter_value,
+        ...row,
+      }))
+    );
+    if (!rows.length) return;
+    const columns = Object.keys(rows[0]);
+    const quote = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(key => quote(row[key])).join(','))].join('\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-sensitivity-replications.csv'; a.click(); URL.revokeObjectURL(url);
+  };
   const downloadHistory = () => {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
@@ -189,6 +205,7 @@ export default function DynamicLab() {
         <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>ONE-FACTOR SENSITIVITY RESULTS</div>
         <div style={{ ...panel, overflowX: 'auto' }}>
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>Parameter: <b>{sensitivity.parameter}</b>. Each point uses {sensitivity.replications_per_policy_per_value} paired replications. {sensitivity.interpretation}</p>
+          <button onClick={downloadSensitivityReplications} style={{ margin: '4px 0 12px', background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export all sensitivity replications (CSV)</button>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
             <thead><tr>{['Parameter value','No information: wealth','Information: wealth','Paired wealth effect','95% interval'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
             <tbody>{sensitivity.results.map((r: any, i: number) => { const effect = r.paired_effects.find((x: any) => x.metric === 'terminal_wealth'); return <tr key={i}>{[fmt(Number(r.parameter_value)), '₹' + fmt(r.mean_terminal_wealth_by_policy['No paid information']), '₹' + fmt(r.mean_terminal_wealth_by_policy['Information enabled']), '₹' + fmt(effect.difference_mean), '[' + fmt(effect.ci_95_low) + ', ' + fmt(effect.ci_95_high) + ']'].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>; })}</tbody>
