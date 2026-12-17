@@ -120,6 +120,7 @@ export default function DynamicLab() {
       body.append('regime_persistence', String(regimePersistence));
       body.append('regime_high_multiplier', String(regimeMultiplier));
       body.append('initial_high_probability', String(initialHighProbability));
+      body.append('posterior_discount', String(posteriorDiscount));
       body.append('values_json', sensitivityValues);
       const response = await fetch(API + '/dynamic-sensitivity', { method: 'POST', body });
       const json = await response.json();
