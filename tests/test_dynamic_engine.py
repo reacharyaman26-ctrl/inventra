@@ -857,3 +857,65 @@ def test_dynamic_episode_does_not_buy_information_when_no_order_can_arrive():
     assert result.information_days == 0
     assert result.information_cost == 0
     assert result.procurement_cost == 0
+
+
+def test_gamma_poisson_value_of_information_matches_exact_small_benchmark():
+    """Cross-check the Monte Carlo VOI estimate against discrete integration."""
+    from scipy.stats import nbinom
+    from advanced_models import value_of_information_gamma_poisson
+
+    shape, rate = 2.0, 1.0
+    sample_days, protection_days = 5, 3
+    underage_cost, overage_cost = 5.0, 1.0
+    fractile = underage_cost / (underage_cost + overage_cost)
+
+    # Exact prior predictive baseline decision and loss.
+    baseline_q = int(nbinom.ppf(
+        fractile, shape, rate / (rate + protection_days)
+    ))
+    future_demand = np.arange(0, 301)
+    prior_future_pmf = nbinom.pmf(
+        future_demand, shape, rate / (rate + protection_days)
+    )
+    baseline_loss = np.sum(
+        prior_future_pmf * (
+            underage_cost * np.maximum(future_demand - baseline_q, 0)
+            + overage_cost * np.maximum(baseline_q - future_demand, 0)
+        )
+    )
+
+    # Integrate over the prior-predictive distribution of the information
+    # sample, then evaluate each posterior-predictive optimal decision.
+    signal_values = np.arange(0, 81)
+    signal_pmf = nbinom.pmf(
+        signal_values, shape, rate / (rate + sample_days)
+    )
+    posterior_rate = rate + sample_days
+    future_p = posterior_rate / (posterior_rate + protection_days)
+    conditional_losses = []
+    for signal in signal_values:
+        posterior_shape = shape + signal
+        order_q = int(nbinom.ppf(fractile, posterior_shape, future_p))
+        future_pmf = nbinom.pmf(
+            future_demand, posterior_shape, future_p
+        )
+        conditional_losses.append(np.sum(
+            future_pmf * (
+                underage_cost * np.maximum(future_demand - order_q, 0)
+                + overage_cost * np.maximum(order_q - future_demand, 0)
+            )
+        ))
+    exact_gross_voi = baseline_loss - np.sum(
+        signal_pmf * np.asarray(conditional_losses)
+    )
+
+    simulated = value_of_information_gamma_poisson(
+        prior_shape=shape, prior_rate=rate,
+        sample_days=sample_days, protection_days=protection_days,
+        underage_cost=underage_cost, overage_cost=overage_cost,
+        information_cost=0, simulations=100_000, seed=42,
+    )
+    assert exact_gross_voi == pytest.approx(3.8819, abs=0.01)
+    assert simulated["gross_value_of_information"] == pytest.approx(
+        exact_gross_voi, abs=0.25
+    )
