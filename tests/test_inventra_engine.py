@@ -337,3 +337,12 @@ def test_value_of_information_rejects_boolean_priors_and_costs():
     ):
         with pytest.raises(ValueError):
             value_of_information_gamma_poisson(**kwargs)
+
+
+def test_tsb_initialises_once_and_does_not_replay_full_sample_frequency():
+    from advanced_models import forecast_demand
+
+    # Initial occurrence probability is 1, followed by two zero-demand days.
+    # With beta=0.1 it decays to 0.81; the non-zero size remains 10.
+    assert np.isclose(forecast_demand([10, 0, 0], "TSB intermittent", alpha=0.2, beta=0.1), 8.1)
+    assert forecast_demand([0, 0, 0], "TSB intermittent") == 0.0
