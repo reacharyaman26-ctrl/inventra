@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { MarketingShell } from '@/components/MarketingShell';
+import {CustomerProofPanel,InventoryDecisionDemo} from '@/components/InventoryDecisionDemo';
 
 const modules = [
   ['Demand Intelligence', 'Inspect CSV and Excel sales data, map fields, aggregate SKU demand and compare forecasting methods with rolling-origin validation.', '/workspace', 'Open workspace'],
@@ -37,7 +38,7 @@ export default function Product() {
           ))}
         </div>
       </section>
-      <section className="mk-section mk-prose">
+      <section className="mk-section"><CustomerProofPanel/></section>\n      <section className="mk-section mk-prose">
         <h2>Designed around transparent decisions</h2>
         <p>Recommendations depend on uploaded data, user-entered costs and assumptions. The application distinguishes historical observations from estimated parameters and simulated outcomes. It does not silently convert a scenario into a forecast or a heuristic into a proven optimum.</p>
         <div className="mk-callout">The purchase-order workbench is a local planning tool. It does not send orders to suppliers, move money or update an external inventory system.</div>
