@@ -1,6 +1,7 @@
 'use client';
 import {useMemo,useRef,useState} from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import {Activity,Boxes,BrainCircuit,ChevronRight,CircleDollarSign,Database,Download,FileUp,FlaskConical,LayoutDashboard,PackageSearch,RefreshCw,ShieldCheck,Wallet,Zap,Truck} from 'lucide-react';
 import {Area,AreaChart,CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 import './inventra.css';
