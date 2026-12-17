@@ -226,8 +226,15 @@ def simulate_dynamic_episode(
 
 def compare_information_policies(*, replications: int = 100, seed: int = 42, **kwargs):
     """Paired Monte Carlo comparison with and without paid information acquisition."""
-    if isinstance(replications, bool) or int(replications) != replications or replications < 2:
-        raise ValueError("At least two replications are required.")
+    if (isinstance(replications, (bool, np.bool_))
+            or not np.isfinite(replications)
+            or int(replications) != replications
+            or replications < 2):
+        raise ValueError("Replications must be a finite whole number of at least two.")
+    if (isinstance(seed, (bool, np.bool_))
+            or not isinstance(seed, (int, np.integer))
+            or seed < 0):
+        raise ValueError("Seed must be a non-negative whole number.")
     rows = []
     for i in range(int(replications)):
         common_seed = int(seed) + i
@@ -262,10 +269,20 @@ def paired_bootstrap_effects(detail: pd.DataFrame, *, metrics=None, seed: int = 
         "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
         "holding_cost", "information_cost", "cash_constraint_days",
     ]
-    if isinstance(bootstrap_samples, bool) or int(bootstrap_samples) != bootstrap_samples or bootstrap_samples < 100:
-        raise ValueError("At least 100 whole-number bootstrap samples are required.")
-    if not metrics or len(set(metrics)) != len(metrics):
-        raise ValueError("Metrics must be a non-empty list without duplicates.")
+    if (isinstance(bootstrap_samples, (bool, np.bool_))
+            or not np.isfinite(bootstrap_samples)
+            or int(bootstrap_samples) != bootstrap_samples
+            or bootstrap_samples < 100):
+        raise ValueError("Bootstrap samples must be a finite whole number of at least 100.")
+    if (not isinstance(metrics, (list, tuple))
+            or not metrics
+            or any(not isinstance(metric, str) or not metric.strip() for metric in metrics)
+            or len(set(metrics)) != len(metrics)):
+        raise ValueError("Metrics must be a non-empty list of unique column names.")
+    if (isinstance(seed, (bool, np.bool_))
+            or not isinstance(seed, (int, np.integer))
+            or seed < 0):
+        raise ValueError("Seed must be a non-negative whole number.")
     required = {"replication", "policy", *metrics}
     missing = required.difference(detail.columns)
     if missing:
