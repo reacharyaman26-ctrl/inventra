@@ -247,6 +247,20 @@ def paired_bootstrap_effects(detail: pd.DataFrame, *, metrics=None, seed: int = 
         "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
         "holding_cost", "information_cost", "cash_constraint_days",
     ]
+    if isinstance(bootstrap_samples, bool) or int(bootstrap_samples) != bootstrap_samples or bootstrap_samples < 100:
+        raise ValueError("At least 100 whole-number bootstrap samples are required.")
+    if not metrics or len(set(metrics)) != len(metrics):
+        raise ValueError("Metrics must be a non-empty list without duplicates.")
+    required = {"replication", "policy", *metrics}
+    missing = required.difference(detail.columns)
+    if missing:
+        raise ValueError(f"Paired results are missing required columns: {sorted(missing)}")
+    if detail.empty or detail["replication"].isna().any() or detail["policy"].isna().any():
+        raise ValueError("Paired results must contain replication IDs and policy labels.")
+    if detail.duplicated(["replication", "policy"]).any():
+        raise ValueError("Each replication must contain exactly one row per policy.")
+    if not np.isfinite(detail[metrics].to_numpy(dtype=float)).all():
+        raise ValueError("Bootstrap metrics must contain only finite numeric values.")
     pivoted = detail.pivot(index="replication", columns="policy", values=metrics)
     enabled_name = "Information enabled"
     control_name = "No paid information"
