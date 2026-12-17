@@ -35,10 +35,12 @@ export default function DynamicLab() {
   const [regimeResult, setRegimeResult] = useState<any>(null);
   const [regimePersistence, setRegimePersistence] = useState(0.9);
   const [regimeMultiplier, setRegimeMultiplier] = useState(2.5);
+  const [initialHighProbability, setInitialHighProbability] = useState(0.25);
   const [posteriorDiscount, setPosteriorDiscount] = useState(0.9);
   const [initialHighProbability, setInitialHighProbability] = useState(0.25);
   const [demandDispersion, setDemandDispersion] = useState(2);
   const [sensitivityParameter, setSensitivityParameter] = useState('opening_cash');
+  const [sensitivityDemandProcess, setSensitivityDemandProcess] = useState('gamma_poisson');
   const [sensitivityValues, setSensitivityValues] = useState('[2500, 5000, 10000, 20000]');
   const [history, setHistory] = useState<any[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
@@ -115,6 +117,10 @@ export default function DynamicLab() {
       const body = new FormData();
       Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
       body.append('parameter', sensitivityParameter);
+      body.append('demand_process', sensitivityDemandProcess);
+      body.append('regime_persistence', String(regimePersistence));
+      body.append('regime_high_multiplier', String(regimeMultiplier));
+      body.append('initial_high_probability', String(initialHighProbability));
       body.append('values_json', sensitivityValues);
       const response = await fetch(API + '/dynamic-sensitivity', { method: 'POST', body });
       const json = await response.json();
@@ -231,6 +237,9 @@ export default function DynamicLab() {
               <input value={sensitivityValues} onChange={e => setSensitivityValues(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
             </label>
           </div>
+          <label style={{ color: '#91a196', fontSize: 10 }}>DEMAND ENVIRONMENT
+            <select value={sensitivityDemandProcess} onChange={e => setSensitivityDemandProcess(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}><option value="gamma_poisson">Stationary Gamma-Poisson</option><option value="markov_regime_switching">Persistent Markov regime switching</option></select>
+          </label>
           <button onClick={runSensitivity} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running sensitivity…' : 'Run one-factor sensitivity'}</button>
         </div>
         <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #26382b' }}>
