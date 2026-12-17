@@ -1,0 +1,107 @@
+# INVENTRA Research Protocol and Runbook
+
+**Protocol status:** version 1.0, written before the main confirmatory experiment. Record any later changes with a dated amendment.  
+**Research question:** How should a firm allocate limited working capital between inventory procurement, demand-information acquisition and liquidity reserves when demand is uncertain and may shift?
+
+## 1. Research claims and hypotheses
+
+The study evaluates a transparent simulation policy, not a real firm's realised savings.
+
+- **H1 (primary):** The effect of paid demand information on mean terminal wealth is conditional on information cost and liquidity; information is not assumed to improve outcomes in every parameter setting.
+- **H2:** The effect of information acquisition on fill rate and lost sales varies with demand uncertainty, lead time and opening liquidity.
+- **H3:** A positive demand regime shift combined with a liquidity squeeze is more adverse than either shock alone for the tested replenishment policy.
+- **H4 (portfolio extension):** Under a shared cash budget, the greedy marginal-contribution allocation changes as product economics, lead times and supplier reliability change. It is a heuristic benchmark, not a globally optimal allocation.
+
+## 2. Evidence layers
+
+Keep three evidence types separate in every table and chart:
+
+1. **Observed sales:** transaction counts/quantities from the uploaded dataset after documented cleaning. Sales are not necessarily unconstrained demand.
+2. **Estimated quantities:** forecast errors, daily demand moments and supplier reliability estimates derived from historical records. State the sample and estimation window.
+3. **Simulated quantities:** latent demand, stockouts, lost sales, cash constraints, terminal wealth, information value and scenario outcomes. These are conditional on model assumptions and random seeds.
+
+The UCI Online Retail data contain transactions, not verified stock-on-hand, inventory availability, purchase costs, cash balances or stockout records. Do not describe simulated stockouts as observed events or simulated terminal wealth as realised profit.
+
+## 3. Data preparation and sample selection
+
+For each product/SKU:
+- Preserve the raw file unchanged and record its source, retrieval date and checksum outside the application.
+- Record the exact date, product and quantity columns selected.
+- Apply and report cleaning rules. The default research series should exclude invalid dates, missing identifiers/quantities and non-positive quantities; any alternative treatment must be documented.
+- Aggregate quantities to calendar-day totals. Insert zero-sales days only between the first and last valid transaction for that SKU. Do not silently add leading or trailing zero days.
+- Report number of days, total units, mean, median, standard deviation, zero-day share, maximum and date range.
+- Select products using a rule written before examining their experiment results (for example, the top N products by training-period transaction volume). Do not select only products that make the model look successful.
+
+For the initial UCI case, retain the selected StockCode and the UK / cancellation / positive-quantity filters in the project notes. Reconfirm those filters from the raw file before final publication.
+
+## 4. Forecast benchmark
+
+Use expanding-window one-step-ahead evaluation. At each forecast origin, fit or update each method using only observations available before that origin. Compare historical average, seven-day moving average, simple exponential smoothing, Croston SBA, TSB and Holt linear trend.
+
+Report MAE, RMSE, WAPE and MASE where defined. Explain zero-denominator cases. Do not rank methods on a single metric without discussing intermittent zeros and extreme bulk transactions. Preserve the forecast-level export, not just the leaderboard.
+
+## 5. Dynamic Bayesian experiment
+
+The baseline simulator uses a Gamma prior for an unknown Poisson demand rate, posterior-predictive replenishment, a finite horizon, fixed lead time, lost sales and cash-funded orders. The information-enabled policy may purchase a hypothetical demand sample when its estimated net value is positive and cash can fund it. Compare it with the no-paid-information policy.
+
+**Paired design:** Each replication must expose both policies to the same generated demand path (common random numbers). Preserve replication-level paired outcomes. The primary outcome is terminal wealth difference (information-enabled minus no-paid-information). Secondary outcomes are fill-rate difference, lost-sales difference, information expenditure and cash-constrained days.
+
+Report the mean paired difference and its 95% paired bootstrap interval. Interpret signs according to metric. An interval crossing zero is inconclusive under this simulation design; it is not proof of equivalence. These intervals quantify Monte Carlo error conditional on the model, not model uncertainty or external validity.
+
+## 6. Pre-specified sensitivity and stress design
+
+Run one-factor sensitivity tests around a recorded baseline before interpreting combined scenarios:
+- Opening cash / working-capital availability
+- Information sample cost
+- Number of information sample days
+- Supplier lead time
+- Target service level
+- Prior shape and rate
+- Terminal inventory recovery value
+
+Then run the four built-in environments: baseline; +50% demand-rate step shock from the horizon midpoint; 50% opening-cash reduction; and both shocks together. The demand-shift environment intentionally leaves the stationary-rate belief misspecified. Label these as designed stress scenarios, not forecasts or probabilities of future events.
+
+Where compute permits, increase Monte Carlo replications and check whether the sign and magnitude of the paired effects are stable. Record the replication count and randomisation seed for every run. Do not change the parameter grid after inspecting results without documenting an amendment.
+
+## 7. Multi-product and supplier extension
+
+The portfolio module estimates daily demand moments and uses a Poisson or moment-matched negative-binomial lead-time approximation. It allocates a shared budget using a greedy expected-marginal-contribution-per-cash heuristic. Supplier reliability, delay, MOQ and capacity are user-entered or estimated from completed purchase-order records, depending on the selected workflow.
+
+For supplier analytics, document the number of completed orders, date range, treatment of incomplete/partial receipts and the Beta-Binomial prior. The current reliability estimator shrinks estimates toward a 90% prior with strength 10 orders. Small samples must be flagged and not treated as precise supplier truth.
+
+For the portfolio module, report all entered unit costs, selling prices, opening stocks, lead times, holding costs, salvage values, supplier assumptions and the shared cash budget. Risk bands and excess-stock screens are decision-support flags, not calibrated failure probabilities or confirmed obsolete stock.
+
+## 8. Minimum reporting table
+
+For each run, preserve:
+
+| Field | Required record |
+|---|---|
+| Run ID | Unique label assigned by researcher |
+| Date/time | Local timestamp |
+| Code version | Git commit SHA / release |
+| Dataset | Source, file name, checksum, date range |
+| Selection | SKU and selection rule |
+| Cleaning | Filters and column mappings |
+| Parameters | Full submitted configuration |
+| Randomisation | Seed and replication count, where applicable |
+| Primary outcome | Mean paired terminal-wealth difference and interval |
+| Secondary outcomes | Fill rate, lost sales, information spend, cash constraints |
+| Limitations | Data gaps and model assumptions |
+
+## 9. Reproducibility checklist
+
+- [ ] Preserve raw data separately from cleaned data.
+- [ ] Save dataset profile and forecast-level CSV exports.
+- [ ] Save the exact parameter configuration and all experiment-ledger JSON exports.
+- [ ] Save the Git commit SHA and application version for every run.
+- [ ] Repeat key runs with a larger replication count and alternative seeds.
+- [ ] Report null, failed and unfavourable runs; do not cherry-pick.
+- [ ] Keep exploratory runs separate from the pre-specified confirmatory set.
+- [ ] Do not repeatedly tune against the final holdout. If it is inspected and used to change the method, designate a new untouched test period.
+
+## 10. Interpretation and conclusion standard
+
+A result supports only a conditional statement about the specified simulation or historical sample. It does not establish universal superiority, causal business impact, global optimality or guaranteed savings. Stronger external claims require inventory availability and stockout records, purchase orders and receipts, actual unit economics, cash/credit constraints and validation on additional firms or periods.
+
+A defensible conclusion should state: (a) what was observed, (b) what was estimated, (c) what was simulated, (d) the assumptions under which the result holds, (e) uncertainty and sensitivity, and (f) what evidence would be needed to test the result in a real business.
