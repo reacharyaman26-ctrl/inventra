@@ -531,9 +531,36 @@ async def portfolio_optimise(
                     1 for row in frontier_run["allocation"] if row["recommended_order"] > 0
                 ),
             })
+        supplier_sensitivity = []
+        for reliability_multiplier in (1.0, 0.8, 0.6):
+            scenario_products = [
+                {**item, "supplier_reliability": min(
+                    1.0, max(0.0, float(item.get("supplier_reliability", 1.0)) * reliability_multiplier
+                ))}
+                for item in product_inputs
+            ]
+            scenario = optimise_portfolio(
+                scenario_products, opening_cash=opening_cash, max_total_units=1000
+            )
+            risk_values = [
+                row["estimated_lead_time_stockout_probability"]
+                for row in scenario["allocation"]
+            ]
+            supplier_sensitivity.append({
+                "reliability_multiplier": reliability_multiplier,
+                "scenario": ("Entered assumptions" if reliability_multiplier == 1.0
+                             else f"{int((1 - reliability_multiplier) * 100)}% relative reliability reduction"),
+                "cash_allocated": scenario["cash_allocated"],
+                "cash_remaining": scenario["cash_remaining"],
+                "units_ordered": scenario["units_ordered"],
+                "expected_marginal_contribution": scenario["portfolio_expected_marginal_contribution"],
+                "mean_product_stockout_probability": float(np.mean(risk_values)) if risk_values else 0.0,
+            })
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Portfolio allocation failed: {exc}") from exc
     result["capital_frontier"] = capital_frontier
+    result["supplier_sensitivity"] = supplier_sensitivity
+    result["supplier_sensitivity_note"] = "Reliability stress scenarios multiply each entered supplier reliability by 1.0, 0.8 and 0.6. They are deterministic assumption shocks, not probability forecasts."
     result["capital_frontier_note"] = "Five budget scenarios; each frontier point uses the same allocation heuristic with a 1,000-unit search cap for comparable runtime."
     result["data_diagnostics"] = diagnostics
     result["supplier_assumptions"] = {
