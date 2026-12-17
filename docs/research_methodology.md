@@ -65,7 +65,7 @@ The full-series rolling-origin leaderboard is exploratory. The separate final-ho
 
 The multi-SKU study:
 - requires at least two eligible SKUs with at least 25 calendar observations,
-- ranks products by units in each SKU's initial 60% training window,
+- ranks products by units in each SKU's initial training window (target 60%, minimum 20 observations, leaving at least five validation origins),
 - evaluates all eight methods on a chronological validation window for each selected SKU,
 - selects a method using validation data only and evaluates that method on a final holdout of at least five observations where available,
 - exports validation rows for all methods and holdout rows for the selected method, each labelled by split,
