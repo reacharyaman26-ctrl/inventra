@@ -96,7 +96,13 @@ def suggest(columns: list[str]) -> dict[str, str | None]:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "inventra-api", "version": app.version}
+    return {
+        "status": "ok",
+        "service": "inventra-api",
+        "version": app.version,
+        "commit": os.getenv("VERCEL_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "unknown",
+        "ref": os.getenv("VERCEL_GIT_COMMIT_REF") or os.getenv("GIT_BRANCH") or "unknown",
+    }
 
 
 @app.post("/api/inspect")
