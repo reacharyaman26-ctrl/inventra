@@ -69,13 +69,20 @@ def forecast_demand(history, method: str, *, alpha: float = 0.2, beta: float = 0
             last = int(idx)
         value = (1 - alpha / 2) * z / max(interval, 1e-9)
     elif method == "TSB intermittent":
-        occurrence = float(np.mean(x > 0))
-        positives = x[x > 0]
-        size = float(positives[0]) if len(positives) else 0.0
-        for obs in x:
+        # Initialise occurrence from the first observation, then update only
+        # with subsequent observations. Initialising from the full-sample
+        # frequency and replaying the full history double-counts the data.
+        first_positive = np.flatnonzero(x > 0)
+        if len(first_positive) == 0:
+            return 0.0
+        first = int(first_positive[0])
+        occurrence = float(x[0] > 0)
+        size = float(x[first])
+        for idx in range(1, len(x)):
+            obs = float(x[idx])
             occurrence = beta * float(obs > 0) + (1 - beta) * occurrence
-            if obs > 0:
-                size = alpha * float(obs) + (1 - alpha) * size
+            if obs > 0 and idx != first:
+                size = alpha * obs + (1 - alpha) * size
         value = occurrence * size
     elif method == "Holt linear trend":
         if len(x) < 2:
