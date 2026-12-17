@@ -73,3 +73,25 @@ def test_paired_bootstrap_effects_preserve_replication_pairs():
     assert effect["metric"] == "terminal_wealth"
     assert effect["replications"] == 8
     assert effect["ci_95_low"] <= effect["ci_95_high"]
+
+
+
+def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
+    from backend.main import dynamic_experiment
+
+    result = dynamic_experiment(
+        replications=3, seed=123, horizon=8, opening_cash=500,
+        opening_inventory=0, unit_cost=2, selling_price=5,
+        holding_cost=0.01, lead_time=1, service_level=0.9,
+        prior_shape=4, prior_rate=1, sample_days=2,
+        information_cost=1, recovery_rate=0.75,
+    )
+    rows = result["replication_results"]
+    assert len(rows) == 6
+    assert {row["policy"] for row in rows} == {
+        "No paid information", "Information enabled"
+    }
+    assert {row["replication"] for row in rows} == {0, 1, 2}
+    assert result["reproducibility"]["bootstrap_samples"] == 2000
+    assert result["reproducibility"]["bootstrap_seed"] == 1114
+    assert len(result["paired_effects"]) >= 1
