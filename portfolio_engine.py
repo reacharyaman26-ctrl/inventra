@@ -24,10 +24,12 @@ def _survival(dist, threshold: int) -> float:
 
 
 def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
-                       max_units_per_product: int = 10000) -> dict[str, Any]:
+                       max_units_per_product: int = 10000, max_total_units: int = 5000) -> dict[str, Any]:
     """Greedy marginal expected contribution/cash allocation; not an exact MILP."""
     if not np.isfinite(opening_cash) or opening_cash < 0:
         raise ValueError("Opening cash must be finite and non-negative.")
+    if isinstance(max_total_units, bool) or int(max_total_units) != max_total_units or not 1 <= max_total_units <= 5000:
+        raise ValueError("Allocation search limit must be from 1 to 5000 units.")
     if not products:
         raise ValueError("Provide at least one product.")
     prepared, seen = [], set()
@@ -56,7 +58,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     contributions = {x["product"]: 0.0 for x in prepared}
     # Greedy ranking is recalculated after every unit because marginal demand
     # coverage falls as stock is added. All products draw from one cash pool.
-    for _ in range(min(max_units_per_product * len(prepared), 5000)):
+    for _ in range(min(max_units_per_product * len(prepared), max_total_units)):
         best = None
         for x in prepared:
             sku, cost = x["product"], x["unit_cost"]
@@ -107,4 +109,4 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "Lead-time demand assumes independent daily increments and stable fitted mean and variance.",
             "Costs, prices, opening stock and lead times are user-supplied assumptions.",
             "Expected contribution is modelled, not observed profit or guaranteed savings.",
-            "Allocation search is capped at 5,000 incremental units per run."]}
+            "Allocation search is capped by the configured incremental-unit limit (maximum 5,000 per run)."]}
