@@ -72,8 +72,8 @@ def simulate_dynamic_episode(
         prior_rate=prior_rate, sample_days=sample_days, information_cost=information_cost,
         recovery_rate=recovery_rate,
     )
-    rng = np.random.default_rng(seed)
-    latent_rate = float(rng.gamma(prior_shape, 1.0 / prior_rate))
+    latent_rng, demand_rng, signal_rng = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3)]
+    latent_rate = float(latent_rng.gamma(prior_shape, 1.0 / prior_rate))
     shape, rate = float(prior_shape), float(prior_rate)
     cash, inventory = float(opening_cash), float(opening_inventory)
     pipeline: dict[int, float] = {}
@@ -89,7 +89,7 @@ def simulate_dynamic_episode(
         underage = max(selling_price - unit_cost, 1e-6)
         overage = unit_cost + holding_cost * protection
         can_buy_signal = cash >= information_cost
-        if acquire_information and can_buy_signal and information_cost > 0:
+        if acquire_information and can_buy_signal:
             voi = value_of_information_gamma_poisson(
                 prior_shape=shape, prior_rate=rate, sample_days=int(sample_days),
                 protection_days=protection, underage_cost=underage,
@@ -97,7 +97,7 @@ def simulate_dynamic_episode(
                 simulations=1200, seed=seed + day,
             )
             if voi["acquire_information"]:
-                signal = int(rng.poisson(latent_rate * sample_days))
+                signal = int(signal_rng.poisson(latent_rate * sample_days))
                 shape += signal
                 rate += sample_days
                 cash -= information_cost
@@ -124,7 +124,7 @@ def simulate_dynamic_episode(
                 else:
                     pipeline[arrival_day] = pipeline.get(arrival_day, 0.0) + order
 
-        demand = int(rng.poisson(latent_rate))
+        demand = int(demand_rng.poisson(latent_rate))
         available = inventory
         sold = min(available, demand)
         lost = demand - sold
