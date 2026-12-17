@@ -841,6 +841,7 @@ def dynamic_regime_experiment(
     regime_high_multiplier: float = Form(2.0),
     initial_high_probability: float = Form(0.25),
     minimum_cash_reserve: float = Form(0.0),
+    posterior_discount: float = Form(1.0),
 ) -> dict[str, Any]:
     """Paired policy experiment under persistent two-state Markov demand regimes."""
     if isinstance(replications, bool) or replications < 2 or replications > 200:
@@ -851,6 +852,8 @@ def dynamic_regime_experiment(
         raise HTTPException(status_code=400, detail="Regime parameters must be finite.")
     if not 0 <= regime_persistence <= 1 or regime_high_multiplier <= 1 or not 0 <= initial_high_probability <= 1:
         raise HTTPException(status_code=400, detail="Persistence and initial high probability must be in [0,1]; high-regime multiplier must exceed 1.")
+    if not np.isfinite(posterior_discount) or not 0 < posterior_discount <= 1:
+        raise HTTPException(status_code=400, detail="Posterior discount must be in (0,1].")
     config = {
         "horizon": horizon, "opening_cash": opening_cash,
         "opening_inventory": opening_inventory, "unit_cost": unit_cost,
@@ -863,6 +866,7 @@ def dynamic_regime_experiment(
         "regime_high_multiplier": regime_high_multiplier,
         "initial_high_probability": initial_high_probability,
         "minimum_cash_reserve": minimum_cash_reserve,
+        "posterior_discount": posterior_discount,
     }
     try:
         detail, summary = compare_information_policies(
@@ -888,7 +892,7 @@ def dynamic_regime_experiment(
         ],
         "paired_effects": effects,
         "replication_results": json.loads(detail.to_json(orient="records")),
-        "interpretation": "Demand switches between a low state and a high state. Each state persists with the configured probability; a switch changes the multiplier. The Bayesian inventory policy continues to use a stationary Gamma-Poisson belief, so this experiment measures performance under regime misspecification, not an optimally adapted hidden-Markov policy.",
+        "interpretation": "Demand switches between a low state and a high state. Each state persists with the configured probability; a switch changes the multiplier. Demand learning uses exponentially discounted Gamma-Poisson evidence. A discount of 1 is stationary conjugate updating; lower values place less weight on older observations. This is a simple adaptive heuristic, not an optimally filtered hidden-Markov policy.",
     }
 
 
@@ -984,7 +988,7 @@ def dynamic_sensitivity(
     allowed = {
         "opening_cash", "information_cost", "sample_days", "lead_time",
         "service_level", "prior_shape", "prior_rate", "recovery_rate",
-        "minimum_cash_reserve",
+        "minimum_cash_reserve", "posterior_discount",
     }
     if parameter not in allowed:
         raise HTTPException(status_code=400, detail=f"Parameter must be one of: {', '.join(sorted(allowed))}.")
@@ -1011,6 +1015,7 @@ def dynamic_sensitivity(
         "sample_days": sample_days, "information_cost": information_cost,
         "recovery_rate": recovery_rate,
         "minimum_cash_reserve": minimum_cash_reserve,
+        "posterior_discount": 1.0,
     }
     bounds = {
         "opening_cash": lambda x: x >= 0,
@@ -1022,6 +1027,7 @@ def dynamic_sensitivity(
         "prior_shape": lambda x: x > 0,
         "prior_rate": lambda x: x > 0,
         "recovery_rate": lambda x: 0 <= x <= 1,
+        "posterior_discount": lambda x: 0 < x <= 1,
     }
     if not all(bounds[parameter](value) for value in numeric_values):
         raise HTTPException(status_code=400, detail=f"Values are outside the valid domain for {parameter}.")
