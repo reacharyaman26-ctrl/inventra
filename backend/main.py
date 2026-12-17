@@ -1509,13 +1509,24 @@ async def demand_calibration(
 
     train_stats = describe(train)
     test_stats = describe(test)
+    weekday_means = train.groupby(train.index.dayofweek).mean().reindex(range(7), fill_value=0.0)
+    weekday_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    weekday_profile = {weekday_names[index]: float(weekday_means.iloc[index]) for index in range(7)}
+    positive_weekday_means = [value for value in weekday_profile.values() if value > 0]
+    train_stats["weekly_seasonality_ratio"] = (
+        float(max(positive_weekday_means) / min(positive_weekday_means))
+        if len(positive_weekday_means) == 7 else None
+    )
+    weekday_mean = float(weekday_means.iloc[:5].mean())
+    weekend_mean = float(weekday_means.iloc[5:].mean())
+    train_stats["weekend_to_weekday_mean_ratio"] = weekend_mean / weekday_mean if weekday_mean > 0 else None
     mean, variance = train_stats["mean_daily_demand"], train_stats["variance_daily_demand"]
     gamma_shape = gamma_rate = None
     if mean > 0 and variance > mean:
         gamma_shape = float((mean * mean) / (variance - mean))
         gamma_rate = float(gamma_shape / mean)
     daily_rows = [
-        {"date": date.strftime("%Y-%m-%d"), "demand": float(value),
+        {"date": date.strftime("%Y-%m-%d"), "day_of_week": date.day_name(), "demand": float(value),
          "period": "train" if index < split else "test"}
         for index, (date, value) in enumerate(daily.items())
     ]
@@ -1537,6 +1548,7 @@ async def demand_calibration(
         "training": train_stats,
         "test": test_stats,
         "full_series": describe(daily),
+        "training_day_of_week_mean": weekday_profile,
         "gamma_poisson_moment_match": {
             "prior_shape": gamma_shape,
             "prior_rate": gamma_rate,
