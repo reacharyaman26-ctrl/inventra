@@ -382,6 +382,52 @@ async def analyze_multiple(
             "Mean 80% coverage (%)": float(interval_coverage.mean()) if len(interval_coverage) else None,
         })
     method_summary.sort(key=lambda row: (row["Mean rank"], row["Median MAE"]))
+    comparison_matrix = score_frame.pivot(index="SKU", columns="Method", values="MAE")
+    statistical_comparison: dict[str, Any]
+    if len(comparison_matrix) >= 3 and comparison_matrix.shape[1] >= 3:
+        from itertools import combinations
+        from scipy.stats import friedmanchisquare, wilcoxon
+        method_names = list(comparison_matrix.columns)
+        friedman = friedmanchisquare(*[
+            comparison_matrix[method].to_numpy(dtype=float) for method in method_names
+        ])
+        raw_tests = []
+        for method_a, method_b in combinations(method_names, 2):
+            difference = comparison_matrix[method_a] - comparison_matrix[method_b]
+            try:
+                p_value = float(wilcoxon(difference, zero_method="zsplit").pvalue)
+            except ValueError:
+                p_value = 1.0
+            raw_tests.append({
+                "method_a": method_a, "method_b": method_b,
+                "median_mae_difference_a_minus_b": float(difference.median()),
+                "p_value_raw": p_value,
+            })
+        order = np.argsort([item["p_value_raw"] for item in raw_tests])
+        adjusted = [1.0] * len(raw_tests)
+        running_adjusted = 0.0
+        total_tests = len(raw_tests)
+        for rank, index in enumerate(order):
+            candidate = min(1.0, (total_tests - rank) * raw_tests[index]["p_value_raw"])
+            running_adjusted = max(running_adjusted, candidate)
+            adjusted[int(index)] = running_adjusted
+        for index, item in enumerate(raw_tests):
+            item["p_value_holm"] = float(adjusted[index])
+        statistical_comparison = {
+            "available": True,
+            "number_of_skus": int(len(comparison_matrix)),
+            "test": "Friedman test across SKU blocks; paired Wilcoxon signed-rank post-hoc tests with Holm correction",
+            "friedman_statistic": float(friedman.statistic),
+            "friedman_p_value": float(friedman.pvalue),
+            "pairwise_tests": raw_tests,
+            "interpretation": "Exploratory cross-dataset inference over selected SKUs. It does not imply causal superiority or generalisation beyond the sampled products.",
+        }
+    else:
+        statistical_comparison = {
+            "available": False,
+            "number_of_skus": int(len(comparison_matrix)),
+            "reason": "At least three eligible SKUs are required for the exploratory Friedman and paired post-hoc comparison.",
+        }
     prediction_frame = pd.concat(all_predictions, ignore_index=True)
     prediction_columns = [
         "SKU", "Date", "Origin", "Method", "Actual", "Forecast",
@@ -398,6 +444,7 @@ async def analyze_multiple(
         "selected_skus": len(selected),
         "sku_summary": sku_summary,
         "method_summary": method_summary,
+        "statistical_comparison": statistical_comparison,
         "forecast_predictions": predictions_export,
         "limitations": [
             "Cross-SKU metrics are descriptive and SKU demand scales differ; use within-SKU ranks alongside absolute errors.",
