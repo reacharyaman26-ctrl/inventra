@@ -146,3 +146,10 @@ This is a quantile benchmark, not a guarantee. It is conditional on the Poisson/
 Portfolio Lab can convert positive recommended order quantities into supplier-grouped draft purchase orders. Each draft records its reference, creation timestamp, supplier, SKU quantities, entered unit costs, line totals, lead-time assumptions, target service level and supplier reliability assumption. Users can manually change the local workflow status (Draft, Approved, Placed, Received or Cancelled) and export a line-level PO register.
 
 The workbench is a browser-local planning aid only. It does not transmit orders, contact suppliers, create legal commitments, reconcile invoices, update on-hand inventory or verify receipt. Status changes are user-entered workflow notes and must not be treated as proof of purchase or delivery. Draft values inherit the limitations of the allocation model and must be checked against current quotations, tax, freight, pack sizes, supplier terms, cash availability and authorised purchasing controls before use.
+
+
+## 11. Confirmed inbound inventory pipeline
+
+Portfolio Lab accepts a SKU-level confirmed inbound quantity and expected receipt day. Inbound units due within the replacement supplier's baseline lead time are included in the inventory position used for the replenishment target and marginal allocation; receipts due later are excluded. The output reports physical opening stock, entered inbound quantity, eligible inbound quantity and effective inventory position separately.
+
+This is a simplified inventory-position adjustment. It assumes entered inbound quantities are confirmed, usable and received by the baseline lead-time boundary. It does not simulate the timing of demand before a mid-window receipt, partial receipts, cancellations, quality holds or supplier-order overlap. Consequently, stockout exposure can be understated when an inbound receipt arrives partway through the lead-time window. Inbound quantities and due dates must be reconciled to live purchase orders and receiving records before operational use.
