@@ -1430,3 +1430,120 @@ def research_package(ledger_json: str = Form(...)):
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="inventra-research-package.zip"'},
     )
+
+
+@app.post("/api/demand-calibration")
+async def demand_calibration(
+    file: UploadFile = File(...),
+    date_column: str = Form(...),
+    demand_column: str = Form(...),
+    sku_column: str = Form(""),
+    sku_value: str = Form(""),
+    train_fraction: float = Form(0.80),
+) -> dict[str, Any]:
+    """Create an exploratory daily-demand profile and Gamma-Poisson moment match."""
+    if not np.isfinite(train_fraction) or not 0.60 <= train_fraction <= 0.90:
+        raise HTTPException(status_code=400, detail="Chronological training fraction must be between 0.60 and 0.90.")
+    frame = await read_table(file)
+    required = [date_column, demand_column]
+    if sku_value and not sku_column:
+        raise HTTPException(status_code=400, detail="Choose a SKU column when filtering by SKU value.")
+    if sku_column:
+        required.append(sku_column)
+    missing = [column for column in required if column not in frame.columns]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Column(s) not found: {', '.join(missing)}.")
+    if sku_value:
+        frame = frame.loc[frame[sku_column].astype(str) == sku_value].copy()
+    if frame.empty:
+        raise HTTPException(status_code=400, detail="No rows remain after applying the SKU filter.")
+
+    dates = pd.to_datetime(frame[date_column], errors="coerce", utc=True).dt.tz_convert(None).dt.normalize()
+    demand = pd.to_numeric(frame[demand_column], errors="coerce")
+    valid = dates.notna() & demand.notna() & np.isfinite(demand)
+    invalid_rows = int((~valid).sum())
+    negative_rows = int((valid & (demand < 0)).sum())
+    valid &= demand >= 0
+    clean = pd.DataFrame({"date": dates[valid], "demand": demand[valid].astype(float)})
+    if clean.empty:
+        raise HTTPException(status_code=400, detail="No valid non-negative demand observations remain.")
+    daily = clean.groupby("date")["demand"].sum().sort_index()
+    calendar = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
+    if len(calendar) < 10:
+        raise HTTPException(status_code=400, detail="At least 10 calendar days are required for a chronological calibration split.")
+    if len(calendar) > 3650:
+        raise HTTPException(status_code=400, detail="Calibration range exceeds 10 years; filter the input to a shorter period.")
+    daily = daily.reindex(calendar, fill_value=0.0).astype(float)
+    split = int(np.floor(len(daily) * train_fraction))
+    split = min(max(split, 2), len(daily) - 1)
+    train = daily.iloc[:split]
+    test = daily.iloc[split:]
+
+    def describe(values: pd.Series) -> dict[str, Any]:
+        array = values.to_numpy(dtype=float)
+        mean = float(np.mean(array))
+        variance = float(np.var(array, ddof=1)) if len(array) > 1 else 0.0
+        standard_deviation = float(np.std(array, ddof=1)) if len(array) > 1 else 0.0
+        autocorrelation = None
+        if len(array) > 2 and standard_deviation > 0:
+            autocorrelation = float(pd.Series(array).autocorr(lag=1))
+            if not np.isfinite(autocorrelation):
+                autocorrelation = None
+        trend_slope = float(np.polyfit(np.arange(len(array)), array, 1)[0]) if len(array) > 1 else 0.0
+        return {
+            "days": int(len(array)),
+            "mean_daily_demand": mean,
+            "median_daily_demand": float(np.median(array)),
+            "variance_daily_demand": variance,
+            "standard_deviation": standard_deviation,
+            "coefficient_of_variation": float(standard_deviation / mean) if mean > 0 else None,
+            "zero_demand_share": float(np.mean(array == 0)),
+            "poisson_dispersion_ratio": float(variance / mean) if mean > 0 else None,
+            "lag_1_autocorrelation": autocorrelation,
+            "linear_trend_units_per_day": trend_slope,
+        }
+
+    train_stats = describe(train)
+    test_stats = describe(test)
+    mean, variance = train_stats["mean_daily_demand"], train_stats["variance_daily_demand"]
+    gamma_shape = gamma_rate = None
+    if mean > 0 and variance > mean:
+        gamma_shape = float((mean * mean) / (variance - mean))
+        gamma_rate = float(gamma_shape / mean)
+    daily_rows = [
+        {"date": date.strftime("%Y-%m-%d"), "demand": float(value),
+         "period": "train" if index < split else "test"}
+        for index, (date, value) in enumerate(daily.items())
+    ]
+    return {
+        "selected_sku": sku_value or None,
+        "date_column": date_column,
+        "demand_column": demand_column,
+        "sku_column": sku_column or None,
+        "rows_after_sku_filter": int(len(frame)),
+        "transaction_rows_used": int(len(clean)),
+        "invalid_rows_excluded": invalid_rows,
+        "negative_rows_excluded": negative_rows,
+        "calendar_days": int(len(daily)),
+        "date_start": daily.index.min().strftime("%Y-%m-%d"),
+        "date_end": daily.index.max().strftime("%Y-%m-%d"),
+        "train_fraction": float(train_fraction),
+        "train_end": train.index.max().strftime("%Y-%m-%d"),
+        "test_start": test.index.min().strftime("%Y-%m-%d"),
+        "training": train_stats,
+        "test": test_stats,
+        "full_series": describe(daily),
+        "gamma_poisson_moment_match": {
+            "prior_shape": gamma_shape,
+            "prior_rate": gamma_rate,
+            "identified": gamma_shape is not None,
+            "method": "Method-of-moments match to marginal daily mean and variance on the training segment; exploratory only.",
+        },
+        "daily_series": daily_rows,
+        "limitations": [
+            "Sales are not necessarily unconstrained demand: stockouts and lost sales are not observed in ordinary transaction exports.",
+            "The Gamma-Poisson moment match assumes exchangeable daily observations and can be distorted by trend, seasonality, autocorrelation and promotions.",
+            "This endpoint does not estimate inventory, lead time, procurement cost, holding cost or cash constraints.",
+            "The chronological test segment is reported separately and is not used to estimate the training prior.",
+        ],
+    }
