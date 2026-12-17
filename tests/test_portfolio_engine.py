@@ -84,7 +84,7 @@ def test_supplier_assumptions_are_validated():
 def test_service_level_target_is_mixture_quantile_and_reports_funding_gap():
     product = {
         "product": "A", "daily_mean": 5, "daily_variance": 8,
-        "unit_cost": 2, "selling_price": 9, "lead_time": 3,
+        "unit_cost": 2, "selling_price": 100, "lead_time": 3,
         "on_hand": 2, "target_service_level": 0.95,
     }
     funded = optimise_portfolio([product], opening_cash=1000)
