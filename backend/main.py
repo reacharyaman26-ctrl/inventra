@@ -447,6 +447,18 @@ def dynamic_sensitivity(
         "sample_days": sample_days, "information_cost": information_cost,
         "recovery_rate": recovery_rate,
     }
+    bounds = {
+        "opening_cash": lambda x: x >= 0,
+        "information_cost": lambda x: x >= 0,
+        "sample_days": lambda x: x >= 1 and x.is_integer(),
+        "lead_time": lambda x: x >= 0 and x.is_integer(),
+        "service_level": lambda x: 0 < x < 1,
+        "prior_shape": lambda x: x > 0,
+        "prior_rate": lambda x: x > 0,
+        "recovery_rate": lambda x: 0 <= x <= 1,
+    }
+    if not all(bounds[parameter](value) for value in numeric_values):
+        raise HTTPException(status_code=400, detail=f"Values are outside the valid domain for {parameter}.")
     results = []
     for index, value in enumerate(numeric_values):
         config = dict(base)
@@ -476,6 +488,7 @@ def dynamic_sensitivity(
                 for policy, group in detail.groupby("policy", sort=False)
             },
             "paired_effects": [wealth, fill, lost],
+            "replication_results": json.loads(detail.to_json(orient="records")),
         })
     return {
         "parameter": parameter,
