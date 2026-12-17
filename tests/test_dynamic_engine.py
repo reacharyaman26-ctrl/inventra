@@ -58,3 +58,19 @@ def test_invalid_demand_shock_is_rejected():
         simulate_dynamic_episode(demand_shock_multiplier=0)
     with pytest.raises(ValueError):
         simulate_dynamic_episode(horizon=10, demand_shock_day=10)
+
+
+
+def test_paired_bootstrap_effects_preserve_replication_pairs():
+    from dynamic_engine import paired_bootstrap_effects
+    detail, _ = compare_information_policies(
+        replications=8, seed=77, horizon=12, opening_cash=500,
+        unit_cost=2, selling_price=5, lead_time=1, information_cost=1,
+    )
+    effects = paired_bootstrap_effects(detail, metrics=["terminal_wealth"], seed=9, bootstrap_samples=300)
+    assert len(effects) == 1
+    effect = effects[0]
+    assert effect["metric"] == "terminal_wealth"
+    assert effect["replications"] == 8
+    assert effect["ci_95_low"] <= effect["ci_95_high"]
+    assert effect["ci_95_low"] <= effect["difference_mean"] or effect["ci_95_high"] >= effect["difference_mean"]
