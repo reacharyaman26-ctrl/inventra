@@ -1,0 +1,92 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Play, FlaskConical } from 'lucide-react';
+
+const API = (process.env.NEXT_PUBLIC_INVENTRA_API_URL || '/api').replace(/\/$/, '');
+const defaults = {
+  replications: 30, horizon: 45, opening_cash: 10000, opening_inventory: 0,
+  unit_cost: 4, selling_price: 9, holding_cost: 0.02, lead_time: 3,
+  service_level: 0.9, prior_shape: 4, prior_rate: 1, sample_days: 3,
+  information_cost: 5, recovery_rate: 0.75,
+};
+const labels: Record<string, string> = {
+  replications: 'Monte Carlo replications', horizon: 'Planning horizon (days)',
+  opening_cash: 'Opening cash (₹)', opening_inventory: 'Opening inventory (units)',
+  unit_cost: 'Unit procurement cost (₹)', selling_price: 'Selling price (₹)',
+  holding_cost: 'Daily holding cost per unit (₹)', lead_time: 'Supplier lead time (days)',
+  service_level: 'Target service level (0 to 1)', prior_shape: 'Gamma prior shape',
+  prior_rate: 'Gamma prior rate', sample_days: 'Information sample days',
+  information_cost: 'Information sample cost (₹)', recovery_rate: 'Terminal inventory recovery (0 to 1)',
+};
+const fmt = (v: number) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(v);
+
+export default function DynamicLab() {
+  const [values, setValues] = useState<Record<string, number>>(defaults);
+  const [result, setResult] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const run = async () => {
+    setBusy(true); setError(''); setResult(null);
+    try {
+      const body = new FormData();
+      Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
+      const response = await fetch(API + '/dynamic-experiment', { method: 'POST', body });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.detail || 'Experiment failed');
+      setResult(json);
+    } catch (e: any) { setError(e.message || 'Could not run the experiment.'); }
+    finally { setBusy(false); }
+  };
+  const panel: React.CSSProperties = { background: 'linear-gradient(145deg,#142019,#0d1510)', border: '1px solid #2a3c30', borderRadius: 16, padding: 20 };
+  const policies = result?.policy_summary || [];
+  const metrics = [
+    ['Mean terminal wealth', 'terminal_wealth_mean', '₹'],
+    ['Mean fill rate', 'fill_rate_mean', '%'],
+    ['Mean lost sales', 'lost_sales_mean', ' units'],
+    ['Information spend', 'information_cost_mean', '₹'],
+    ['Information samples', 'information_days_mean', ''],
+    ['Cash-constrained days', 'cash_constraint_days_mean', ''],
+  ];
+  return <main style={{ minHeight: '100vh', background: '#080e0a', color: '#edf4ec', padding: '28px clamp(16px,4vw,58px) 60px', fontFamily: 'Arial,sans-serif' }}>
+    <div style={{ maxWidth: 1180, margin: '0 auto' }}>
+      <Link href="/" style={{ color: '#a7b9aa', textDecoration: 'none', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 32 }}><ArrowLeft size={15}/> INVENTRA / WORKSPACE</Link>
+      <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.2em', fontWeight: 800 }}>RESEARCH ENGINE / PHASE 03</div>
+      <h1 style={{ fontSize: 'clamp(32px,5vw,52px)', letterSpacing: '-.05em', margin: '12px 0' }}>Dynamic Bayesian lab<span style={{ color: '#b9e878' }}>.</span></h1>
+      <p style={{ maxWidth: 760, color: '#91a196', lineHeight: 1.7, fontSize: 14 }}>Run paired Monte Carlo experiments comparing a capital-constrained replenishment policy with and without paid demand information. Both policies face the same simulated latent demand path in each replication.</p>
+      <section style={{ ...panel, marginTop: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 18 }}><FlaskConical size={17} color="#b9e878"/><h2 style={{ fontSize: 16, margin: 0 }}>Model assumptions</h2></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 16 }}>
+          {Object.entries(values).map(([key, value]) => <label key={key} style={{ display: 'grid', gap: 7, color: '#aab9ad', fontSize: 11 }}>
+            <span>{labels[key]}</span>
+            <input type="number" value={value} min={key === 'service_level' || key === 'recovery_rate' ? 0.01 : 0} max={key === 'service_level' || key === 'recovery_rate' ? 1 : undefined} step={['service_level','recovery_rate'].includes(key) ? 0.01 : 1} onChange={e => setValues(old => ({ ...old, [key]: Number(e.target.value) }))} style={{ width: '100%', boxSizing: 'border-box', background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: '10px 11px' }}/>
+          </label>)}
+        </div>
+        <button onClick={run} disabled={busy} style={{ marginTop: 20, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '12px 16px', fontWeight: 800, cursor: busy ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Play size={14}/>{busy ? 'Running paired experiment…' : 'Run dynamic experiment'}</button>
+        {error && <p role="alert" style={{ color: '#f0a36d', fontSize: 12, marginTop: 14 }}>{error}</p>}
+      </section>
+      {policies.length > 0 && <section style={{ marginTop: 18 }}>
+        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>PAIRED MONTE CARLO RESULTS</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
+          {policies.map((p: any) => <article key={p.policy} style={panel}>
+            <h2 style={{ fontSize: 17, margin: '0 0 16px' }}>{p.policy}</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 10 }}>
+              {metrics.map(([label, key, suffix]) => <div key={key} style={{ background: '#0a130d', border: '1px solid #26382b', borderRadius: 10, padding: 12 }}>
+                <div style={{ color: '#819487', fontSize: 9, letterSpacing: '.08em' }}>{label.toUpperCase()}</div>
+                <b style={{ display: 'block', fontSize: 20, marginTop: 7 }}>{suffix === '₹' ? '₹' : ''}{fmt(Number(p[key] || 0))}{suffix === '₹' ? '' : suffix}</b>
+                <small style={{ color: '#718477' }}>SD {fmt(Number(p[key.replace('_mean','_std')] || 0))}</small>
+              </div>)}
+            </div>
+          </article>)}
+        </div>
+        <div style={{ ...panel, marginTop: 14 }}>
+          <b style={{ fontSize: 13 }}>Experiment design</b>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.7, marginTop: 8 }}>{result.methodology}</p>
+          <p style={{ color: '#718477', fontSize: 10, marginTop: 10 }}>Replications: {result.configuration.replications} · Horizon: {result.configuration.horizon_days} days · Seed: {result.configuration.seed}</p>
+          {result.limitations?.map((item: string) => <p key={item} style={{ color: '#819487', fontSize: 10, lineHeight: 1.6, marginTop: 7 }}>• {item}</p>)}
+        </div>
+      </section>}
+    </div>
+  </main>;
+}
