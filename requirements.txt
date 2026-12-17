@@ -4,3 +4,6 @@ numpy
 scipy
 openpyxl
 plotly
+fastapi>=0.115
+python-multipart>=0.0.9
+xlrd>=2.0.1
