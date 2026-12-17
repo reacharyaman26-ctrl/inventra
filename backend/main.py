@@ -281,6 +281,132 @@ async def capital_intelligence(
     }
 
 
+
+@app.post("/api/analyze-multiple")
+async def analyze_multiple(
+    file: UploadFile = File(...),
+    date_column: str = Form(...),
+    product_column: str = Form(...),
+    quantity_column: str = Form(...),
+    max_products: int = Form(20),
+) -> dict[str, Any]:
+    """Cross-SKU rolling-origin forecast study with training-period-only selection."""
+    if isinstance(max_products, bool) or max_products < 2 or max_products > 30:
+        raise HTTPException(status_code=400, detail="Select between 2 and 30 SKUs.")
+    frame = await read_table(file)
+    missing = [column for column in (date_column, product_column, quantity_column) if column not in frame.columns]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
+    frame = frame.copy()
+    frame["_date"] = pd.to_datetime(frame[date_column], errors="coerce", utc=True).dt.tz_convert(None)
+    frame["_quantity"] = pd.to_numeric(frame[quantity_column], errors="coerce")
+    frame["_product"] = frame[product_column].astype(str)
+    frame = frame.dropna(subset=["_date", "_quantity"])
+    frame = frame[(frame["_quantity"] > 0) & frame["_product"].notna()]
+    if frame.empty:
+        raise HTTPException(status_code=400, detail="No valid positive-quantity product observations found.")
+    profiles = []
+    for sku, group in frame.groupby("_product", sort=False):
+        daily = group.assign(_day=group["_date"].dt.normalize()).groupby("_day")["_quantity"].sum().sort_index()
+        calendar = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
+        daily = daily.reindex(calendar, fill_value=0.0).astype(float)
+        if len(daily) < 25:
+            continue
+        initial_window = max(20, min(int(len(daily) * 0.6), len(daily) - 5))
+        nonzero = daily[daily > 0]
+        adi = float(len(daily) / len(nonzero)) if len(nonzero) else None
+        cv2 = float((nonzero.std(ddof=1) / nonzero.mean()) ** 2) if len(nonzero) >= 2 and nonzero.mean() > 0 else None
+        if adi is None or cv2 is None:
+            pattern = "insufficient non-zero observations"
+        elif adi < 1.32 and cv2 < 0.49:
+            pattern = "smooth"
+        elif adi >= 1.32 and cv2 < 0.49:
+            pattern = "intermittent"
+        elif adi < 1.32 and cv2 >= 0.49:
+            pattern = "erratic"
+        else:
+            pattern = "lumpy"
+        profiles.append({
+            "sku": str(sku), "daily": daily, "initial_window": initial_window,
+            "training_units": float(daily.iloc[:initial_window].sum()),
+            "total_units": float(daily.sum()), "observations": int(len(daily)),
+            "zero_day_share": float(daily.eq(0).mean() * 100),
+            "adi": adi, "cv2": cv2, "demand_pattern": pattern,
+        })
+    if len(profiles) < 2:
+        raise HTTPException(status_code=400, detail="At least two SKUs with 25 or more calendar observations are required.")
+    # SKU selection is based only on each series' initial training window.
+    selected = sorted(profiles, key=lambda x: (-x["training_units"], x["sku"]))[:max_products]
+    all_scores, all_predictions, sku_summary = [], [], []
+    for profile in selected:
+        daily = profile["daily"]
+        scores, predictions = rolling_origin_backtest(
+            daily.to_numpy(), initial_window=profile["initial_window"], step=1
+        )
+        scores = scores.copy()
+        scores["SKU"] = profile["sku"]
+        scores["Rank within SKU"] = np.arange(1, len(scores) + 1)
+        predictions = predictions.copy()
+        predictions["SKU"] = profile["sku"]
+        predictions["Date"] = [
+            daily.index[int(origin)].strftime("%Y-%m-%d")
+            for origin in predictions["Origin"]
+        ]
+        all_scores.append(scores)
+        all_predictions.append(predictions)
+        best = scores.iloc[0]
+        sku_summary.append({
+            "SKU": profile["sku"], "Observations": profile["observations"],
+            "Training units": profile["training_units"], "Total units": profile["total_units"],
+            "Zero-day share (%)": profile["zero_day_share"],
+            "ADI": profile["adi"], "CV squared": profile["cv2"],
+            "Demand pattern": profile["demand_pattern"],
+            "Best method": str(best["Method"]), "Best MAE": float(best["MAE"]),
+            "Best WAPE (%)": float(best["WAPE (%)"]),
+            "Validation origins": int(best["Origins"]),
+            "Start date": daily.index.min().strftime("%Y-%m-%d"),
+            "End date": daily.index.max().strftime("%Y-%m-%d"),
+        })
+    score_frame = pd.concat(all_scores, ignore_index=True)
+    method_summary = []
+    for method, group in score_frame.groupby("Method", sort=False):
+        method_summary.append({
+            "Method": str(method),
+            "SKUs evaluated": int(group["SKU"].nunique()),
+            "Mean MAE": float(group["MAE"].mean()),
+            "Median MAE": float(group["MAE"].median()),
+            "Median WAPE (%)": float(group["WAPE (%)"].median()),
+            "Mean rank": float(group["Rank within SKU"].mean()),
+            "Best-SKU count": int((group["Rank within SKU"] == 1).sum()),
+            "Mean 80% coverage (%)": float(group["80% interval coverage (%)"].mean()),
+        })
+    method_summary.sort(key=lambda row: (row["Mean rank"], row["Median MAE"]))
+    prediction_frame = pd.concat(all_predictions, ignore_index=True)
+    prediction_columns = [
+        "SKU", "Date", "Origin", "Method", "Actual", "Forecast",
+        "Lower 80", "Upper 80", "Lower 95", "Upper 95",
+        "Training observations",
+    ]
+    predictions_export = json.loads(
+        prediction_frame[prediction_columns].to_json(orient="records")
+    )
+    return {
+        "selection_rule": "Top SKUs by units in their own initial 60% training window; validation observations are excluded from SKU selection.",
+        "max_products": max_products,
+        "eligible_skus": len(profiles),
+        "selected_skus": len(selected),
+        "sku_summary": sku_summary,
+        "method_summary": method_summary,
+        "forecast_predictions": predictions_export,
+        "limitations": [
+            "Cross-SKU metrics are descriptive and SKU demand scales differ; use within-SKU ranks alongside absolute errors.",
+            "SKU selection uses only each SKU's initial training window, but eligibility requires at least 25 observations over its full available series.",
+            "Each SKU is evaluated on its own date range and validation-origin count; these are not a common calendar holdout.",
+            "Sales are observed transactions, not verified unconstrained demand or inventory availability.",
+        ],
+    }
+
+
 @app.post("/api/optimise")
 async def optimise(
     file: UploadFile = File(...),
