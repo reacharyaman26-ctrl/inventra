@@ -124,3 +124,8 @@ The separate premium interface is in \`web/\`. It preserves the original Streaml
 See [the web application setup guide](web/README.md). Deployment configuration for the API is provided in \`render.yaml\`.
 
 **Important:** this is a development foundation, not a production SaaS launch. Authentication, tenant isolation, persistent storage, ERP integrations, billing, monitoring and security review remain outstanding. Demo dashboard figures are illustrative. Sales-only datasets cannot establish actual stock-on-hand, service level or working-capital availability.
+
+
+### Supplier Intelligence
+
+The Supplier Intelligence workspace (`/supplier-intelligence`) analyses completed purchase-order and receipt records to estimate supplier on-time reliability and lead-time variability. Its Beta-Binomial reliability estimate is shrunk toward a visible 90% prior with strength 10 orders. Estimates can be saved locally in the browser and selected in Portfolio Lab. The analysis requires supplier, order date, promised date and actual receipt date columns; one row is treated as one completed PO. Partial receipts and outstanding orders are not modelled.
