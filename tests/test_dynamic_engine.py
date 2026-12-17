@@ -254,6 +254,8 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
     assert pattern["average_demand_interval"] >= 1
     assert pattern["positive_demand_cv_squared"] is not None
     rows = payload["forecast_predictions"]
+    assert {"Lower 80", "Upper 80", "Lower 95", "Upper 95"} <= rows[0].keys()
+    assert {"lower_80", "upper_80", "interval_80_width"} <= payload["series"][0].keys()
     assert len(rows) == payload["validation"]["origins"] * 6
     assert {row["Method"] for row in rows} == {
         "Historical average", "7-day moving average",
