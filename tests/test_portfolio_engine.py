@@ -215,3 +215,59 @@ def test_portfolio_rejects_invalid_allocation_search_limits_and_boolean_cash():
                                max_total_units=limit)
     with pytest.raises(ValueError):
         optimise_portfolio([product], opening_cash=True)
+
+
+
+def test_zero_delay_supplier_with_zero_reliability_has_valid_baseline_distribution():
+    product = {
+        "product": "A", "daily_mean": 5, "daily_variance": 8,
+        "unit_cost": 2, "selling_price": 10, "lead_time": 3,
+        "supplier_reliability": 0.0, "delay_days": 0,
+        "target_service_level": 0.95,
+    }
+    result = optimise_portfolio([product], opening_cash=0)
+    row = result["allocation"][0]
+    assert row["target_inventory_position"] >= 0
+    assert 0 <= row["estimated_lead_time_stockout_probability"] <= 1
+    assert row["achieved_modelled_service_level"] == pytest.approx(
+        1 - row["estimated_lead_time_stockout_probability"]
+    )
+
+
+@pytest.mark.parametrize("field,value", [
+    ("daily_mean", True), ("daily_variance", False), ("unit_cost", True),
+    ("supplier_reliability", True), ("target_service_level", False),
+    ("lead_time", True), ("moq", False), ("capacity", True),
+])
+def test_portfolio_rejects_boolean_product_assumptions(field, value):
+    product = {
+        "product": "A", "daily_mean": 4, "daily_variance": 4,
+        "unit_cost": 2, "selling_price": 8, "lead_time": 2,
+    }
+    product[field] = value
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash=100)
+
+
+def test_portfolio_rejects_non_object_product_and_fractional_inventory_units():
+    with pytest.raises(ValueError):
+        optimise_portfolio([None], opening_cash=100)
+    product = {
+        "product": "A", "daily_mean": 4, "daily_variance": 4,
+        "unit_cost": 2, "selling_price": 8, "on_hand": 1.5,
+    }
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash=100)
+
+
+
+def test_portfolio_rejects_unparseable_global_controls_and_inconsistent_demand_moments():
+    product = {"product": "A", "daily_mean": 4, "daily_variance": 4,
+               "unit_cost": 2, "selling_price": 8}
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash="not-cash")
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash=100, max_total_units="many")
+    inconsistent = {**product, "daily_mean": 0, "daily_variance": 2}
+    with pytest.raises(ValueError):
+        optimise_portfolio([inconsistent], opening_cash=100)

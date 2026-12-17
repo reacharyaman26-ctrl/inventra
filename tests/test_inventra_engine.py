@@ -293,3 +293,47 @@ def test_value_of_information_rejects_invalid_numeric_controls():
     for kwargs in invalid:
         with pytest.raises(ValueError):
             value_of_information_gamma_poisson(**kwargs)
+
+
+
+def test_forecasting_rejects_unknown_method_even_for_empty_history():
+    import pytest
+    from advanced_models import forecast_demand
+    with pytest.raises(ValueError):
+        forecast_demand([], "not-a-forecast-method")
+
+
+def test_forecasting_rejects_boolean_smoothing_parameters():
+    import pytest
+    from advanced_models import forecast_demand
+    with pytest.raises(ValueError):
+        forecast_demand([1, 2, 3], "Exponential smoothing", alpha=True)
+    with pytest.raises(ValueError):
+        forecast_demand([1, 2, 3], "Holt linear trend", beta=False)
+
+
+def test_bayesian_reorder_rejects_boolean_prior_and_service_level():
+    import pytest
+    from advanced_models import bayesian_poisson_reorder_point
+    for kwargs in (
+        {"prior_shape": True}, {"prior_rate": False}, {"service_level": True}
+    ):
+        params = {"prior_shape": 2, "prior_rate": 1, "service_level": 0.9}
+        params.update(kwargs)
+        with pytest.raises(ValueError):
+            bayesian_poisson_reorder_point(
+                [1, 2, 3], lead_protection_days=2, **params
+            )
+
+
+
+def test_value_of_information_rejects_boolean_priors_and_costs():
+    import pytest
+    from advanced_models import value_of_information_gamma_poisson
+    for kwargs in (
+        {"prior_shape": True}, {"prior_rate": False},
+        {"underage_cost": True}, {"overage_cost": False},
+        {"information_cost": True},
+    ):
+        with pytest.raises(ValueError):
+            value_of_information_gamma_poisson(**kwargs)

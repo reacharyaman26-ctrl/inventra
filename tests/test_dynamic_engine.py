@@ -812,3 +812,30 @@ def test_paired_bootstrap_rejects_invalid_metric_specification_and_seed():
         paired_bootstrap_effects(
             detail, metrics=["terminal_wealth"], bootstrap_samples=100, seed=-1
         )
+
+
+
+@pytest.mark.parametrize("parameter,value", [
+    ("prior_shape", True),
+    ("prior_rate", False),
+    ("holding_cost", True),
+    ("information_cost", False),
+    ("recovery_rate", True),
+    ("minimum_cash_reserve", False),
+    ("demand_shock_multiplier", True),
+    ("demand_dispersion", False),
+    ("regime_persistence", True),
+    ("initial_high_probability", False),
+    ("posterior_discount", True),
+])
+def test_dynamic_simulator_rejects_boolean_numeric_assumptions(parameter, value):
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(**{parameter: value})
+
+
+def test_paired_bootstrap_rejects_empty_metric_list_and_non_dataframe():
+    from dynamic_engine import paired_bootstrap_effects
+    with pytest.raises(ValueError):
+        paired_bootstrap_effects(pd.DataFrame(), metrics=[], bootstrap_samples=100)
+    with pytest.raises(ValueError):
+        paired_bootstrap_effects(None, metrics=["terminal_wealth"], bootstrap_samples=100)

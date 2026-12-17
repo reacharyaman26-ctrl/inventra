@@ -77,6 +77,15 @@ async def read_table(file: UploadFile) -> pd.DataFrame:
     raise HTTPException(status_code=400, detail="Upload a CSV or Excel file.")
 
 
+def _require_distinct_columns(columns: list[str], context: str) -> None:
+    if (any(not isinstance(column, str) or not column.strip() for column in columns)
+            or len(set(columns)) != len(columns)):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Choose a different, non-empty dataset column for each {context} field.",
+        )
+
+
 def suggest(columns: list[str]) -> dict[str, str | None]:
     lower = {str(c).lower(): str(c) for c in columns}
     date = next((lower[k] for k in lower if any(w in k for w in ("date", "time", "day"))), None)
@@ -87,7 +96,13 @@ def suggest(columns: list[str]) -> dict[str, str | None]:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "inventra-api", "version": app.version}
+    return {
+        "status": "ok",
+        "service": "inventra-api",
+        "version": app.version,
+        "commit": os.getenv("VERCEL_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "unknown",
+        "ref": os.getenv("VERCEL_GIT_COMMIT_REF") or os.getenv("GIT_BRANCH") or "unknown",
+    }
 
 
 @app.post("/api/inspect")
@@ -120,6 +135,7 @@ async def analyze(
     frame = await read_table(file)
     input_rows = int(len(frame))
     required = [date_column, product_column, quantity_column]
+    _require_distinct_columns(required, "sales mapping")
     missing = [c for c in required if c not in frame.columns]
     if missing:
         raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
@@ -351,6 +367,7 @@ async def capital_intelligence(
 ) -> dict[str, Any]:
     frame = await read_table(file)
     required = [date_column, product_column, quantity_column]
+    _require_distinct_columns(required, "sales mapping")
     if any(c not in frame.columns for c in required):
         raise HTTPException(status_code=400, detail="One or more selected columns do not exist.")
     frame = frame.copy()
@@ -410,6 +427,9 @@ async def analyze_multiple(
         raise HTTPException(status_code=400, detail="Select between 2 and 30 SKUs.")
     frame = await read_table(file)
     input_rows = int(len(frame))
+    _require_distinct_columns(
+        [date_column, product_column, quantity_column], "multi-SKU sales mapping"
+    )
     missing = [column for column in (date_column, product_column, quantity_column) if column not in frame.columns]
     if missing:
         raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
@@ -699,6 +719,7 @@ async def optimise(
 ) -> dict[str, Any]:
     frame = await read_table(file)
     required = [date_column, product_column, quantity_column]
+    _require_distinct_columns(required, "sales mapping")
     missing = [c for c in required if c not in frame.columns]
     if missing:
         raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
@@ -1240,6 +1261,7 @@ async def portfolio_optimise(
     """Allocate one working-capital pool across multiple products."""
     frame = await read_table(file)
     required = [date_column, product_column, quantity_column]
+    _require_distinct_columns(required, "portfolio sales mapping")
     missing = [column for column in required if column not in frame.columns]
     if missing:
         raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
@@ -1500,6 +1522,7 @@ async def demand_calibration(
         raise HTTPException(status_code=400, detail="Choose a SKU column when filtering by SKU value.")
     if sku_column:
         required.append(sku_column)
+    _require_distinct_columns(required, "calibration")
     missing = [column for column in required if column not in frame.columns]
     if missing:
         raise HTTPException(status_code=400, detail=f"Column(s) not found: {', '.join(missing)}.")

@@ -5,6 +5,18 @@ import numpy as np
 from scipy.stats import nbinom, poisson
 
 
+def _finite_number(value: Any, label: str) -> float:
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{label} must be numeric, not boolean.")
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be a finite number.") from exc
+    if not np.isfinite(number):
+        raise ValueError(f"{label} must be a finite number.")
+    return number
+
+
 def _distribution(mean: float, variance: float):
     mean = max(float(mean), 0.0)
     variance = max(float(variance), mean)
@@ -27,11 +39,15 @@ def _supplier_demand_distribution(item: dict[str, Any]):
     mean, variance = item["daily_mean"], item["daily_variance"]
     base_days, delay_days = item["lead_time"], item["delay_days"]
     reliability = item["supplier_reliability"]
+    # If a "late" delivery adds zero days, it has the same timing as an
+    # on-time delivery. Keep a unit-mass baseline distribution instead of
+    # creating a zero-weight mixture whose CDF can never reach the target.
+    if reliability >= 1.0 or delay_days == 0:
+        return [(1.0, _distribution(mean * base_days, variance * base_days))]
     components = [(reliability, _distribution(mean * base_days, variance * base_days))]
-    if reliability < 1.0 and delay_days > 0:
-        components.append((1.0 - reliability,
-                           _distribution(mean * (base_days + delay_days),
-                                         variance * (base_days + delay_days))))
+    components.append((1.0 - reliability,
+                       _distribution(mean * (base_days + delay_days),
+                                     variance * (base_days + delay_days))))
     return components
 
 
@@ -77,20 +93,21 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     First purchase for a SKU must satisfy its MOQ. Later units are allocated
     one at a time. Capacity is a per-planning-cycle order cap.
     """
-    if isinstance(opening_cash, (bool, np.bool_)) or not np.isfinite(opening_cash) or opening_cash < 0:
-        raise ValueError("Opening cash must be finite and non-negative.")
-    if (isinstance(max_total_units, (bool, np.bool_))
-            or not np.isfinite(max_total_units)
-            or int(max_total_units) != max_total_units
-            or not 1 <= max_total_units <= 5000):
+    opening_cash = _finite_number(opening_cash, "Opening cash")
+    if opening_cash < 0:
+        raise ValueError("Opening cash must be non-negative.")
+    max_total_units = _finite_number(max_total_units, "Allocation search limit")
+    if int(max_total_units) != max_total_units or not 1 <= max_total_units <= 5000:
         raise ValueError("Allocation search limit must be a whole number from 1 to 5000 units.")
-    if (isinstance(max_units_per_product, (bool, np.bool_))
-            or not np.isfinite(max_units_per_product)
-            or int(max_units_per_product) != max_units_per_product
-            or not 1 <= max_units_per_product <= 1000000):
+    max_total_units = int(max_total_units)
+    max_units_per_product = _finite_number(max_units_per_product, "Per-product allocation limit")
+    if int(max_units_per_product) != max_units_per_product or not 1 <= max_units_per_product <= 1000000:
         raise ValueError("Per-product allocation limit must be a whole number from 1 to 1000000 units.")
-    if not products:
-        raise ValueError("Provide at least one product.")
+    max_units_per_product = int(max_units_per_product)
+    if not isinstance(products, list) or not products:
+        raise ValueError("Provide a non-empty list of product assumptions.")
+    if any(not isinstance(raw, dict) for raw in products):
+        raise ValueError("Every product assumption must be an object.")
     prepared, seen = [], set()
     defaults = {"daily_mean": 0, "daily_variance": 0, "unit_cost": 0,
                 "selling_price": 0, "on_hand": 0, "inbound_units": 0, "inbound_due_days": 0, "holding_cost": 0,
@@ -102,11 +119,22 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
         if not sku or sku in seen:
             raise ValueError("Product identifiers must be non-empty and unique.")
         seen.add(sku)
-        x = {k: float(raw.get(k, d)) for k, d in defaults.items()}
-        if not all(np.isfinite(v) for v in x.values()):
-            raise ValueError(f"All assumptions for {sku} must be finite.")
+        x = {}
+        for key, default in defaults.items():
+            value = raw.get(key, default)
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"{key} must be numeric, not boolean, for {sku}.")
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f"{key} must be a finite number for {sku}.") from exc
+            if not np.isfinite(numeric):
+                raise ValueError(f"{key} must be a finite number for {sku}.")
+            x[key] = numeric
         if x["daily_mean"] < 0 or x["daily_variance"] < 0 or x["unit_cost"] <= 0:
             raise ValueError(f"Demand and variance must be non-negative and unit cost positive for {sku}.")
+        if x["daily_mean"] == 0 and x["daily_variance"] > 0:
+            raise ValueError(f"Positive demand variance cannot be paired with a zero mean for {sku}.")
         if any(x[k] < 0 for k in ("selling_price", "on_hand", "inbound_units", "holding_cost", "salvage_value")):
             raise ValueError(f"Prices, stock and costs cannot be negative for {sku}.")
         if x["lead_time"] < 1 or int(x["lead_time"]) != x["lead_time"]:
@@ -120,6 +148,9 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
                 raise ValueError(f"{key} must be a whole number of at least {minimum} for {sku}.")
         for key in ("lead_time", "delay_days", "moq", "capacity"):
             x[key] = int(x[key])
+        for key in ("on_hand", "inbound_units"):
+            if not float(x[key]).is_integer():
+                raise ValueError(f"{key} must be a whole number of units for {sku}.")
         x["supplier_name"] = str(raw.get("supplier_name", "")).strip()
         x["eligible_inbound_units"] = (
             x["inbound_units"] if x["inbound_units"] > 0

@@ -45,6 +45,7 @@ export default function DynamicLab() {
   const [calibrationDemandColumn, setCalibrationDemandColumn] = useState('Quantity');
   const [calibrationSkuColumn, setCalibrationSkuColumn] = useState('');
   const [calibrationSkuValue, setCalibrationSkuValue] = useState('');
+  const [calibrationTrainFraction, setCalibrationTrainFraction] = useState(0.8);
   const [calibrationResult, setCalibrationResult] = useState<any>(null);
   const [calibrationBusy, setCalibrationBusy] = useState(false);
   const [sensitivityValues, setSensitivityValues] = useState('[2500, 5000, 10000, 20000]');
@@ -53,12 +54,23 @@ export default function DynamicLab() {
   const [historyImportMessage, setHistoryImportMessage] = useState('');
   const historyInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    try { const saved = localStorage.getItem('inventra-experiment-ledger'); if (saved) setHistory(JSON.parse(saved)); }
-    catch { localStorage.removeItem('inventra-experiment-ledger'); }
+    try {
+      const saved = localStorage.getItem('inventra-experiment-ledger');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setHistory(parsed.slice(0, 50));
+        else localStorage.removeItem('inventra-experiment-ledger');
+      }
+    } catch {
+      try { localStorage.removeItem('inventra-experiment-ledger'); } catch { /* storage may be unavailable */ }
+    }
     setHistoryReady(true);
   }, []);
   useEffect(() => {
-    if (historyReady) localStorage.setItem('inventra-experiment-ledger', JSON.stringify(history.slice(0, 50)));
+    if (historyReady) {
+      try { localStorage.setItem('inventra-experiment-ledger', JSON.stringify(history.slice(0, 50))); }
+      catch { setError('Browser storage is full or unavailable. Export your research ledger before clearing browser data.'); }
+    }
   }, [history, historyReady]);
 
   const runDemandCalibration = async () => {
@@ -71,7 +83,7 @@ export default function DynamicLab() {
       body.append('demand_column', calibrationDemandColumn);
       body.append('sku_column', calibrationSkuColumn);
       body.append('sku_value', calibrationSkuValue);
-      body.append('train_fraction', '0.8');
+      body.append('train_fraction', String(calibrationTrainFraction));
       const response = await fetch(API + '/demand-calibration', { method: 'POST', body });
       const json = await response.json();
       if (!response.ok) throw new Error(json.detail || 'Demand calibration failed');
@@ -79,7 +91,7 @@ export default function DynamicLab() {
       setHistory(old => [{
         kind: 'Empirical demand calibration',
         timestamp: new Date().toISOString(),
-        configuration: { date_column: calibrationDateColumn, demand_column: calibrationDemandColumn, sku_column: calibrationSkuColumn, sku_value: calibrationSkuValue, train_fraction: 0.8, date_start: json.date_start, date_end: json.date_end },
+        configuration: { date_column: calibrationDateColumn, demand_column: calibrationDemandColumn, sku_column: calibrationSkuColumn, sku_value: calibrationSkuValue, train_fraction: calibrationTrainFraction, date_start: json.date_start, date_end: json.date_end },
         result: { training: json.training, test: json.test, full_series: json.full_series, gamma_poisson_moment_match: json.gamma_poisson_moment_match, invalid_rows_excluded: json.invalid_rows_excluded, negative_rows_excluded: json.negative_rows_excluded, daily_series: json.daily_series, forecast_metrics: json.forecast_metrics, forecast_predictions: json.forecast_predictions },
       }, ...old].slice(0, 20));
     } catch (e: any) { setError(e.message || 'Could not calibrate demand.'); }
@@ -236,6 +248,36 @@ export default function DynamicLab() {
     finally { setBusy(false); }
   };
 
+  const downloadStressSummary = () => {
+    const rows = stress?.results || [];
+    if (!rows.length) return;
+    const columns = Object.keys(rows[0]);
+    const quote = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(key => quote(row[key])).join(','))].join('\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-stress-scenario-summary.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
+  const downloadLedgerSummary = () => {
+    if (!history.length) return;
+    const rows = history.map((item, index) => ({
+      experiment_id: index + 1,
+      kind: item.kind,
+      timestamp: item.timestamp,
+      configuration_json: JSON.stringify(item.configuration ?? {}),
+      result_json: JSON.stringify(item.result ?? item.policy_summary ?? {}),
+      paired_effects_json: JSON.stringify(item.paired_effects ?? []),
+      replication_rows: Array.isArray(item.replication_results) ? item.replication_results.length : 0,
+    }));
+    const columns = Object.keys(rows[0]);
+    const quote = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(key => quote(row[key])).join(','))].join('\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-experiment-index.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
   const downloadHistory = () => {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
@@ -243,11 +285,21 @@ export default function DynamicLab() {
   };
   const importHistory = async (file: File) => {
     try {
+      if (file.size > 8 * 1024 * 1024) throw new Error('Experiment logs must be 8 MB or smaller.');
       const parsed = JSON.parse(await file.text());
-      if (!Array.isArray(parsed)) throw new Error('The selected file is not an INVENTRA experiment log.');
-      const valid = parsed.filter((item: any) =>
-        item && typeof item.kind === 'string' && typeof item.timestamp === 'string'
-      );
+      if (!Array.isArray(parsed) || parsed.length > 100) {
+        throw new Error('Choose an INVENTRA experiment log containing no more than 100 records.');
+      }
+      const valid = parsed.filter((item: any) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+        if (typeof item.kind !== 'string' || !item.kind.trim() || item.kind.length > 120) return false;
+        if (typeof item.timestamp !== 'string' || !Number.isFinite(Date.parse(item.timestamp))) return false;
+        if (item.configuration != null && (typeof item.configuration !== 'object' || Array.isArray(item.configuration))) return false;
+        if (item.result != null && typeof item.result !== 'object') return false;
+        if (item.replication_results != null && !Array.isArray(item.replication_results)) return false;
+        if (item.paired_effects != null && !Array.isArray(item.paired_effects)) return false;
+        return true;
+      });
       if (parsed.length && !valid.length) throw new Error('No valid experiment records were found.');
       setHistory(current => {
         const merged = [...valid, ...current];
@@ -259,7 +311,7 @@ export default function DynamicLab() {
           return true;
         }).slice(0, 50);
       });
-      setHistoryImportMessage('Imported ' + valid.length + ' experiment records.');
+      setHistoryImportMessage('Imported ' + valid.length + ' valid records; skipped ' + (parsed.length - valid.length) + ' invalid records.');
       setError('');
     } catch (e: any) {
       setHistoryImportMessage('');
@@ -303,6 +355,12 @@ export default function DynamicLab() {
           <label style={{ color: '#aab9ad', fontSize: 10 }}>OPTIONAL SKU COLUMN<input value={calibrationSkuColumn} onChange={e => setCalibrationSkuColumn(e.target.value)} placeholder="StockCode (optional)" style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
           <label style={{ color: '#aab9ad', fontSize: 10 }}>SKU VALUE FILTER<input value={calibrationSkuValue} onChange={e => setCalibrationSkuValue(e.target.value)} placeholder="Optional exact SKU" style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
         </div>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#aab9ad', fontSize: 10, marginTop: 12 }}>
+          CHRONOLOGICAL TRAINING SHARE
+          <input type="number" min="0.6" max="0.9" step="0.05" value={calibrationTrainFraction}
+            onChange={e => setCalibrationTrainFraction(Math.max(0.6, Math.min(0.9, Number(e.target.value) || 0.6)))}
+            style={{ width: 78, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 7, padding: 7 }}/>
+        </label>
         <button onClick={runDemandCalibration} disabled={calibrationBusy || !calibrationFile} style={{ marginTop: 16, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '11px 15px', fontWeight: 800, cursor: calibrationBusy || !calibrationFile ? 'not-allowed' : 'pointer' }}>{calibrationBusy ? 'Calibrating…' : 'Run empirical calibration'}</button>
         {calibrationResult && <div style={{ marginTop: 18, borderTop: '1px solid #2a3c30', paddingTop: 16 }}>
           <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>CHRONOLOGICAL HOLDOUT RESULTS</div>
@@ -447,6 +505,7 @@ export default function DynamicLab() {
             <thead><tr>{['Scenario','Policy','Terminal wealth','Fill rate','Lost sales','Cash constraint days'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
             <tbody>{stress.results.map((r: any) => <tr key={r.scenario + r.policy}>{[r.scenario,r.policy,'₹' + fmt(r.mean_terminal_wealth),fmt(r.mean_fill_rate) + '%',fmt(r.mean_lost_sales),fmt(r.mean_cash_constraint_days)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
           </table>
+          <button onClick={downloadStressSummary} style={{ marginTop: 10, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export stress-scenario summary (CSV)</button>
           {stress.limitations?.map((x: string)=><p key={x} style={{ color: '#718477', fontSize: 10, lineHeight: 1.6 }}>• {x}</p>)}
         </div>
       </section>}
@@ -499,10 +558,10 @@ export default function DynamicLab() {
       <section style={{ ...panel, marginTop: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div><div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>RESEARCH OPERATIONS</div><h2 style={{ fontSize: 16, margin: '7px 0' }}>Experiment ledger</h2><p style={{ color: '#819487', fontSize: 10, margin: 0 }}>Recent runs in this browser session. Export the log to preserve and share your experiment record.</p></div>
-          <div style={{ display: 'flex', gap: 7 }}><input ref={historyInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={event => { const selected = event.target.files?.[0]; if (selected) importHistory(selected); event.target.value = ''; }}/><button onClick={() => historyInputRef.current?.click()} style={{ background: 'transparent', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px' }}>Import log ↑</button><button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export log ↓</button><button onClick={downloadResearchPackage} disabled={!history.length || busy} style={{ background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '10px 12px', fontWeight: 800, cursor: history.length && !busy ? 'pointer' : 'not-allowed' }}>{busy ? 'Preparing…' : 'Research package ZIP ↓'}</button><button onClick={() => setHistory([])} disabled={!history.length} style={{ background: 'transparent', color: '#819487', border: '1px solid #314337', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Clear</button></div>
+          <div style={{ display: 'flex', gap: 7 }}><input ref={historyInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={event => { const selected = event.target.files?.[0]; if (selected) importHistory(selected); event.target.value = ''; }}/><button onClick={() => historyInputRef.current?.click()} style={{ background: 'transparent', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px' }}>Import log ↑</button><button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export JSON ↓</button><button onClick={downloadLedgerSummary} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export index CSV ↓</button><button onClick={downloadResearchPackage} disabled={!history.length || busy} style={{ background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '10px 12px', fontWeight: 800, cursor: history.length && !busy ? 'pointer' : 'not-allowed' }}>{busy ? 'Preparing…' : 'Research package ZIP ↓'}</button><button onClick={() => setHistory([])} disabled={!history.length} style={{ background: 'transparent', color: '#819487', border: '1px solid #314337', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Clear</button></div>
         </div>
         {historyImportMessage && <p style={{ color: '#b9e878', fontSize: 10, marginTop: 10 }}>{historyImportMessage}</p>}
-        {history.length === 0 ? <p style={{ color: '#718477', fontSize: 11, marginTop: 18 }}>No experiments recorded yet.</p> : history.map((h, i) => <div key={h.timestamp + i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #26382b', padding: '11px 0', marginTop: 8 }}><div><b style={{ fontSize: 11 }}>{h.kind}</b><div style={{ color: '#718477', fontSize: 9, marginTop: 4 }}>{new Date(h.timestamp).toLocaleString()}</div></div><span style={{ color: '#9eb4ff', fontSize: 10 }}>{h.result?.length || 0} result rows</span></div>)}
+        {history.length === 0 ? <p style={{ color: '#718477', fontSize: 11, marginTop: 18 }}>No experiments recorded yet.</p> : history.map((h, i) => <div key={h.timestamp + i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #26382b', padding: '11px 0', marginTop: 8 }}><div><b style={{ fontSize: 11 }}>{h.kind}</b><div style={{ color: '#718477', fontSize: 9, marginTop: 4 }}>{new Date(h.timestamp).toLocaleString()}</div></div><span style={{ color: '#9eb4ff', fontSize: 10 }}>{h.replication_results?.length || h.result?.length || h.paired_effects?.length || (h.result ? 1 : 0)} result rows</span></div>)}
       </section>
     </div>
   </main>;
