@@ -259,7 +259,8 @@ def value_of_information_gamma_poisson(*, prior_shape=1.0, prior_rate=1.0,
     decision. Baseline and informed newsvendor decisions are evaluated on
     common simulated latent rates and future demand.
     """
-    if (not np.isfinite(prior_shape) or prior_shape <= 0
+    if (isinstance(prior_shape, (bool, np.bool_)) or isinstance(prior_rate, (bool, np.bool_))
+            or not np.isfinite(prior_shape) or prior_shape <= 0
             or not np.isfinite(prior_rate) or prior_rate <= 0):
         raise ValueError("Gamma prior parameters must be finite and positive.")
     integer_inputs = (
@@ -273,7 +274,9 @@ def value_of_information_gamma_poisson(*, prior_shape=1.0, prior_rate=1.0,
                 or int(value) != value
                 or value < minimum):
             raise ValueError(f"{label} must be a finite whole number of at least {minimum}.")
-    if (not np.isfinite(underage_cost) or underage_cost <= 0
+    if (any(isinstance(value, (bool, np.bool_)) for value in
+            (underage_cost, overage_cost, information_cost))
+            or not np.isfinite(underage_cost) or underage_cost <= 0
             or not np.isfinite(overage_cost) or overage_cost <= 0
             or not np.isfinite(information_cost) or information_cost < 0):
         raise ValueError("Underage and overage costs must be finite and positive; information cost must be finite and non-negative.")
