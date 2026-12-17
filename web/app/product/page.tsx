@@ -26,6 +26,7 @@ export default function Product() {
           <Link className="mk-button secondary" href="/research">Explore methodology</Link>
         </div>
       </section>
+      <section className="mk-section"><InventoryDecisionDemo/></section>
       <section className="mk-section">
         <div className="mk-grid">
           {modules.map(([name, desc, href, action], i) => (
