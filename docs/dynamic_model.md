@@ -2,7 +2,7 @@
 
 ## 1. Research question
 
-How should a capital-constrained firm jointly choose replenishment and demand-information acquisition over a finite horizon when demand is uncertain?
+How should a capital-constrained firm jointly choose replenishment and demand-information acquisition while respecting a minimum liquidity reserve over a finite horizon with uncertain demand?
 
 ## 2. Model scope and timing
 
