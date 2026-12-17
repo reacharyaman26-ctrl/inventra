@@ -51,7 +51,7 @@ Report the mean paired difference and its 95% paired bootstrap interval. Interpr
 ## 6. Pre-specified sensitivity and stress design
 
 Run one-factor sensitivity tests around a recorded baseline before interpreting combined scenarios:
-- Opening cash / working-capital availability
+- Opening cash / working-capital availability and minimum liquidity reserve
 - Information sample cost
 - Number of information sample days
 - Supplier lead time
@@ -59,7 +59,7 @@ Run one-factor sensitivity tests around a recorded baseline before interpreting 
 - Prior shape and rate
 - Terminal inventory recovery value
 
-Then run the four built-in environments: baseline; +50% demand-rate step shock from the horizon midpoint; 50% opening-cash reduction; and both shocks together. The Dynamic Lab also provides a one-factor sensitivity endpoint for opening cash, information cost, information sample days, supplier lead time, service level, Gamma prior shape/rate and terminal inventory recovery. Each value is evaluated with paired policy replications while holding the remaining baseline inputs fixed. Record the full returned baseline configuration, tested values, seed and replication count. The demand-shift environment intentionally leaves the stationary-rate belief misspecified. Label these as designed stress scenarios, not forecasts or probabilities of future events.
+Then run the four built-in environments: baseline; +50% demand-rate step shock from the horizon midpoint; 50% opening-cash reduction; and both shocks together. The Dynamic Lab also provides a one-factor sensitivity endpoint for opening cash, minimum liquidity reserve, information cost, information sample days, supplier lead time, service level, Gamma prior shape/rate and terminal inventory recovery. Each value is evaluated with paired policy replications while holding the remaining baseline inputs fixed. Record the full returned baseline configuration, tested values, seed and replication count. The demand-shift environment intentionally leaves the stationary-rate belief misspecified. Label these as designed stress scenarios, not forecasts or probabilities of future events.
 
 The Dynamic Lab also includes a demand-process robustness comparison: the baseline Gamma-Poisson process versus a daily overdispersed negative-binomial process at the same conditional mean. A separate Markov regime-switching experiment compares the two policies when demand alternates between low and high states. Record the persistence probability, high-state multiplier, initial high-state probability, horizon, seed and replication count. The transition matrix is symmetric: each state persists with probability r and switches with probability 1-r. The decision policy retains a stationary Gamma-Poisson belief, so this is a misspecification stress test rather than an optimally filtered regime-aware policy. Preserve both policies' replication-level rows and recompute paired effects independently. The Gamma-Poisson Bayesian update is retained in both cases, so the negative-binomial case deliberately tests likelihood misspecification. Record the dispersion parameter and do not present this as an empirically selected best-fitting demand distribution. Preserve policy-paired replication rows for both processes. Where compute permits, increase Monte Carlo replications and check whether the sign and magnitude of the paired effects are stable. Record the replication count and randomisation seed for every run. Do not change the parameter grid after inspecting results without documenting an amendment.
 
