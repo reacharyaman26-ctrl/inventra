@@ -52,10 +52,6 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
                 or int(value) != value
                 or value < minimum):
             raise ValueError(f"{label} must be a finite whole number of at least {minimum}.")
-    if (isinstance(seed, (bool, np.bool_))
-            or not isinstance(seed, (int, np.integer))
-            or seed < 0):
-        raise ValueError("Seed must be a non-negative whole number.")
     vals = [opening_cash, unit_cost, selling_price, holding_cost, service_level,
             prior_shape, prior_rate, information_cost, recovery_rate,
             minimum_cash_reserve]
@@ -119,6 +115,10 @@ def simulate_dynamic_episode(
         minimum_cash_reserve=minimum_cash_reserve,
         posterior_discount=posterior_discount,
     )
+    if (isinstance(seed, (bool, np.bool_))
+            or not isinstance(seed, (int, np.integer))
+            or seed < 0):
+        raise ValueError("Seed must be a non-negative whole number.")
     latent_rng, demand_rng, signal_rng, regime_rng = [
         np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4)
     ]
