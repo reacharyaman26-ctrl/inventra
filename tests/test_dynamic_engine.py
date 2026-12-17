@@ -115,3 +115,31 @@ def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
     assert reported["difference_mean"] == pytest.approx(
         sum(paired_differences) / len(paired_differences)
     )
+
+
+def test_dynamic_sensitivity_endpoint_varies_one_factor_and_returns_paired_effects():
+    from backend.main import dynamic_sensitivity
+
+    result = dynamic_sensitivity(
+        parameter="information_cost", values_json="[0, 2]",
+        replications=3, seed=31, horizon=8, opening_cash=500,
+        opening_inventory=0, unit_cost=2, selling_price=5,
+        holding_cost=0.01, lead_time=1, service_level=0.9,
+        prior_shape=4, prior_rate=1, sample_days=2,
+        information_cost=1, recovery_rate=0.75,
+    )
+    assert result["parameter"] == "information_cost"
+    assert [row["parameter_value"] for row in result["results"]] == [0, 2]
+    assert len(result["results"]) == 2
+    for row in result["results"]:
+        assert len(row["paired_effects"]) == 3
+        wealth = next(x for x in row["paired_effects"] if x["metric"] == "terminal_wealth")
+        assert wealth["replications"] == 3
+
+
+def test_dynamic_sensitivity_rejects_unapproved_parameters():
+    from fastapi import HTTPException
+    from backend.main import dynamic_sensitivity
+
+    with pytest.raises(HTTPException):
+        dynamic_sensitivity(parameter="selling_price", values_json="[5, 6]")
