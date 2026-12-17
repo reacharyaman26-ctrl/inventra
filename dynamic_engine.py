@@ -259,13 +259,18 @@ def paired_bootstrap_effects(detail: pd.DataFrame, *, metrics=None, seed: int = 
         raise ValueError("Paired results must contain replication IDs and policy labels.")
     if detail.duplicated(["replication", "policy"]).any():
         raise ValueError("Each replication must contain exactly one row per policy.")
+    enabled_name = "Information enabled"
+    control_name = "No paid information"
+    if set(detail["policy"].unique()) != {enabled_name, control_name}:
+        raise ValueError("Only the two expected paired policy labels are allowed.")
+    policy_counts = detail.groupby("replication")["policy"].nunique()
+    if not (policy_counts == 2).all():
+        raise ValueError("Every replication must contain both paired policies.")
     if not np.isfinite(detail[metrics].to_numpy(dtype=float)).all():
         raise ValueError("Bootstrap metrics must contain only finite numeric values.")
     pivoted = detail.pivot(index="replication", columns="policy", values=metrics)
-    enabled_name = "Information enabled"
-    control_name = "No paid information"
-    if enabled_name not in pivoted.columns.get_level_values(1) or control_name not in pivoted.columns.get_level_values(1):
-        raise ValueError("Both paired policies are required for bootstrap effects.")
+    if pivoted.isna().any().any():
+        raise ValueError("Every replication must have complete finite results for both policies.")
     rng = np.random.default_rng(seed)
     n = len(pivoted)
     if n < 2:
