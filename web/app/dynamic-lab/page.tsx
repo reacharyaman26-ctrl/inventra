@@ -111,6 +111,15 @@ export default function DynamicLab() {
             </div>
           </article>)}
         </div>
+        {result.paired_effects?.length > 0 && <div style={{ ...panel, marginTop: 14, overflowX: 'auto' }}>
+          <b style={{ fontSize: 13 }}>Paired policy effects · 95% bootstrap intervals</b>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>Difference = information-enabled policy minus no-paid-information policy. Resampling preserves matched demand paths across replications. Intervals quantify Monte Carlo uncertainty under this simulation design, not real-world uncertainty.</p>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 620 }}>
+            <thead><tr>{['Metric','Mean difference','95% CI lower','95% CI upper','Replications'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <tbody>{result.paired_effects.map((effect: any) => <tr key={effect.metric}>{[effect.metric.replaceAll('_',' '), fmt(effect.difference_mean), fmt(effect.ci_95_low), fmt(effect.ci_95_high), String(effect.replications)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
+          </table>
+          <p style={{ color: '#718477', fontSize: 10, lineHeight: 1.6 }}>A confidence interval crossing zero means this run does not clearly distinguish the average paired effect from zero at the 95% interval level. It does not prove the policies are equivalent.</p>
+        </div>}
         <div style={{ ...panel, marginTop: 14 }}>
           <b style={{ fontSize: 13 }}>Experiment design</b>
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.7, marginTop: 8 }}>{result.methodology}</p>
