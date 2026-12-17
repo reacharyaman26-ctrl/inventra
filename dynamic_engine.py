@@ -270,7 +270,7 @@ def compare_information_policies(*, replications: int = 100, seed: int = 42, **k
     detail = pd.DataFrame(rows)
     metrics = [
         "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
-        "holding_cost", "information_cost", "information_days",
+        "holding_cost", "unpaid_holding_cost", "information_cost", "information_days",
         "cash_constraint_days",
     ]
     summary = detail.groupby("policy")[metrics].agg(["mean", "std"]).round(4)
@@ -289,7 +289,7 @@ def paired_bootstrap_effects(detail: pd.DataFrame, *, metrics=None, seed: int = 
     if metrics is None:
         metrics = [
             "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
-            "holding_cost", "information_cost", "cash_constraint_days",
+            "holding_cost", "unpaid_holding_cost", "information_cost", "cash_constraint_days",
         ]
     if not isinstance(detail, pd.DataFrame):
         raise ValueError("Paired results must be supplied as a pandas DataFrame.")
