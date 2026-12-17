@@ -45,6 +45,7 @@ The holdout is still only one historical period. Repeatedly changing assumptions
 - **Endogenous information acquisition experiment:** Monte Carlo Bayesian value-of-sample-information calculation. A hypothetical demand sample updates the Gamma-Poisson posterior before a newsvendor decision; the result is compared with an information-acquisition cost.
 - **Dynamic Bayesian inventory baseline:** `dynamic_engine.py` simulates latent Gamma-Poisson demand, posterior-predictive replenishment, fixed-lead-time pipeline orders, cash constraints, lost sales and optional paid information samples. `compare_information_policies` performs paired-seed Monte Carlo comparisons between information-enabled and no-paid-information policies.
 - **Dynamic experiment API:** `POST /api/dynamic-experiment` exposes the paired policy experiment for the web application.
+- **Robustness stress suite:** `POST /api/dynamic-stress-test` compares both policies under baseline demand, a 50% midpoint demand shock, a 50% opening-cash squeeze, and a combined shock. The Dynamic Lab includes a stress matrix and an exportable experiment ledger.
 - **Capital and lead-time stress testing:** freeze a validation-selected policy and examine simulated fill rate and terminal wealth under alternative cash budgets and lead times.
 - **Research exports:** dataset profile, model comparison, forecast-level CSVs, regime diagnostics and a Markdown research-run snapshot.
 
