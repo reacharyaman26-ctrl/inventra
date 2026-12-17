@@ -568,6 +568,7 @@ def test_research_package_contains_ledger_replications_and_integrity_manifest():
                 {"replication": 0, "policy": "No paid information", "terminal_wealth": 110.0},
             ],
             "daily_series": [{"date": "2026-01-01", "demand": 4.0, "period": "train"}],
+            "forecast_predictions": [{"Origin": 1, "Method": "Historical average", "Actual": 5.0, "Forecast": 4.0}],
         },
         {
             "kind": "Sensitivity",
@@ -589,7 +590,7 @@ def test_research_package_contains_ledger_replications_and_integrity_manifest():
         names = set(archive.namelist())
         assert {
             "experiment_ledger.json", "experiment_index.csv",
-            "replication_results.csv", "calibrated_daily_series.csv", "paired_policy_differences.csv",
+            "replication_results.csv", "calibrated_daily_series.csv", "forecast_predictions.csv", "paired_policy_differences.csv",
             "manifest.json", "README.txt",
         }.issubset(names)
         manifest = json.loads(archive.read("manifest.json"))
@@ -598,9 +599,12 @@ def test_research_package_contains_ledger_replications_and_integrity_manifest():
         assert manifest["experiment_count"] == 2
         assert manifest["replication_row_count"] == 3
         assert manifest["daily_series_row_count"] == 1
+        assert manifest["forecast_prediction_row_count"] == 1
         assert manifest["paired_policy_difference_row_count"] == 2
         daily_rows = list(csv.DictReader(io.StringIO(archive.read("calibrated_daily_series.csv").decode())))
         assert len(daily_rows) == 1 and daily_rows[0]["demand"] == "4.0"
+        forecast_rows = list(csv.DictReader(io.StringIO(archive.read("forecast_predictions.csv").decode())))
+        assert len(forecast_rows) == 1 and forecast_rows[0]["Method"] == "Historical average"
         paired_rows = list(csv.DictReader(io.StringIO(archive.read("paired_policy_differences.csv").decode())))
         assert len(paired_rows) == 2
         assert float(paired_rows[0]["terminal_wealth_difference_enabled_minus_control"]) == 10.0
