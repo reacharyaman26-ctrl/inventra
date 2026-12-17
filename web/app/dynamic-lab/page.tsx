@@ -80,7 +80,7 @@ export default function DynamicLab() {
         kind: 'Empirical demand calibration',
         timestamp: new Date().toISOString(),
         configuration: { date_column: calibrationDateColumn, demand_column: calibrationDemandColumn, sku_column: calibrationSkuColumn, sku_value: calibrationSkuValue, train_fraction: 0.8, date_start: json.date_start, date_end: json.date_end },
-        result: { training: json.training, test: json.test, full_series: json.full_series, gamma_poisson_moment_match: json.gamma_poisson_moment_match, invalid_rows_excluded: json.invalid_rows_excluded, negative_rows_excluded: json.negative_rows_excluded, daily_series: json.daily_series },
+        result: { training: json.training, test: json.test, full_series: json.full_series, gamma_poisson_moment_match: json.gamma_poisson_moment_match, invalid_rows_excluded: json.invalid_rows_excluded, negative_rows_excluded: json.negative_rows_excluded, daily_series: json.daily_series, forecast_metrics: json.forecast_metrics, forecast_predictions: json.forecast_predictions },
       }, ...old].slice(0, 20));
     } catch (e: any) { setError(e.message || 'Could not calibrate demand.'); }
     finally { setCalibrationBusy(false); }
@@ -90,6 +90,17 @@ export default function DynamicLab() {
     if (!prior?.identified) return;
     setValues(old => ({ ...old, prior_shape: prior.prior_shape, prior_rate: prior.prior_rate }));
   };
+  const downloadCalibrationForecasts = () => {
+    const rows = calibrationResult?.forecast_predictions || [];
+    if (!rows.length) return;
+    const columns = Object.keys(rows[0]);
+    const quote = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(key => quote(row[key])).join(','))].join('\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-empirical-forecast-predictions.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
   const downloadCalibrationSeries = () => {
     const rows = calibrationResult?.daily_series || [];
     if (!rows.length) return;
@@ -318,6 +329,17 @@ export default function DynamicLab() {
               ? <><b style={{ display: 'block', marginTop: 7 }}>Prior shape {fmt(calibrationResult.gamma_poisson_moment_match.prior_shape)} · Prior rate {fmt(calibrationResult.gamma_poisson_moment_match.prior_rate)}</b><button onClick={applyCalibrationPrior} style={{ marginTop: 10, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 7, padding: '9px 12px', fontWeight: 800, cursor: 'pointer' }}>Apply prior parameters to simulator</button></>
               : <p style={{ color: '#d4c58a', fontSize: 11 }}>Training variance does not exceed its mean, so a Gamma-Poisson overdispersion match is not identified.</p>}
             <button onClick={downloadCalibrationSeries} style={{ display: 'block', marginTop: 10, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 7, padding: '8px 11px', cursor: 'pointer' }}>Export daily series CSV</button>
+          </div>
+          <div style={{ marginTop: 16, borderTop: '1px solid #26382b', paddingTop: 14 }}>
+            <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>ROLLING-ORIGIN FORECAST BENCHMARK</div>
+            <p style={{ color: '#819487', fontSize: 10, lineHeight: 1.5 }}>Each test-day forecast uses only observations available before that day. The window expands through the holdout, so later forecasts may use earlier test actuals.</p>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
+                <thead><tr>{['Method', 'MAE', 'RMSE', 'WAPE', 'MASE', 'Bias'].map(label => <th key={label} style={{ color: '#819487', textAlign: 'right', padding: 8, borderBottom: '1px solid #314337' }}>{label}</th>)}</tr></thead>
+                <tbody>{(calibrationResult.forecast_metrics || []).map((row: any) => <tr key={row.Method}>{[row.Method, fmt(row.MAE), fmt(row.RMSE), fmt(row['WAPE (%)']) + '%', row.MASE == null ? 'n/a' : fmt(row.MASE), fmt(row['Bias (forecast - actual)'])].map((value: any, index: number) => <td key={index} style={{ color: index === 0 ? '#dce8dd' : '#aab9ad', textAlign: index === 0 ? 'left' : 'right', padding: 8, borderBottom: '1px solid #203126' }}>{value}</td>)}</tr>)}</tbody>
+              </table>
+            </div>
+            <button onClick={downloadCalibrationForecasts} style={{ marginTop: 9, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 7, padding: '8px 11px', cursor: 'pointer' }}>Export rolling-origin predictions CSV</button>
           </div>
           <p style={{ color: '#d4c58a', fontSize: 10, lineHeight: 1.6, marginTop: 12 }}>Sales are not necessarily unconstrained demand. This moment match assumes exchangeable daily observations and can be distorted by trends, seasonality, autocorrelation, promotions or stockouts. It does not calibrate inventory, lead time, unit economics or liquidity.</p>
         </div>}
