@@ -647,6 +647,10 @@ def test_demand_calibration_aggregates_daily_series_and_uses_chronological_holdo
     assert result["training"]["zero_demand_share"] > 0
     assert len(result["training_day_of_week_mean"]) == 7
     assert result["gamma_poisson_moment_match"]["identified"] is True
+    assert len(result["forecast_metrics"]) == 7
+    assert len(result["forecast_predictions"]) == 8 * 7
+    assert min(row["Origin"] for row in result["forecast_predictions"]) == 31
+    assert all(row["Training observations"] == row["Origin"] for row in result["forecast_predictions"])
     assert result["daily_series"][0]["period"] == "train"
     assert result["daily_series"][-1]["period"] == "test"
     assert result["limitations"]
