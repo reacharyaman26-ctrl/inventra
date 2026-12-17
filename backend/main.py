@@ -117,6 +117,15 @@ async def analyze(
     initial_window = max(20, min(int(len(daily) * 0.6), len(daily) - 5))
     scores, predictions = rolling_origin_backtest(daily.to_numpy(), initial_window=initial_window, step=1)
     scores = json.loads(scores.to_json(orient="records"))
+    forecast_export = predictions.copy()
+    forecast_export["Date"] = [
+        daily.index[int(origin)].strftime("%Y-%m-%d")
+        for origin in forecast_export["Origin"]
+    ]
+    forecast_predictions = json.loads(
+        forecast_export[["Date", "Origin", "Method", "Actual", "Forecast", "Training observations"]]
+        .to_json(orient="records")
+    )
     best_method = str(scores[0]["Method"])
     best_predictions = predictions[predictions["Method"] == best_method]
     prediction_by_origin = {int(row["Origin"]): float(row["Forecast"]) for _, row in best_predictions.iterrows()}
@@ -147,6 +156,7 @@ async def analyze(
         },
         "series": series,
         "forecast_metrics": scores,
+        "forecast_predictions": forecast_predictions,
         "best_method": best_method,
         "latest_forecasts": [{"method": method, "next_day_forecast": float(value)} for method, value in latest_forecasts.items()],
         "weekday_profile": [{"weekday": day, "average_demand": float(weekday[day]) if day in weekday.index else 0.0} for day in weekday_order],
