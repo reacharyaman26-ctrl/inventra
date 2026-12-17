@@ -26,6 +26,7 @@ export default function PortfolioLab(){
  const [supplierEstimates,setSupplierEstimates]=useState<any[]>([]);
  useEffect(()=>{try{const saved=localStorage.getItem('inventra-supplier-estimates');if(saved)setSupplierEstimates(JSON.parse(saved).suppliers||[]);}catch{setSupplierEstimates([]);}},[]);
  const included=useMemo(()=>products.length,[products]);
+ const riskRows=useMemo(()=>{if(!result?.allocation)return[];return result.allocation.map((x:any)=>{const position=Number(x.ending_inventory_position)||0,mean=Number(x.daily_mean)||0,lead=Number(x.lead_time_days)||0,cost=Number(x.unit_cost)||0,coverage=mean>0?position/mean:null,leadDemand=Number(x.lead_time_demand_mean)||0,prob=Number(x.estimated_lead_time_stockout_probability)||0,opening=Number(x.opening_inventory)||0;const excess=coverage==null?0:Math.max(0,position-Math.max(leadDemand*2,mean*14));const capital=opening*cost;const band=prob>=.35?'HIGH':prob>=.15?'ELEVATED':'CONTROLLED';return{...x,days_cover:coverage,excess_units:excess,opening_stock_capital:capital,risk_band:band};}).sort((a:any,b:any)=>b.estimated_lead_time_stockout_probability-a.estimated_lead_time_stockout_probability);},[result]);
  const update=(index:number,key:keyof Assumption,value:string)=>setProducts(prev=>prev.map((p,i)=>i===index?{...p,[key]:value}:p));
  const inspect=async(f:File)=>{
   setFile(f);setResult(null);setBusy(true);setNotice('Inspecting product catalogue…');
@@ -81,6 +82,18 @@ export default function PortfolioLab(){
   <div style={{fontSize:11,color:'#a7b8aa',padding:'11px 14px',border:'1px solid #2a3b2e',borderRadius:9,background:'#101a13',marginBottom:14}}>{busy?'◌ ':''}{notice}</div>
   {result&&<><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:10,marginBottom:14}}>
    { [['CAPITAL DEPLOYED',fmt(result.cash_allocated)],['CASH REMAINING',fmt(result.cash_remaining)],['UNITS ORDERED',fmt(result.units_ordered)],['MODELLED CONTRIBUTION',fmt(result.portfolio_expected_marginal_contribution)]].map(([k,v])=><div key={k} style={panel}><div className="signal-tag">{k}</div><div style={{fontSize:25,fontWeight:850,marginTop:11,color:'#dff2cf'}}>{v}</div></div>)}
+  </div>
+  <div style={{...panel,marginBottom:14}}>
+   <div className="section-head"><div><h2>06 / Inventory risk intelligence</h2><span>SKU-LEVEL EXPOSURE / MODEL-DERIVED</span></div><span style={{color:'#c8f27a'}}>LIVE FROM THIS RUN</span></div>
+   <p style={{fontSize:10,color:'#82958a',lineHeight:1.65,marginBottom:14}}>Risk combines the estimated lead-time stockout probability from the demand model with days of cover and the value of opening stock. Excess-stock exposure is a screening flag, not a confirmed obsolete-stock measure.</p>
+   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,marginBottom:14}}>
+    <div className="result-kpi"><small>HIGH / ELEVATED RISK SKUS</small><strong>{riskRows.filter((x:any)=>x.risk_band!=='CONTROLLED').length}</strong></div>
+    <div className="result-kpi"><small>OPENING STOCK CAPITAL</small><strong>{fmt(riskRows.reduce((a:number,x:any)=>a+x.opening_stock_capital,0))}</strong></div>
+    <div className="result-kpi"><small>EXCESS-STOCK SCREEN</small><strong>{fmt(riskRows.reduce((a:number,x:any)=>a+x.excess_units,0))} units</strong></div>
+    <div className="result-kpi"><small>PRODUCTS WITH ZERO SALES MEAN</small><strong>{riskRows.filter((x:any)=>Number(x.daily_mean)===0).length}</strong></div>
+   </div>
+   <div style={{overflowX:'auto'}}><table className="table-mini" style={{minWidth:900}}><thead><tr>{['SKU','Risk band','Lead-time stockout risk','Days of cover','Lead-time demand','Opening stock capital','Excess-stock screen'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{riskRows.map((x:any)=><tr key={x.product}><td style={{color:'#dff2cf',fontWeight:700}}>{x.product}</td><td style={{color:x.risk_band==='HIGH'?'#f09a83':x.risk_band==='ELEVATED'?'#e5c17a':'#c8f27a',fontWeight:800}}>{x.risk_band}</td><td>{fmt(x.estimated_lead_time_stockout_probability*100)}%</td><td>{x.days_cover==null?'N/A':fmt(x.days_cover)+' days'}</td><td>{fmt(x.lead_time_demand_mean)}</td><td>{fmt(x.opening_stock_capital)}</td><td>{fmt(x.excess_units)} units</td></tr>)}</tbody></table></div>
+   <p style={{fontSize:10,color:'#708377',lineHeight:1.65,marginTop:11}}>Risk bands are transparent screening thresholds: controlled below 15%, elevated 15–35%, high at or above 35%. Days of cover uses ending inventory position divided by historical daily mean. Excess stock is flagged above the larger of 2× estimated lead-time demand or 14 days of mean demand. Replace assumptions and inspect SKU-level rows before acting.</p>
   </div>
   <div style={{...panel,marginBottom:14}}>
    <div className="section-head"><h2>03 / Recommended allocation</h2><button className="action-btn" onClick={exportCsv}><Download size={12} style={{display:'inline',marginRight:6}}/>Export CSV</button></div>
