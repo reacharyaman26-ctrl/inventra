@@ -431,3 +431,44 @@ def test_weekly_seasonal_forecasts_use_only_prior_matching_weekdays():
     short = history[:12]
     assert forecast_demand(short, "Seasonal naive (7-day)") == pytest.approx(short[-7])
     assert forecast_demand(short, "Seasonal average (4-week)") == pytest.approx(np.mean(short[-7:]))
+
+
+def test_minimum_cash_reserve_limits_procurement_and_information_spend():
+    constrained = simulate_dynamic_episode(
+        seed=812, horizon=2, opening_cash=100, opening_inventory=0,
+        unit_cost=10, selling_price=20, holding_cost=0, lead_time=1,
+        service_level=0.9, prior_shape=100, prior_rate=1,
+        acquire_information=False, minimum_cash_reserve=80,
+    )
+    unconstrained = simulate_dynamic_episode(
+        seed=812, horizon=2, opening_cash=100, opening_inventory=0,
+        unit_cost=10, selling_price=20, holding_cost=0, lead_time=1,
+        service_level=0.9, prior_shape=100, prior_rate=1,
+        acquire_information=False, minimum_cash_reserve=0,
+    )
+    assert constrained.procurement_cost <= 20
+    assert unconstrained.procurement_cost > constrained.procurement_cost
+    no_info = simulate_dynamic_episode(
+        seed=813, horizon=8, opening_cash=100, opening_inventory=0,
+        unit_cost=10, selling_price=20, lead_time=1,
+        information_cost=5, minimum_cash_reserve=96,
+    )
+    assert no_info.information_days == 0
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(minimum_cash_reserve=-1)
+
+
+def test_minimum_cash_reserve_is_a_valid_sensitivity_parameter():
+    from backend.main import dynamic_sensitivity
+
+    result = dynamic_sensitivity(
+        parameter="minimum_cash_reserve", values_json="[0, 100]",
+        replications=3, seed=32, horizon=8, opening_cash=500,
+        opening_inventory=0, unit_cost=2, selling_price=5,
+        holding_cost=0.01, lead_time=1, service_level=0.9,
+        prior_shape=4, prior_rate=1, sample_days=2,
+        information_cost=1, recovery_rate=0.75,
+        minimum_cash_reserve=0,
+    )
+    assert result["parameter"] == "minimum_cash_reserve"
+    assert [x["parameter_value"] for x in result["results"]] == [0, 100]
