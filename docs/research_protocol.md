@@ -101,7 +101,7 @@ For each run, preserve:
 - [ ] Repeat key runs with a larger replication count and alternative seeds.
 - [ ] Report null, failed and unfavourable runs; do not cherry-pick.
 - [ ] Keep exploratory runs separate from the pre-specified confirmatory set.
-- [ ] Do not repeatedly tune against the final holdout. If it is inspected and used to change the method, designate a new untouched test period.
+- [ ] Do not repeatedly tune against the final holdout. If it is inspected and used to change the method, designate a new untouched test period. The single-SKU Demand workspace now provides a separate final-period forecast evaluation when at least five holdout observations are available: the method is selected on a chronological validation window, then tested once on the remaining period with expanding history. Preserve the selected method, split counts, validation score table, holdout predictions and holdout metrics. The rolling-origin leaderboard across the full observed series remains exploratory; use the separate final-holdout panel for the final forecast generalisation check.
 
 ## 10. Interpretation and conclusion standard
 
