@@ -113,3 +113,12 @@ The web API exposes a four-environment stress suite:
 4. The combined demand and liquidity shock
 
 Each environment compares the information-enabled and no-paid-information policies using paired random seeds. These are designed stress scenarios, not probabilistic forecasts of future events. Report terminal wealth, fill rate, lost sales, information spend and cash-constraint days together; no single metric is sufficient to establish policy superiority.
+
+
+## 10. Paired effect estimation and Monte Carlo uncertainty
+
+The dynamic experiment endpoint additionally reports the paired mean difference for each outcome, defined as the information-enabled policy minus the no-paid-information policy. A non-parametric percentile bootstrap resamples replication IDs, retaining the matched policy outcomes within each replication. The reported 95% interval is therefore based on paired Monte Carlo replications rather than treating the two policy samples as independent.
+
+Interpretation depends on the metric: a positive terminal-wealth or fill-rate difference favours information acquisition, while a negative lost-sales difference favours it. Cost metrics require the opposite direction. An interval spanning zero indicates that this simulation run does not clearly resolve the sign of the average paired effect at the stated interval level; it does not establish equivalence.
+
+These intervals quantify simulation error conditional on the chosen model, parameter values, randomisation design and replication count. They do not capture uncertainty about whether the model represents a real business, parameter-estimation error from historical data, or uncertainty in the assumed costs and constraints. Increase replications and vary assumptions before drawing research conclusions.
