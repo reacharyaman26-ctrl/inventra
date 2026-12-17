@@ -322,3 +322,35 @@ def test_markov_regime_experiment_returns_paired_policy_rows():
     assert (pd.DataFrame(rows).groupby("replication")["total_demand"].nunique() == 1).all()
     wealth = next(x for x in result["paired_effects"] if x["metric"] == "terminal_wealth")
     assert wealth["replications"] == 3
+
+
+def test_prequential_forecast_intervals_do_not_use_current_or_future_actuals():
+    from advanced_models import rolling_origin_backtest
+
+    series = [3, 5, 4, 7, 6, 8, 5, 9, 7, 11, 8, 10, 9, 13, 11, 14, 12, 15, 13, 16]
+    _, original = rolling_origin_backtest(series, initial_window=8)
+    method = "Historical average"
+    origin = 13
+    original_row = original[(original["Method"] == method) & (original["Origin"] == origin)].iloc[0]
+    assert pd.notna(original_row["Lower 80"])
+    assert pd.notna(original_row["Upper 95"])
+    changed = list(series)
+    changed[origin] += 500
+    _, revised = rolling_origin_backtest(changed, initial_window=8)
+    revised_row = revised[(revised["Method"] == method) & (revised["Origin"] == origin)].iloc[0]
+    for column in ("Forecast", "Lower 80", "Upper 80", "Lower 95", "Upper 95"):
+        assert revised_row[column] == pytest.approx(original_row[column])
+
+
+def test_forecast_interval_scores_only_use_origins_with_calibration_history():
+    from advanced_models import rolling_origin_backtest
+
+    scores, predictions = rolling_origin_backtest(
+        [2, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10, 9, 11],
+        initial_window=8,
+    )
+    assert {"Lower 80", "Upper 80", "Lower 95", "Upper 95"} <= set(predictions.columns)
+    assert {"80% interval coverage (%)", "95% interval coverage (%)", "Interval origins"} <= set(scores.columns)
+    for _, group in predictions.groupby("Method"):
+        assert group["Lower 80"].notna().sum() == len(group) - 5
+    assert (scores["Interval origins"] == predictions.groupby("Method")["Lower 80"].count().to_numpy()).all()
