@@ -87,6 +87,7 @@ export default function DynamicLab() {
       Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
       body.append('regime_persistence', String(regimePersistence));
       body.append('regime_high_multiplier', String(regimeMultiplier));
+      body.append('initial_high_probability', String(initialHighProbability));
       body.append('posterior_discount', String(posteriorDiscount));
       body.append('initial_high_probability', String(initialHighProbability));
       const response = await fetch(API + '/dynamic-regime-experiment', { method: 'POST', body });
@@ -256,6 +257,9 @@ export default function DynamicLab() {
               <input type="number" min="0" max="1" step="0.05" value={initialHighProbability} onChange={e => setInitialHighProbability(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
             </label>
 
+            <label style={{ color: '#91a196', fontSize: 10 }}>INITIAL HIGH-STATE PROBABILITY
+              <input type="number" min="0" max="1" step="0.05" value={initialHighProbability} onChange={e => setInitialHighProbability(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+            </label>
             <label style={{ color: '#91a196', fontSize: 10 }}>POSTERIOR DISCOUNT FACTOR
               <input type="number" min="0.01" max="1" step="0.05" value={posteriorDiscount} onChange={e => setPosteriorDiscount(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
             </label>
