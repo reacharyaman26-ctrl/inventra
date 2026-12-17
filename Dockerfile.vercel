@@ -13,6 +13,7 @@ COPY advanced_models.py /app/advanced_models.py
 COPY inventra_engine.py /app/inventra_engine.py
 COPY dynamic_engine.py /app/dynamic_engine.py
 COPY portfolio_engine.py /app/portfolio_engine.py
+COPY supplier_engine.py /app/supplier_engine.py
 COPY backend/main.py /app/backend/main.py
 
 EXPOSE 80
