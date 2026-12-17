@@ -165,3 +165,36 @@ def test_inbound_pipeline_inputs_are_validated():
     with pytest.raises(ValueError):
         optimise_portfolio([{"product": "A", "unit_cost": 2,
                              "inbound_due_days": 1.5}], opening_cash=10)
+
+
+def test_portfolio_api_accepts_inbound_pipeline_and_preserves_supplier_for_po_workbench():
+    import json
+    from datetime import date, timedelta
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    rows = ["date,sku,quantity"]
+    start = date(2026, 1, 1)
+    for day in range(14):
+        rows.append(f"{start + timedelta(days=day)},SKU-1,{day % 4 + 1}")
+    assumptions = [{
+        "product": "SKU-1", "supplier_name": "Northwind Supplies",
+        "unit_cost": 2, "selling_price": 10, "on_hand": 2,
+        "inbound_units": 6, "inbound_due_days": 2, "lead_time": 3,
+        "supplier_reliability": 0.95, "delay_days": 2,
+        "moq": 1, "capacity": 100, "target_service_level": 0.95,
+    }]
+    response = TestClient(app).post(
+        "/api/portfolio-optimise",
+        files={"file": ("sales.csv", "\n".join(rows), "text/csv")},
+        data={
+            "date_column": "date", "product_column": "sku",
+            "quantity_column": "quantity", "opening_cash": "0",
+            "assumptions_json": json.dumps(assumptions),
+        },
+    )
+    assert response.status_code == 200, response.text
+    row = response.json()["allocation"][0]
+    assert row["supplier_name"] == "Northwind Supplies"
+    assert row["eligible_inbound_units"] == 6
+    assert row["available_inventory_for_replenishment"] == 8
