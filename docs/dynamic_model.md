@@ -67,7 +67,7 @@ After sales and holding cost:
 \[
 C_{t+1}=C_t^++pS_t-hI_{t+1}.
 \]
-The order constraint is (cq_tle C_t-ku_t-R_{min}), and orders arriving after the final period are prohibited. Holding charges are deducted even if they exceed remaining cash; negative cash therefore represents an implicit unpaid operating liability/overdraft. The model imposes no interest or borrowing limit on that liability, while procurement and information purchases remain restricted to non-negative available cash. This asymmetric financing assumption is a limitation and must be stress-tested before interpreting liquidity results.
+The order constraint is \(cq_t\leq C_t-ku_t-R_{\min}\), and orders arriving after the final period are prohibited. Holding charges are deducted even if they exceed remaining cash; negative cash therefore represents an implicit unpaid operating liability/overdraft. The model imposes no interest or borrowing limit on that liability, while procurement and information purchases remain restricted to non-negative available cash. This asymmetric financing assumption is a limitation and must be stress-tested before interpreting liquidity results.
 
 ## 5. Objective
 
