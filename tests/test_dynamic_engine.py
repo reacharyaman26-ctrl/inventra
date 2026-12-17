@@ -614,3 +614,53 @@ def test_research_package_rejects_invalid_ledger_shapes():
     client = TestClient(app)
     assert client.post("/api/research-package", data={"ledger_json": "{}"}).status_code == 400
     assert client.post("/api/research-package", data={"ledger_json": "[1,2]"}).status_code == 400
+
+
+def test_demand_calibration_aggregates_daily_series_and_uses_chronological_holdout():
+    from datetime import date, timedelta
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    rows = ["OrderDate,Units,SKU"]
+    start = date(2026, 1, 1)
+    for index in range(20):
+        rows.append(f"{start + timedelta(days=2 * index)},{index % 7 + 1},SKU-A")
+    response = TestClient(app).post(
+        "/api/demand-calibration",
+        files={"file": ("sales.csv", "\\n".join(rows), "text/csv")},
+        data={
+            "date_column": "OrderDate", "demand_column": "Units",
+            "sku_column": "SKU", "sku_value": "SKU-A",
+            "train_fraction": "0.8",
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["transaction_rows_used"] == 20
+    assert result["calendar_days"] == 39
+    assert result["training"]["days"] == 31
+    assert result["test"]["days"] == 8
+    assert result["training"]["zero_demand_share"] > 0
+    assert result["gamma_poisson_moment_match"]["identified"] is True
+    assert result["daily_series"][0]["period"] == "train"
+    assert result["daily_series"][-1]["period"] == "test"
+    assert result["limitations"]
+
+
+def test_demand_calibration_rejects_too_short_or_invalid_inputs():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    client = TestClient(app)
+    short = "Date,Units\\n2026-01-01,3\\n2026-01-02,2"
+    response = client.post(
+        "/api/demand-calibration",
+        files={"file": ("short.csv", short, "text/csv")},
+        data={"date_column": "Date", "demand_column": "Units"},
+    )
+    assert response.status_code == 400
+    invalid = client.post(
+        "/api/demand-calibration",
+        files={"file": ("short.csv", short, "text/csv")},
+        data={"date_column": "Missing", "demand_column": "Units"},
+    )
+    assert invalid.status_code == 400
