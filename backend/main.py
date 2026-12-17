@@ -24,6 +24,7 @@ if ROOT not in sys.path:
 from advanced_models import (FORECAST_METHODS, rolling_origin_backtest, detect_demand_shifts, forecast_demand, bayesian_poisson_reorder_point, value_of_information_gamma_poisson)
 from inventra_engine import evaluate_policies, simulate_policy
 from dynamic_engine import compare_information_policies, paired_bootstrap_effects
+from portfolio_engine import optimise_portfolio
 
 app = FastAPI(title="INVENTRA API", version="0.1.0", description="Inventory intelligence and research API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 origins = os.getenv("INVENTRA_CORS_ORIGINS", "http://localhost:3000").split(",")
@@ -456,3 +457,69 @@ def dynamic_stress_test(
             "All results are simulated under supplied assumptions, not observed business outcomes.",
         ],
     }
+
+
+@app.post("/api/portfolio-optimise")
+async def portfolio_optimise(
+    file: UploadFile = File(...),
+    date_column: str = Form(...),
+    product_column: str = Form(...),
+    quantity_column: str = Form(...),
+    opening_cash: float = Form(...),
+    assumptions_json: str = Form(...),
+) -> dict[str, Any]:
+    """Allocate one working-capital pool across multiple products."""
+    frame = await read_table(file)
+    required = [date_column, product_column, quantity_column]
+    missing = [column for column in required if column not in frame.columns]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
+    try:
+        assumptions = json.loads(assumptions_json)
+        if not isinstance(assumptions, list) or not 1 <= len(assumptions) <= 100:
+            raise ValueError("Provide assumptions for 1 to 100 products.")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid product assumptions: {exc}") from exc
+    data = frame.copy()
+    data["_date"] = pd.to_datetime(data[date_column], errors="coerce", utc=True).dt.tz_convert(None)
+    data["_quantity"] = pd.to_numeric(data[quantity_column], errors="coerce")
+    data["_product"] = data[product_column].astype(str)
+    data = data.dropna(subset=["_date", "_quantity"])
+    data = data[data["_quantity"] > 0]
+    if data.empty:
+        raise HTTPException(status_code=400, detail="No positive-quantity sales observations were found.")
+    data["_day"] = data["_date"].dt.normalize()
+    daily = data.groupby(["_product", "_day"])["_quantity"].sum()
+    product_inputs = []
+    diagnostics = []
+    for assumption in assumptions:
+        if not isinstance(assumption, dict) or "product" not in assumption:
+            raise HTTPException(status_code=400, detail="Each product assumption needs a product identifier.")
+        sku = str(assumption["product"])
+        if sku not in daily.index.get_level_values(0):
+            diagnostics.append({"product": sku, "status": "excluded", "reason": "No positive sales history"})
+            continue
+        series = daily.xs(sku, level=0).sort_index()
+        calendar = pd.date_range(series.index.min(), series.index.max(), freq="D")
+        series = series.reindex(calendar, fill_value=0.0).astype(float)
+        if len(series) < 14:
+            diagnostics.append({"product": sku, "status": "excluded", "reason": "Fewer than 14 calendar observations"})
+            continue
+        item = dict(assumption)
+        item["daily_mean"] = float(series.mean())
+        item["daily_variance"] = float(series.var(ddof=1)) if len(series) > 1 else float(series.mean())
+        product_inputs.append(item)
+        diagnostics.append({"product": sku, "status": "included", "observations": int(len(series))})
+    if not product_inputs:
+        raise HTTPException(status_code=400, detail="No selected products had at least 14 calendar days of usable sales history.")
+    try:
+        result = optimise_portfolio(product_inputs, opening_cash=opening_cash)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Portfolio allocation failed: {exc}") from exc
+    result["data_diagnostics"] = diagnostics
+    result["data_design"] = {
+        "demand_estimator": "Mean and sample variance of daily aggregated positive sales, with zero-sale calendar days filled in.",
+        "products_included": len(product_inputs),
+        "historical_observations_are_not_stockout_adjusted": True,
+    }
+    return result
