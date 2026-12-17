@@ -745,6 +745,7 @@ def dynamic_experiment(
         "limitations": [
             "Stationary Gamma-Poisson demand is a simplifying baseline, not a fitted forecast for the uploaded sales history.",
             "The information-value decision is a Monte Carlo heuristic, not an exact Bellman-optimal action.",
+            "The minimum cash reserve is an exogenous user-set floor; the model studies its sensitivity but does not optimise the reserve level.",
             "Stockouts censor routine sales observations; censored observations are excluded from posterior updates.",
             "All demand, costs, stockouts and wealth values are simulated, not observed business outcomes.",
         ],
@@ -1064,6 +1065,7 @@ def dynamic_stress_test(
             "replications_per_policy_per_scenario": replications,
             "horizon_days": horizon,
             "seed": seed,
+            "minimum_cash_reserve": minimum_cash_reserve,
             "paired_random_numbers": True,
             "scenarios": [name for name, *_ in scenarios],
         },
