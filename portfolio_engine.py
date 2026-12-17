@@ -99,9 +99,11 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     max_total_units = _finite_number(max_total_units, "Allocation search limit")
     if int(max_total_units) != max_total_units or not 1 <= max_total_units <= 5000:
         raise ValueError("Allocation search limit must be a whole number from 1 to 5000 units.")
+    max_total_units = int(max_total_units)
     max_units_per_product = _finite_number(max_units_per_product, "Per-product allocation limit")
     if int(max_units_per_product) != max_units_per_product or not 1 <= max_units_per_product <= 1000000:
         raise ValueError("Per-product allocation limit must be a whole number from 1 to 1000000 units.")
+    max_units_per_product = int(max_units_per_product)
     if not isinstance(products, list) or not products:
         raise ValueError("Provide a non-empty list of product assumptions.")
     if any(not isinstance(raw, dict) for raw in products):
