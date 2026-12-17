@@ -282,7 +282,7 @@ export default function DynamicLab() {
             if (!rows.length) return;
             const columns = Object.keys(rows[0]);
             const quote = (v: any) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
-            const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(k => quote(row[k])).join(','))].join('\\n');
+            const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(k => quote(row[k])).join(','))].join('\n');
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
             const url = URL.createObjectURL(blob); const a = document.createElement('a');
             a.href = url; a.download = 'inventra-markov-regime-replications.csv'; a.click(); URL.revokeObjectURL(url);
