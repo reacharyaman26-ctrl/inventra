@@ -109,3 +109,8 @@ For each run, preserve:
 A result supports only a conditional statement about the specified simulation or historical sample. It does not establish universal superiority, causal business impact, global optimality or guaranteed savings. Stronger external claims require inventory availability and stockout records, purchase orders and receipts, actual unit economics, cash/credit constraints and validation on additional firms or periods.
 
 A defensible conclusion should state: (a) what was observed, (b) what was estimated, (c) what was simulated, (d) the assumptions under which the result holds, (e) uncertainty and sensitivity, and (f) what evidence would be needed to test the result in a real business.
+
+
+## Research-package export and chain of custody
+
+The Dynamic Lab can package the browser experiment ledger as a ZIP archive containing the original JSON ledger, an experiment-index CSV, a flattened replication-results CSV, a README and a SHA-256 manifest. The manifest records byte counts and hashes for each included data file so accidental changes can be detected after export. It does not authenticate the author, prove that a run occurred on a particular machine, or independently verify the simulator. Preserve the package alongside the exact source commit, input dataset, data-cleaning script, environment/dependency versions and any pre-registration. Browser ledger storage is local to that browser; export it before clearing site data or changing devices. Experiment types that only store aggregate outputs will not magically gain replication rows from the package exporter.
