@@ -255,6 +255,8 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
     assert quality["excluded_rows"] == 1
     assert payload["date_range"]["start"] == "2025-01-01"
     assert payload["date_range"]["end"] == "2025-01-30"
+    assert payload["final_holdout"]["available"] is True
+    assert payload["final_holdout"]["holdout_observations"] == 5
     pattern = payload["demand_pattern"]
     assert pattern["classification"] in {"smooth", "intermittent", "erratic", "lumpy", "insufficient non-zero observations"}
     assert pattern["positive_observations"] > 0
