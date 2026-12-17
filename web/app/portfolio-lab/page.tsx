@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {ArrowLeft,Database,FileUp,Play,Download,Truck} from 'lucide-react';
+import {Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
 const MAX_UPLOAD=4*1024*1024;
 async function uploadFile(file:File):Promise<File>{
