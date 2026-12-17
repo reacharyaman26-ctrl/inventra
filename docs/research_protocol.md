@@ -118,7 +118,7 @@ The Dynamic Lab can package the browser experiment ledger as a ZIP archive conta
 
 ## Empirical demand calibration endpoint
 
-The Dynamic Lab accepts transaction-level or daily sales exports and aggregates non-negative quantities by calendar day, inserting zero-demand dates between the first and last observation. It uses a chronological training/test split (default 80/20), reporting training and holdout means, sample variances, zero-demand shares, coefficients of variation, lag-1 autocorrelation, and linear trend slopes. Negative transaction rows are excluded as returns/adjustments; invalid dates and quantities are counted separately.
+The Dynamic Lab accepts transaction-level or daily sales exports and aggregates non-negative quantities by calendar day, inserting zero-demand dates between the first and last observation. It uses a chronological training/test split (default 80/20), reporting training and holdout means, sample variances, zero-demand shares, coefficients of variation, lag-1 autocorrelation, linear trend slopes, and training-period day-of-week means/seasonality ratios. Negative transaction rows are excluded as returns/adjustments; invalid dates and quantities are counted separately.
 
 For an exploratory Gamma-Poisson marginal moment match, if training daily mean is \(\bar d\) and sample variance is \(s^2 > \bar d\), the endpoint reports \(\hat\alpha=\bar d^2/(s^2-\bar d)\) and \(\hat\beta=\hat\alpha/\bar d\), where alpha and beta are the Gamma shape and rate. If variance does not exceed the mean, this overdispersion match is not identified and no prior is suggested. The holdout segment is not used in this calculation.
 
