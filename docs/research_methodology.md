@@ -2,115 +2,134 @@
 
 ## 1. Research question
 
-How should a firm choose replenishment policies when demand is uncertain and procurement is constrained by available working capital?
+How should a firm dynamically allocate limited working capital between inventory procurement and demand-information acquisition while respecting a minimum liquidity reserve when demand is uncertain and potentially non-stationary?
 
-The current prototype isolates a tractable single-product setting. It does not yet model endogenous information acquisition or multiple products. Those are possible extensions, not implemented features.
+INVENTRA is a research prototype. Its components answer different parts of this question: empirical forecasting, cross-SKU generalisation, a capital-constrained dynamic simulation, multi-product allocation and supplier-performance estimation. These components must not be treated as one empirically validated end-to-end system.
 
 ## 2. Data and preprocessing
 
-The initial empirical exercise uses the UCI Online Retail transaction dataset.
+The initial empirical exercise uses the UCI Online Retail transaction dataset. The application accepts transaction-level CSV or Excel files and requires the researcher to map transaction date, product identifier and sales quantity.
 
-The application accepts transaction-level CSV or Excel files and requires the user to map transaction date, product identifier and sales quantity.
+The cleaning workflow:
+1. Parse dates and coerce quantity values to numeric
+2. Exclude invalid dates, missing product identifiers, missing/non-numeric quantities and non-positive quantities
+3. Aggregate positive quantities to daily product-level sales
+4. Insert zero-sales calendar days only between the first and last valid transaction for each SKU
+5. Preserve raw input rows, valid rows, excluded rows, selected field names and date range in the analysis output
 
-It converts dates, coerces quantities to numeric values, removes rows with missing mapped values and retains positive quantities. Transactions are aggregated to daily product-level sales. Missing calendar dates are filled with zero only between the first and last observed transaction for the selected product.
+This creates a daily sales series, not a direct measure of unconstrained customer demand. If a product was unavailable, recorded sales may understate demand. The transaction data do not provide inventory-on-hand, actual stockout events, procurement cost, selling price, supplier lead time, holding cost or cash balances. Those inputs must be separately supplied or clearly treated as assumptions.
 
-This creates a daily sales series, not a direct measure of unconstrained customer demand. If a product was unavailable, recorded sales may understate demand. The dataset does not provide inventory-on-hand or actual stockout observations.
+## 3. Demand profile and forecasting
 
-## 3. Forecasting baselines
+### 3.1 Demand-pattern classification
 
-The forecast workspace compares three transparent methods:
+The Demand workspace reports:
+- Average demand interval (ADI)
+- Squared coefficient of variation of positive demand (CV²)
+- Zero-day share and basic distribution statistics
 
-1. Historical average: the mean of the development sample, held fixed over the test horizon.
-2. Seven-day moving average: the mean of the most recent seven observed daily values.
-3. Simple exponential smoothing: a recursively updated level with smoothing parameter alpha = 0.2.
+The descriptive classification uses ADI = 1.32 and CV² = 0.49 thresholds to label demand as smooth, intermittent, erratic or lumpy. Always report ADI and CV² alongside the label. Classification depends on the chosen aggregation frequency and sample window.
 
-Forecasts are evaluated chronologically using MAE, RMSE and WAPE. WAPE can be hard to interpret when aggregate demand is very low. Large bulk transactions can dominate MAE and RMSE.
+### 3.2 Forecast benchmarks
 
-## 4. Inventory simulation
+Eight one-step-ahead methods are evaluated:
+1. Historical average
+2. Seven-day moving average
+3. Weekly seasonal naive
+4. Four-week same-weekday seasonal average
+5. Exponential smoothing
+6. Croston SBA
+7. TSB intermittent-demand smoothing
+8. Holt linear trend
 
-The current simulator is a single-product, finite-horizon, lost-sales model.
+The four-week seasonal average falls back to a seven-day average when fewer than four weekly lags are available, and to a historical average when fewer than seven observations are available.
 
-Let I_t be on-hand inventory at the start of day t, q_t the order placed on day t, D_t realised demand, S_t sales, C_t available cash, c unit procurement cost, p selling price, h daily holding cost per unit and L fixed supplier lead time.
+### 3.3 Rolling-origin metrics and intervals
 
-Sales and inventory are updated as:
+The rolling-origin evaluation uses an expanding history and one-step-ahead forecasts. Report MAE, median absolute error, RMSE, signed bias (forecast minus actual), lag-one residual autocorrelation, WAPE and MASE where defined. Explain zero-denominator cases and avoid selecting a model using one metric alone.
 
-    S_t = min(I_t + arrivals_t, D_t)
-    I_(t+1) = I_t + arrivals_t - S_t
+The forecast export contains every method's prediction at every origin, including date, origin index, actual value, forecast and training-window size.
 
-Orders are paid for when placed and cannot exceed the number of whole units affordable from current cash. Orders arrive after the fixed lead time. The model records unfilled demand as lost sales rather than backorders.
+The 80% and 95% residual intervals are prequential: each interval uses only residuals from earlier forecast origins for that method. The first five origins are reserved for calibration. Report the number of interval origins and empirical coverage. These intervals are exploratory and may be poorly calibrated under structural change or short calibration histories.
 
-The replenishment target is based on forecast demand over the protection period, plus a safety-stock candidate:
+### 3.4 Final chronological holdout
 
-    Target_t = Forecast_t × (L + 1) + SafetyStock
+For a sufficiently long series, INVENTRA:
+- uses an initial training window,
+- selects a forecast method on a subsequent validation window,
+- evaluates the selected method once on the final chronological holdout using expanding history.
 
-The desired order covers the gap between this target and inventory position, including pipeline orders scheduled to arrive within the evaluation horizon. Orders that cannot arrive before the end of the horizon are not placed.
+The full-series rolling-origin leaderboard is exploratory. The separate final-holdout panel is the forecast generalisation check. Do not tune against the final holdout; if its results change the method or assumptions, designate a new untouched test period.
 
-Daily revenue is generated from units sold. Holding costs are charged on remaining on-hand inventory. Terminal wealth is calculated as ending cash plus remaining inventory valued at unit cost multiplied by the user-entered recovery rate.
+## 4. Cross-SKU generalisation
 
-## 5. Policy selection and evaluation
+The multi-SKU study:
+- requires at least two eligible SKUs with at least 25 calendar observations,
+- ranks products by units in each SKU's initial 60% training window,
+- evaluates all eight methods independently for each selected SKU,
+- exports all SKU/date/method forecast-origin rows,
+- reports SKU-level demand class, best method, MAE, WAPE and validation-origin count.
 
-The optimiser divides the series chronologically:
-- first 60%: development history,
-- next 20%: validation,
-- final 20%: final holdout.
+Date ranges and validation-origin counts can differ across SKUs. Compare within-SKU ranks and median errors rather than pooling raw MAE across products with different demand scales.
 
-Candidate policies combine each forecasting baseline with a grid of safety-stock levels. The policy is selected using validation data subject to the requested fill-rate target. If no candidate reaches the target, the engine selects the highest-fill candidate, breaking ties by terminal wealth.
+When at least three SKUs are selected, the workspace reports a Friedman test over SKU-level MAE ranks and paired Wilcoxon signed-rank post-hoc comparisons with Holm family-wise correction. These are exploratory cross-dataset tests, have limited power in small samples and are conditional on the training-window selection rule. They do not establish causal superiority or generalisation to all firms.
 
-The selected forecasting method and safety-stock level are then frozen. The final holdout is simulated once using the full pre-holdout history to initialise forecasting, but the holdout outcomes do not influence the selected policy.
+## 5. Dynamic inventory and information model
 
-This is a basic holdout design, not a substitute for repeated rolling-origin evaluation. Once a researcher inspects the final holdout and changes assumptions or candidate policies, that period is no longer an untouched test set.
+The dynamic engine simulates a finite-horizon, single-SKU, lost-sales system with:
+- cash-funded replenishment and a fixed supplier lead time,
+- Gamma-Poisson posterior learning under the stationary baseline,
+- optional paid demand-information samples,
+- a minimum liquidity reserve,
+- holding costs, lost sales and terminal inventory recovery.
 
-## 6. Interpretation
+The minimum reserve is an exogenous decision-time spending buffer. Procurement and paid information are permitted only when the cash remaining after the purchase is at least the reserve. The reserve is varied in one-factor sensitivity experiments, but the current model does not optimise the reserve level. Holding charges can still push cash below the reserve.
 
-All financial outputs depend on assumptions supplied by the user. The initial transaction dataset does not contain observed procurement cost, selling price, lead time, holding cost, opening inventory, actual stockouts or cash balances.
+The information-enabled and no-paid-information policies are compared using paired Monte Carlo replications with common random-number demand paths. The value-of-information decision is a Monte Carlo heuristic, not an exact Bellman-optimal action.
 
-Therefore:
-- simulated stockouts are not observed stockouts;
-- terminal wealth is a model output, not audited profit;
-- a selected policy is best only among the tested candidates under the stated assumptions;
-- one product and one historical period cannot establish general performance;
-- results should not be described as causal effects or guaranteed savings.
+### 5.1 Demand robustness
 
-## 7. Extensions required for stronger research
+The Dynamic Lab includes:
+- Gamma-Poisson stationary demand baseline
+- Overdispersed negative-binomial demand, with the Gamma-Poisson updating rule retained as a deliberate likelihood-misspecification test
+- Two-state Markov regime-switching demand, where low/high states persist with a configurable probability and the high state scales the baseline demand rate
 
-Potential extensions include intermittent-demand forecasting and Croston-style baselines; rolling-origin evaluation across several forecast origins; evaluation across a wider and pre-specified set of products; demand-shift and stress-test scenarios; supplier capacity, minimum order quantities and stochastic lead times; credit limits, trade credit and financing costs; multiple products competing for working capital; and explicit value-of-information and endogenous information-acquisition decisions.
+The regime-aware data-generating process does not imply that the policy itself is an optimal hidden-Markov filter. These experiments test a stationary policy under alternative demand environments.
 
-These extensions should be added only with corresponding tests and a clearly stated research hypothesis.
+### 5.2 Stress and sensitivity
 
+The stress suite compares baseline demand, a 50% midpoint demand shock, a 50% opening-cash squeeze and a combined shock. These are designed scenarios, not forecasts.
 
-## 8. Advanced forecasting and information models
+One-factor sensitivity varies opening cash, minimum reserve, information cost, sample days, lead time, service level, Gamma prior parameters and terminal inventory recovery while holding other inputs fixed. Report the exact values, seed and replication count.
 
-The research workbench includes six one-step forecasting methods:
+## 6. Multi-product portfolio and supplier modules
 
-- Historical average
-- Seven-day moving average
-- Simple exponential smoothing
-- Croston's Syntetos-Boylan Approximation (SBA)
-- Teunter-Syntetos-Babai (TSB) intermittent-demand smoothing
-- Holt linear trend smoothing
+The Portfolio Lab allocates a shared cash budget across products using a greedy expected-marginal-contribution-per-cash heuristic. It is transparent and bounded, but it is not an exact global integer-programming optimum. Product economics and opening inventory are user-entered assumptions.
 
-They are compared using expanding-window rolling-origin evaluation. At each origin, only observations before that origin are used to produce the next one-step forecast. MAE, RMSE, WAPE and MASE (when the initial training scale is non-zero) are reported. Croston SBA and TSB are relevant benchmarks for intermittent demand, while Holt's method provides a simple trend baseline. Their inclusion does not imply that they are appropriate for every demand process.
+Supplier Intelligence estimates supplier on-time reliability from purchase-order records using a Beta-Binomial posterior with prior shrinkage. Small samples are flagged. The current analytics assume one row per completed purchase order; partial receipts and multiple receipt events are not fully represented. Supplier estimates are saved locally in the browser unless separately exported.
 
-### Gamma-Poisson Bayesian demand benchmark
+## 7. Reproducibility
 
-For integer-valued daily demand, the Bayesian module assumes:
+For every experiment preserve:
+- source dataset and SHA-256 checksum,
+- selected columns, cleaning counts and date range,
+- exact model assumptions, seed and replication count,
+- forecast-origin or replication-level CSV,
+- paired effect estimates and confidence intervals,
+- code version/commit SHA where available,
+- experiment-ledger JSON and research-package JSON.
 
-- Daily demand is conditionally Poisson given an unknown rate.
-- The unknown rate has a Gamma prior with user-specified shape and rate.
-- Conditional daily demand is independent and the underlying rate is constant over the modelled period.
+INVENTRA supports research-package export containing dataset checksum, field mappings, data-quality counts and analysis outputs. The Dynamic Lab supports experiment-ledger export and import. Keep the original source dataset separately; the research package does not embed the raw file.
 
-The posterior predictive distribution for aggregate demand over the lead-time protection period is negative-binomial. The selected reorder point is its user-selected service-level quantile. This model does not account for serial dependence, trend, excess zero inflation beyond the Poisson mixture, or regime changes. It should be compared against empirical and intermittent-demand alternatives.
+## 8. Interpretation and limitations
 
-### Bayesian value of sample information
+- Sales transactions are not verified unconstrained demand.
+- Simulated stockouts are not observed stockouts.
+- Terminal wealth and policy differences are model outputs, not audited profit or observed savings.
+- Cost, price, lead time, holding cost, opening inventory and reserve assumptions must be justified with operational evidence or varied transparently.
+- The dynamic information policy is heuristic, and the reserve level is exogenous.
+- Supplier posterior reliability requires purchase-order evidence and is not inferred from sales history.
+- A selected method or policy is best only among the tested candidates under the stated assumptions.
+- Results should not be described as causal effects, guaranteed savings or universal recommendations.
 
-The information-acquisition experiment assumes a Gamma-Poisson prior, a hypothetical sample of daily demand arriving before the ordering decision, and known underage and overage costs. Monte Carlo draws generate latent demand rates, information samples and future demand. A prior-predictive newsvendor decision is compared with a posterior-predictive decision after observing the sample. Gross value of information is the estimated reduction in expected mismatch cost; net value subtracts the user-entered information cost.
-
-This is a controlled theoretical experiment, not evidence that a real supplier, retailer or forecasting provider would deliver the assumed sample quality or price.
-
-### Demand-shift diagnostics
-
-The experiment studio flags rolling means that deviate from an initial baseline by a configurable standardised threshold. These flags are exploratory diagnostics. They are not a formal change-point test, do not establish causality and may be sensitive to outliers and non-stationarity.
-
-## 9. Research exports
-
-The research export workspace produces dataset-profile tables, rolling-origin model score tables, individual forecast predictions and a Markdown research-run snapshot. The user should preserve the raw source data, exact column mappings, product selection, model parameters and all exports to support reproducibility.
+Before beginning the substantive research, freeze the research question, hypotheses, data-cleaning rules, evaluation split, candidate methods, primary metrics and sensitivity ranges in [the research protocol](research_protocol.md).
