@@ -181,3 +181,43 @@ def test_dynamic_sensitivity_exports_replication_level_rows():
             "No paid information", "Information enabled"
         }
         assert {row["replication"] for row in rows} == {0, 1, 2}
+
+
+def test_overdispersed_negative_binomial_process_is_reproducible_and_validated():
+    nb_a = simulate_dynamic_episode(
+        seed=404, horizon=50, opening_cash=5000, unit_cost=2,
+        selling_price=5, lead_time=1, acquire_information=False,
+        demand_process="overdispersed_negative_binomial", demand_dispersion=2,
+    )
+    nb_b = simulate_dynamic_episode(
+        seed=404, horizon=50, opening_cash=5000, unit_cost=2,
+        selling_price=5, lead_time=1, acquire_information=False,
+        demand_process="overdispersed_negative_binomial", demand_dispersion=2,
+    )
+    assert nb_a == nb_b
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(demand_process="unknown")
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(demand_dispersion=0)
+
+
+def test_dynamic_model_robustness_returns_paired_rows_for_both_processes():
+    from backend.main import dynamic_model_robustness
+
+    result = dynamic_model_robustness(
+        replications=3, seed=44, horizon=10, opening_cash=500,
+        opening_inventory=0, unit_cost=2, selling_price=5,
+        holding_cost=0.01, lead_time=1, service_level=0.9,
+        prior_shape=4, prior_rate=1, sample_days=2,
+        information_cost=1, recovery_rate=0.75, demand_dispersion=2,
+    )
+    assert [x["demand_process"] for x in result["results"]] == [
+        "gamma_poisson", "overdispersed_negative_binomial"
+    ]
+    for process in result["results"]:
+        rows = process["replication_results"]
+        assert len(rows) == 6
+        assert {row["policy"] for row in rows} == {
+            "No paid information", "Information enabled"
+        }
+        assert len(process["paired_effects"]) >= 1
