@@ -204,3 +204,15 @@ def test_frontend_exposes_calibration_split_and_all_research_exports():
         "inventra-experiment-index.csv",
     ):
         assert feature in lab
+
+
+
+def test_multi_sku_forecast_rejects_reused_mapping_columns():
+    response = client.post(
+        "/api/analyze-multiple",
+        files={"file": ("sales.csv", sales_csv(30), "text/csv")},
+        data={"date_column": "date", "product_column": "date",
+              "quantity_column": "quantity", "max_products": "2"},
+    )
+    assert response.status_code == 400
+    assert "different" in response.json()["detail"]
