@@ -35,9 +35,39 @@ def _supplier_demand_distribution(item: dict[str, Any]):
     return components
 
 
+def _cdf_one(dist, value: int) -> float:
+    if value < 0:
+        return 0.0
+    if dist[0] == "poisson":
+        return float(poisson.cdf(value, dist[1]))
+    shape, prob = dist[1]
+    return float(nbinom.cdf(value, shape, prob))
+
+
 def _survival(components, threshold: int) -> float:
     return float(sum(weight * _survival_one(dist, threshold)
                      for weight, dist in components))
+
+
+def _mixture_quantile(components, service_level: float) -> int:
+    """Smallest integer stock position whose mixture CDF reaches the target."""
+    def cdf(value: int) -> float:
+        return float(sum(weight * _cdf_one(dist, value) for weight, dist in components))
+    if cdf(0) >= service_level:
+        return 0
+    upper = 1
+    while cdf(upper) < service_level and upper < 1_000_000:
+        upper *= 2
+    if cdf(upper) < service_level:
+        raise ValueError("Could not bracket the requested service-level quantile.")
+    lower = 0
+    while lower < upper:
+        middle = (lower + upper) // 2
+        if cdf(middle) >= service_level:
+            upper = middle
+        else:
+            lower = middle + 1
+    return int(lower)
 
 
 def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
@@ -57,7 +87,8 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     defaults = {"daily_mean": 0, "daily_variance": 0, "unit_cost": 0,
                 "selling_price": 0, "on_hand": 0, "holding_cost": 0,
                 "salvage_value": 0, "lead_time": 1, "supplier_reliability": 1.0,
-                "delay_days": 0, "moq": 1, "capacity": max_units_per_product}
+                "delay_days": 0, "moq": 1, "capacity": max_units_per_product,
+                "target_service_level": 0.95}
     for raw in products:
         sku = str(raw.get("product", "")).strip()
         if not sku or sku in seen:
@@ -74,6 +105,8 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             raise ValueError(f"Lead time must be a positive whole number for {sku}.")
         if not 0 <= x["supplier_reliability"] <= 1:
             raise ValueError(f"Supplier reliability must be between 0 and 1 for {sku}.")
+        if not 0 < x["target_service_level"] < 1:
+            raise ValueError(f"Target service level must be strictly between 0 and 1 for {sku}.")
         for key, minimum in (("delay_days", 0), ("moq", 1), ("capacity", 0)):
             if int(x[key]) != x[key] or x[key] < minimum:
                 raise ValueError(f"{key} must be a whole number of at least {minimum} for {sku}.")
@@ -124,6 +157,9 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     for x in prepared:
         sku = x["product"]
         position = x["on_hand"] + orders[sku]
+        target_position = _mixture_quantile(x["dist"], x["target_service_level"])
+        target_order = max(0, target_position - int(np.floor(x["on_hand"])))
+        achieved_service = 1.0 - _survival(x["dist"], int(np.floor(position)) + 1)
         rows.append({
             "product": sku, "daily_mean": x["daily_mean"],
             "daily_variance": x["daily_variance"],
@@ -132,6 +168,11 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "opening_inventory": x["on_hand"],
             "recommended_order": int(orders[sku]),
             "ending_inventory_position": position,
+            "target_service_level": x["target_service_level"],
+            "target_inventory_position": target_position,
+            "order_quantity_to_target_service_level": int(target_order),
+            "achieved_modelled_service_level": float(achieved_service),
+            "service_level_shortfall": float(max(0.0, x["target_service_level"] - achieved_service)),
             "cash_allocated": float(orders[sku] * x["unit_cost"]),
             "expected_marginal_contribution": float(contributions[sku]),
             "estimated_lead_time_stockout_probability": _survival(x["dist"], int(np.floor(position)) + 1),
@@ -152,7 +193,8 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
         "demand_model": "On-time/delayed lead-time mixture of moment-matched Poisson or negative-binomial demand",
         "supplier_model": "User-specified on-time reliability; late orders add the configured delay days",
         "limitations": [
-            "Transparent allocation heuristic, not an exact global integer-programming optimum.",
+            "Capital allocation remains a greedy heuristic; the service-level target is a separate distributional quantile benchmark, not a globally optimal portfolio solution.",
+            "The service-level quantile is conditional on the moment-matched Poisson/negative-binomial mixture and the user-specified supplier reliability assumptions.",
             "Historical sales are a demand proxy and do not reveal censored demand during stockouts.",
             "Daily demand increments are assumed independent; supplier lateness is represented by a two-point on-time/delayed mixture.",
             "Supplier reliability, delay days, MOQ, capacity, costs, prices, opening stock and salvage values are user-supplied assumptions, not inferred from sales.",
