@@ -1,0 +1,36 @@
+import pytest
+from portfolio_engine import optimise_portfolio
+
+
+def test_portfolio_allocation_respects_shared_cash_and_returns_all_products():
+    products = [
+        {"product": "A", "daily_mean": 8, "daily_variance": 10, "unit_cost": 4,
+         "selling_price": 10, "on_hand": 0, "lead_time": 2},
+        {"product": "B", "daily_mean": 3, "daily_variance": 4, "unit_cost": 2,
+         "selling_price": 5, "on_hand": 1, "lead_time": 2},
+    ]
+    result = optimise_portfolio(products, opening_cash=50)
+    assert len(result["allocation"]) == 2
+    assert result["cash_allocated"] <= 50 + 1e-8
+    assert result["cash_remaining"] >= -1e-8
+    assert result["units_ordered"] == sum(x["recommended_order"] for x in result["allocation"])
+
+
+def test_high_margin_product_receives_allocation_when_other_product_has_negative_value():
+    products = [
+        {"product": "Good", "daily_mean": 10, "daily_variance": 10, "unit_cost": 2,
+         "selling_price": 8, "lead_time": 1},
+        {"product": "Bad", "daily_mean": 0, "daily_variance": 0, "unit_cost": 3,
+         "selling_price": 1, "lead_time": 1},
+    ]
+    result = optimise_portfolio(products, opening_cash=20)
+    rows = {x["product"]: x for x in result["allocation"]}
+    assert rows["Good"]["recommended_order"] > 0
+    assert rows["Bad"]["recommended_order"] == 0
+
+
+def test_portfolio_rejects_invalid_financial_assumptions():
+    with pytest.raises(ValueError):
+        optimise_portfolio([{"product": "A", "unit_cost": 0}], opening_cash=100)
+    with pytest.raises(ValueError):
+        optimise_portfolio([], opening_cash=100)
