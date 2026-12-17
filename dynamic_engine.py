@@ -1,8 +1,8 @@
 """Dynamic, capital-constrained inventory simulation with Bayesian information acquisition.
 
 This is a Monte Carlo research baseline, not an exact dynamic-programming solution.
-Demand is generated from a stationary Gamma-Poisson hierarchy so information value
-can be evaluated under a known data-generating process.
+Baseline demand follows a Gamma-Poisson hierarchy. Optional deterministic step shocks
+allow robustness tests under a known, deliberately misspecified regime change.
 """
 from __future__ import annotations
 
