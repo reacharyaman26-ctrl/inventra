@@ -251,8 +251,8 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
     assert len(rows) == payload["validation"]["origins"] * 6
     assert {row["Method"] for row in rows} == {
         "Historical average", "7-day moving average",
-        "Simple exponential smoothing", "Croston SBA",
-        "TSB", "Holt linear trend",
+        "Exponential smoothing", "Croston SBA",
+        "TSB intermittent", "Holt linear trend",
     }
     assert all({"Date", "Origin", "Actual", "Forecast", "Training observations"} <= row.keys() for row in rows)
 
