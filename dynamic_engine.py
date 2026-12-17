@@ -60,7 +60,7 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
         raise ValueError("Demand shock multiplier must be positive and finite.")
     if demand_shock_day is not None and (isinstance(demand_shock_day, bool) or int(demand_shock_day) != demand_shock_day or demand_shock_day < 0 or demand_shock_day >= horizon):
         raise ValueError("Demand shock day must be a whole day within the horizon.")
-    if demand_process not in {"gamma_poisson", "overdispersed_negative_binomial"}:
+    if demand_process not in {"gamma_poisson", "overdispersed_negative_binomial", "markov_regime_switching"}:
         raise ValueError("Demand process must be gamma_poisson or overdispersed_negative_binomial.")
     if not np.isfinite(demand_dispersion) or demand_dispersion <= 0:
         raise ValueError("Demand dispersion must be positive and finite.")
@@ -107,11 +107,11 @@ def simulate_dynamic_episode(
                   holding=0.0, info_cost=0.0)
     info_days = constraint_days = 0
     protection = int(lead_time) + 1
-    high_regime = bool(regime_rng.random() < initial_high_probability)
+    high_regime = bool(regime_rng.random() < initial_high_probability) if demand_process == "markov_regime_switching" else False
     regime_days = {"low": 0, "high": 0}
 
     for day in range(int(horizon)):
-        if day > 0 and regime_rng.random() >= regime_persistence:
+        if demand_process == "markov_regime_switching" and day > 0 and regime_rng.random() >= regime_persistence:
             high_regime = not high_regime
         regime_days["high" if high_regime else "low"] += 1
         inventory += pipeline.pop(day, 0.0)
@@ -128,7 +128,7 @@ def simulate_dynamic_episode(
                 simulations=1200, seed=seed + day,
             )
             if voi["acquire_information"]:
-                signal_rate = latent_rate * (regime_high_multiplier if high_regime else 1.0)
+                signal_rate = latent_rate * (regime_high_multiplier if demand_process == "markov_regime_switching" and high_regime else 1.0)
                 signal = int(signal_rng.poisson(signal_rate * sample_days))
                 shape += signal
                 rate += sample_days
@@ -156,9 +156,9 @@ def simulate_dynamic_episode(
                 else:
                     pipeline[arrival_day] = pipeline.get(arrival_day, 0.0) + order
 
-        regime_multiplier = regime_high_multiplier if high_regime else 1.0
+        regime_multiplier = regime_high_multiplier if demand_process == "markov_regime_switching" and high_regime else 1.0
         demand_rate_today = latent_rate * regime_multiplier * (demand_shock_multiplier if demand_shock_day is not None and day >= demand_shock_day else 1.0)
-        if demand_process == "gamma_poisson":
+        if demand_process in {"gamma_poisson", "markov_regime_switching"}:
             demand = int(demand_rng.poisson(demand_rate_today))
         else:
             probability = demand_dispersion / (demand_dispersion + demand_rate_today)
