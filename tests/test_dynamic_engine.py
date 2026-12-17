@@ -839,3 +839,10 @@ def test_paired_bootstrap_rejects_empty_metric_list_and_non_dataframe():
         paired_bootstrap_effects(pd.DataFrame(), metrics=[], bootstrap_samples=100)
     with pytest.raises(ValueError):
         paired_bootstrap_effects(None, metrics=["terminal_wealth"], bootstrap_samples=100)
+
+
+@pytest.mark.parametrize("lead_time,expected", [(0, 1), (1, 1), (2, 2), (7, 7)])
+def test_lead_time_protection_window_matches_arrival_timing(lead_time, expected):
+    from dynamic_engine import _lead_protection_days
+
+    assert _lead_protection_days(lead_time) == expected
