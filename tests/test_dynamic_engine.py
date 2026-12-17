@@ -25,6 +25,8 @@ def test_information_policy_comparison_is_paired_and_reproducible():
     assert set(detail["policy"]) == {"No paid information", "Information enabled"}
     assert len(summary) == 2
     assert (detail.groupby("replication")["terminal_wealth"].size() == 2).all()
+    # Common random numbers ensure both policies face identical latent demand paths.
+    assert (detail.groupby("replication")["total_demand"].nunique() == 1).all()
 
 
 def test_invalid_dynamic_inputs_are_rejected():
