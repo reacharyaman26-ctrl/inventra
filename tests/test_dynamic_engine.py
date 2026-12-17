@@ -919,3 +919,19 @@ def test_gamma_poisson_value_of_information_matches_exact_small_benchmark():
     assert simulated["gross_value_of_information"] == pytest.approx(
         exact_gross_voi, abs=0.25
     )
+
+
+def test_holding_cost_cannot_create_unexplained_negative_cash():
+    result = simulate_dynamic_episode(
+        seed=4, horizon=3, opening_cash=0, opening_inventory=100,
+        unit_cost=4, selling_price=1, holding_cost=10, lead_time=2,
+        prior_shape=1, prior_rate=100, acquire_information=False,
+    )
+    assert result.ending_cash >= 0
+    assert result.unpaid_holding_cost > 0
+    assert result.holding_cost >= result.unpaid_holding_cost
+    assert result.terminal_wealth == pytest.approx(
+        result.ending_cash
+        + result.ending_inventory * 4 * 0.75
+        - result.unpaid_holding_cost
+    )
