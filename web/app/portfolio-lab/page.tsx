@@ -64,7 +64,8 @@ export default function PortfolioLab(){
    </div>}
   </div>
   {products.length>0&&<div style={{...panel,marginBottom:14}}>
-   <div className="section-head"><h2>02 / Product economics</h2><span>{included} PRODUCTS · EDIT ASSUMPTIONS</span></div>
+   <div className="section-head"><h2>02 / Product economics</h2><span>{included} PRODUCTS · FIRST 40 SKUS</span></div>
+   <p style={{fontSize:10,color:'#d6b47c',lineHeight:1.6,marginBottom:13}}>Important: prefilled unit costs, selling prices, lead times and holding costs are illustrative placeholders. Replace them with product-specific assumptions before running. Opening inventory defaults to zero because sales history does not reveal actual stock on hand.</p>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12,marginBottom:16}}>
     <label><span style={label}>AVAILABLE WORKING CAPITAL</span><input style={field} type="number" min="0" value={cash} onChange={e=>setCash(e.target.value)}/></label>
    </div>
