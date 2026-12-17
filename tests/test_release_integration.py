@@ -27,6 +27,8 @@ def test_health_and_openapi_expose_research_workspace_contract():
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+    assert response.json()["service"] == "inventra-api"
+    assert "commit" in response.json() and "ref" in response.json()
     schema = client.get("/api/openapi.json").json()
     expected = {
         "/api/inspect", "/api/analyze", "/api/demand-calibration",
