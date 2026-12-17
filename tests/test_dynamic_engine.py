@@ -97,6 +97,7 @@ def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
     assert result["reproducibility"]["bootstrap_samples"] == 2000
     assert result["reproducibility"]["bootstrap_seed"] == 1114
     assert result["reproducibility"]["pairing_unit"] == "replication"
+    assert result["configuration"]["minimum_cash_reserve"] == 0
     assert len(result["paired_effects"]) >= 1
 
     # Independently reconstruct the primary paired effect from the exported rows.
@@ -156,6 +157,7 @@ def test_dynamic_sensitivity_rejects_unapproved_parameters():
     ("prior_shape", "[0, 4]"),
     ("prior_rate", "[-1, 1]"),
     ("recovery_rate", "[0.5, 1.1]"),
+    ("minimum_cash_reserve", "[-1, 2]"),
 ])
 def test_dynamic_sensitivity_rejects_values_outside_parameter_domain(parameter, values):
     from fastapi.testclient import TestClient
