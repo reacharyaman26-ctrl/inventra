@@ -23,7 +23,7 @@ if ROOT not in sys.path:
 
 from advanced_models import (FORECAST_METHODS, rolling_origin_backtest, detect_demand_shifts, forecast_demand, bayesian_poisson_reorder_point, value_of_information_gamma_poisson)
 from inventra_engine import evaluate_policies, simulate_policy
-from dynamic_engine import compare_information_policies
+from dynamic_engine import compare_information_policies, paired_bootstrap_effects
 
 app = FastAPI(title="INVENTRA API", version="0.1.0", description="Inventory intelligence and research API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 origins = os.getenv("INVENTRA_CORS_ORIGINS", "http://localhost:3000").split(",")
@@ -361,8 +361,10 @@ def dynamic_experiment(
             row[metric + "_mean"] = float(group[metric].mean())
             row[metric + "_std"] = float(group[metric].std(ddof=1))
         policy_summary.append(row)
+    paired_effects = paired_bootstrap_effects(detail, seed=seed + 991)
     return {
         "policy_summary": policy_summary,
+        "paired_effects": paired_effects,
         "configuration": {
             "replications": replications, "seed": seed, "horizon_days": horizon,
             "opening_cash": opening_cash, "opening_inventory": opening_inventory,
@@ -424,6 +426,7 @@ def dynamic_stress_test(
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"{name} failed: {exc}") from exc
+        paired_effects = paired_bootstrap_effects(detail, seed=seed + 991 + index)
         for policy, group in detail.groupby("policy", sort=False):
             output.append({
                 "scenario": name,
@@ -435,6 +438,7 @@ def dynamic_stress_test(
                 "mean_information_cost": float(group["information_cost"].mean()),
                 "mean_cash_constraint_days": float(group["cash_constraint_days"].mean()),
                 "mean_procurement_cost": float(group["procurement_cost"].mean()),
+                "paired_effects": paired_effects,
             })
     return {
         "results": output,
