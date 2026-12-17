@@ -31,7 +31,7 @@ Actions are:
 - \(u_t\in\{0,1\}\): whether to acquire a sample of \(m\) demand observations at information cost k
 - \(q_t\in\mathbb Z_{\geq0}\): replenishment quantity, subject to \(cq_t\leq C_t-ku_t-R_{\min}\)
 
-The minimum liquidity reserve \(R_{\min}\) is an exogenous user-specified cash floor, not an optimised action. Information acquisition is permitted only when \(C_t-k\geq R_{\min}\), and procurement is funded only from cash above the reserve. The reserve is varied in one-factor sensitivity experiments to quantify the inventory/information/liquidity trade-off; the current model does not solve for an optimal reserve level.
+The minimum liquidity reserve \(R_{\min}\) is an exogenous user-specified decision-time spending buffer, not an optimised action. Information acquisition is permitted only when \(C_t-k\geq R_{\min}\), and procurement is funded only from cash above the reserve. Subsequent holding charges can still push cash below the reserve; the buffer is not a guarantee of non-negative cash in every period. The reserve is varied in one-factor sensitivity experiments to quantify the inventory/information/liquidity trade-off; the current model does not solve for an optimal reserve level.
 
 Conditional on the latent rate, daily demand is Poisson:
 \[
