@@ -355,6 +355,12 @@ export default function DynamicLab() {
           <label style={{ color: '#aab9ad', fontSize: 10 }}>OPTIONAL SKU COLUMN<input value={calibrationSkuColumn} onChange={e => setCalibrationSkuColumn(e.target.value)} placeholder="StockCode (optional)" style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
           <label style={{ color: '#aab9ad', fontSize: 10 }}>SKU VALUE FILTER<input value={calibrationSkuValue} onChange={e => setCalibrationSkuValue(e.target.value)} placeholder="Optional exact SKU" style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
         </div>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#aab9ad', fontSize: 10, marginTop: 12 }}>
+          CHRONOLOGICAL TRAINING SHARE
+          <input type="number" min="0.6" max="0.9" step="0.05" value={calibrationTrainFraction}
+            onChange={e => setCalibrationTrainFraction(Math.max(0.6, Math.min(0.9, Number(e.target.value) || 0.6)))}
+            style={{ width: 78, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 7, padding: 7 }}/>
+        </label>
         <button onClick={runDemandCalibration} disabled={calibrationBusy || !calibrationFile} style={{ marginTop: 16, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '11px 15px', fontWeight: 800, cursor: calibrationBusy || !calibrationFile ? 'not-allowed' : 'pointer' }}>{calibrationBusy ? 'Calibrating…' : 'Run empirical calibration'}</button>
         {calibrationResult && <div style={{ marginTop: 18, borderTop: '1px solid #2a3c30', paddingTop: 16 }}>
           <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>CHRONOLOGICAL HOLDOUT RESULTS</div>
@@ -370,12 +376,6 @@ export default function DynamicLab() {
               ['Test zero share', calibrationResult.test.zero_demand_share * 100, '%'],
             ].map(([label, value, suffix]: any) => <div key={label} style={{ background: '#0a130d', border: '1px solid #26382b', borderRadius: 9, padding: 11 }}><div style={{ color: '#819487', fontSize: 9 }}>{label}</div><b style={{ display: 'block', marginTop: 6, fontSize: 17 }}>{value == null ? 'n/a' : fmt(value)}{suffix}</b></div>)}
           </div>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#aab9ad', fontSize: 10, marginTop: 10 }}>
-            CHRONOLOGICAL TRAINING SHARE
-            <input type="number" min="0.6" max="0.9" step="0.05" value={calibrationTrainFraction}
-              onChange={e => setCalibrationTrainFraction(Math.max(0.6, Math.min(0.9, Number(e.target.value) || 0.6)))}
-              style={{ width: 78, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 7, padding: 7 }}/>
-          </label>
           <div style={{ marginTop: 12 }}>
             <div style={{ color: '#819487', fontSize: 9, marginBottom: 8 }}>TRAINING DEMAND BY DAY OF WEEK</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6 }}>
