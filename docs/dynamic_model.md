@@ -147,3 +147,10 @@ The Portfolio Lab extends lead-time demand with a two-point supplier-arrival mix
 The first purchase for each SKU must satisfy its minimum order quantity (MOQ). Subsequent units can be allocated incrementally. A per-cycle supplier capacity cap prevents allocation above the entered quantity. The shared-capital heuristic compares the expected marginal contribution per unit of cash, including the initial MOQ block as one indivisible decision.
 
 Reliability, delay, MOQ and capacity are user-entered procurement assumptions. They are not inferred from sales transactions and should be calibrated from purchase-order and goods-receipt records before operational use. The two-point delay model does not represent a full empirical lead-time distribution, correlated supplier failures, partial deliveries, expediting, or supplier substitution. The algorithm remains a greedy heuristic rather than an exact mixed-integer optimisation solution.
+
+
+## 14. Supplier reliability sensitivity
+
+The Portfolio Lab evaluates the submitted supplier reliability assumptions and two deterministic relative reductions (20% and 40%), holding demand moments, delay days, unit economics, MOQ, capacity and working capital fixed. Each scenario reruns the same bounded allocation heuristic and reports capital deployed, remaining cash, units ordered, modelled expected marginal contribution and the unweighted mean of product-level lead-time stockout probabilities.
+
+This is a local sensitivity experiment, not a forecast that supplier reliability will fall by those amounts. The product-level mean risk is not weighted by sales volume or financial exposure. The results should be interpreted alongside the per-product allocation table, and the assumptions should be calibrated from dated purchase orders and goods-receipt records.
