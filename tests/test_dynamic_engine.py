@@ -526,3 +526,64 @@ def test_dynamic_sensitivity_rejects_unknown_demand_process():
             parameter="posterior_discount", values_json="[1.0, 0.8]",
             demand_process="unsupported_process",
         )
+
+
+def test_research_package_contains_ledger_replications_and_integrity_manifest():
+    import csv
+    import hashlib
+    import io
+    import json
+    import zipfile
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    ledger = [
+        {
+            "kind": "Policy comparison",
+            "timestamp": "2026-12-17T10:00:00Z",
+            "configuration": {"seed": 17, "horizon": 10},
+            "result": {"terminal_wealth": 120.0},
+            "replication_results": [
+                {"replication": 0, "policy": "Information enabled", "terminal_wealth": 120.0},
+                {"replication": 0, "policy": "No paid information", "terminal_wealth": 110.0},
+            ],
+        },
+        {
+            "kind": "Sensitivity",
+            "timestamp": "2026-12-17T10:05:00Z",
+            "result": {"results": [
+                {"parameter_value": 0.8, "replication_results": [
+                    {"replication": 0, "policy": "Information enabled"},
+                ]},
+            ]},
+        },
+    ]
+    response = TestClient(app).post(
+        "/api/research-package",
+        data={"ledger_json": json.dumps(ledger)},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/zip")
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        names = set(archive.namelist())
+        assert {
+            "experiment_ledger.json", "experiment_index.csv",
+            "replication_results.csv", "manifest.json", "README.txt",
+        }.issubset(names)
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["experiment_count"] == 2
+        assert manifest["replication_row_count"] == 3
+        for name, details in manifest["files"].items():
+            data = archive.read(name)
+            assert hashlib.sha256(data).hexdigest() == details["sha256"]
+        rows = list(csv.DictReader(io.StringIO(archive.read("replication_results.csv").decode())))
+        assert len(rows) == 3
+        assert {row["experiment_kind"] for row in rows} == {"Policy comparison", "Sensitivity"}
+
+
+def test_research_package_rejects_invalid_ledger_shapes():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    client = TestClient(app)
+    assert client.post("/api/research-package", data={"ledger_json": "{}"}).status_code == 400
+    assert client.post("/api/research-package", data={"ledger_json": "[1,2]"}).status_code == 400
