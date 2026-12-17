@@ -27,3 +27,16 @@ Top-level Vercel rewrites send /api and /api/* to the FastAPI service. The FastA
 ## Verification
 
 CI checks the Vercel service configuration, compiles Python modules, runs the API/engine test suite and builds the Next.js frontend. A preview deployment should then be exercised through /api/health, /api/docs and a representative CSV upload before production promotion.
+
+
+## Upload processing limits
+
+The API enforces explicit transfer and expansion limits before parsing uploaded datasets:
+
+- Maximum uploaded transfer size: 4 MiB.
+- Maximum expanded gzip CSV size: 32 MiB. The server reads at most one byte beyond this limit before rejecting the upload, rather than fully decompressing an unbounded stream.
+- Maximum XLSX archive expansion: 32 MiB across all ZIP members.
+- Maximum XLSX archive member count: 1,000.
+- Legacy XLS workbooks remain subject to the 4 MiB transfer cap; they are not ZIP archives and do not receive the XLSX member-count check.
+
+These are resource-protection limits, not a guarantee that every file below the limits will parse successfully. Parsing errors return a client error, and limit violations return HTTP 413. Keep the browser-side compression guidance aligned with these server-side limits.
