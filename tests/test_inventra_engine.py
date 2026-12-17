@@ -214,3 +214,82 @@ def test_value_of_information_accounts_for_information_cost():
     )
     assert result["net_value_of_information"] < 0
     assert result["acquire_information"] is False
+
+
+
+def test_forecast_models_reject_invalid_smoothing_parameters():
+    import pytest
+    from advanced_models import forecast_demand
+    for alpha, beta in ((0, 0.1), (1.1, 0.1), (0.2, float("nan")),
+                        (float("inf"), 0.1), (0.2, -0.1)):
+        with pytest.raises(ValueError):
+            forecast_demand([1, 2, 3], "Exponential smoothing",
+                            alpha=alpha, beta=beta)
+
+
+def test_rolling_origin_backtest_rejects_invalid_window_and_step():
+    import pytest
+    from advanced_models import rolling_origin_backtest
+    series = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    for initial_window, step in ((float("inf"), 1), (float("nan"), 1),
+                                 (2.5, 1), (2, 0), (2, -1),
+                                 (2, float("inf")), (True, 1)):
+        with pytest.raises(ValueError):
+            rolling_origin_backtest(series, initial_window=initial_window, step=step)
+
+
+def test_demand_shift_detector_rejects_invalid_series_and_parameters():
+    import pytest
+    from advanced_models import detect_demand_shifts
+    for series, window, threshold in (
+        ([1, 2, float("nan"), 4], 2, 2),
+        ([1, -2, 3, 4], 2, 2),
+        ([1, 2, 3, 4], 1, 2),
+        ([1, 2, 3, 4], 2.5, 2),
+        ([1, 2, 3, 4], 2, float("inf")),
+        ([[1, 2], [3, 4]], 2, 2),
+    ):
+        with pytest.raises(ValueError):
+            detect_demand_shifts(series, window=window, threshold=threshold)
+
+
+
+def test_bayesian_reorder_point_rejects_invalid_parameters():
+    import pytest
+    from advanced_models import bayesian_poisson_reorder_point
+    invalid = [
+        {"lead_protection_days": float("inf")},
+        {"lead_protection_days": 1.5},
+        {"lead_protection_days": True},
+        {"service_level": float("nan")},
+        {"service_level": 1.0},
+        {"prior_shape": float("inf")},
+        {"prior_rate": float("nan")},
+    ]
+    for kwargs in invalid:
+        params = {"lead_protection_days": 3, "service_level": 0.9}
+        params.update(kwargs)
+        with pytest.raises(ValueError):
+            bayesian_poisson_reorder_point([1, 2, 0, 3], **params)
+
+
+def test_value_of_information_rejects_invalid_numeric_controls():
+    import pytest
+    from advanced_models import value_of_information_gamma_poisson
+    invalid = [
+        {"prior_shape": float("nan")},
+        {"prior_rate": float("inf")},
+        {"sample_days": float("inf")},
+        {"sample_days": 1.5},
+        {"protection_days": True},
+        {"simulations": float("nan")},
+        {"simulations": 99},
+        {"underage_cost": float("inf")},
+        {"overage_cost": float("nan")},
+        {"information_cost": float("inf")},
+        {"seed": -1},
+        {"seed": 1.5},
+    ]
+    for kwargs in invalid:
+        with pytest.raises(ValueError):
+            value_of_information_gamma_poisson(**kwargs)
