@@ -380,3 +380,75 @@ def dynamic_experiment(
             "All demand, costs, stockouts and wealth values are simulated, not observed business outcomes.",
         ],
     }
+
+
+@app.post("/api/dynamic-stress-test")
+def dynamic_stress_test(
+    replications: int = Form(40),
+    seed: int = Form(100),
+    horizon: int = Form(60),
+    opening_cash: float = Form(10000),
+    opening_inventory: int = Form(0),
+    unit_cost: float = Form(4),
+    selling_price: float = Form(9),
+    holding_cost: float = Form(0.02),
+    lead_time: int = Form(3),
+    service_level: float = Form(0.90),
+    prior_shape: float = Form(4),
+    prior_rate: float = Form(1),
+    sample_days: int = Form(3),
+    information_cost: float = Form(5),
+    recovery_rate: float = Form(0.75),
+) -> dict[str, Any]:
+    """Run paired policy comparisons under baseline, demand shock and liquidity stress."""
+    if replications < 2 or replications > 200 or horizon < 4 or horizon > 365:
+        raise HTTPException(status_code=400, detail="Use 2-200 replications and a 4-365 day horizon.")
+    scenarios = [
+        ("Baseline", opening_cash, 1.0, None),
+        ("Demand shock (+50%)", opening_cash, 1.5, horizon // 2),
+        ("Liquidity squeeze (-50% opening cash)", opening_cash * 0.5, 1.0, None),
+        ("Combined shock", opening_cash * 0.5, 1.5, horizon // 2),
+    ]
+    output = []
+    for index, (name, cash, multiplier, shock_day) in enumerate(scenarios):
+        try:
+            detail, _ = compare_information_policies(
+                replications=replications, seed=seed, horizon=horizon,
+                opening_cash=cash, opening_inventory=opening_inventory,
+                unit_cost=unit_cost, selling_price=selling_price,
+                holding_cost=holding_cost, lead_time=lead_time,
+                service_level=service_level, prior_shape=prior_shape,
+                prior_rate=prior_rate, sample_days=sample_days,
+                information_cost=information_cost, recovery_rate=recovery_rate,
+                demand_shock_multiplier=multiplier, demand_shock_day=shock_day,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"{name} failed: {exc}") from exc
+        for policy, group in detail.groupby("policy", sort=False):
+            output.append({
+                "scenario": name,
+                "policy": str(policy),
+                "mean_terminal_wealth": float(group["terminal_wealth"].mean()),
+                "sd_terminal_wealth": float(group["terminal_wealth"].std(ddof=1)),
+                "mean_fill_rate": float(group["fill_rate"].mean()),
+                "mean_lost_sales": float(group["lost_sales"].mean()),
+                "mean_information_cost": float(group["information_cost"].mean()),
+                "mean_cash_constraint_days": float(group["cash_constraint_days"].mean()),
+                "mean_procurement_cost": float(group["procurement_cost"].mean()),
+            })
+    return {
+        "results": output,
+        "design": {
+            "replications_per_policy_per_scenario": replications,
+            "horizon_days": horizon,
+            "seed": seed,
+            "paired_random_numbers": True,
+            "scenarios": [name for name, *_ in scenarios],
+        },
+        "limitations": [
+            "Demand shock is a known +50% step change at the midpoint; it is a designed stress test, not a forecast.",
+            "Liquidity squeeze halves opening cash; it does not model credit lines or supplier renegotiation.",
+            "The information policy uses a stationary Gamma-Poisson belief and may be misspecified after a regime shift.",
+            "All results are simulated under supplied assumptions, not observed business outcomes.",
+        ],
+    }
