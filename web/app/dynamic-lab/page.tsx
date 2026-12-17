@@ -48,7 +48,7 @@ export default function DynamicLab() {
       const json = await response.json();
       if (!response.ok) throw new Error(json.detail || 'Experiment failed');
       setResult(json);
-      setHistory(old => [{ kind: 'Policy comparison', timestamp: new Date().toISOString(), configuration: json.configuration, result: json.policy_summary }, ...old].slice(0, 20));
+      setHistory(old => [{ kind: 'Policy comparison', timestamp: new Date().toISOString(), configuration: json.configuration, reproducibility: json.reproducibility, result: json.policy_summary, paired_effects: json.paired_effects, replication_results: json.replication_results }, ...old].slice(0, 20));
     } catch (e: any) { setError(e.message || 'Could not run the experiment.'); }
     finally { setBusy(false); }
   };
@@ -69,6 +69,16 @@ export default function DynamicLab() {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
     a.href = url; a.download = 'inventra-experiment-log.json'; a.click(); URL.revokeObjectURL(url);
+  };
+  const downloadReplications = () => {
+    const rows = result?.replication_results || [];
+    if (!rows.length) return;
+    const columns = Object.keys(rows[0]);
+    const quote = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(key => quote(row[key])).join(','))].join('\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-paired-replication-results.csv'; a.click(); URL.revokeObjectURL(url);
   };
   const panel: React.CSSProperties = { background: 'linear-gradient(145deg,#142019,#0d1510)', border: '1px solid #2a3c30', borderRadius: 16, padding: 20 };
   const policies = result?.policy_summary || [];
@@ -125,6 +135,8 @@ export default function DynamicLab() {
           <b style={{ fontSize: 13 }}>Experiment design</b>
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.7, marginTop: 8 }}>{result.methodology}</p>
           <p style={{ color: '#718477', fontSize: 10, marginTop: 10 }}>Replications: {result.configuration.replications} · Horizon: {result.configuration.horizon_days} days · Seed: {result.configuration.seed}</p>
+          <p style={{ color: '#718477', fontSize: 10, marginTop: 6 }}>Code version: {result.reproducibility?.code_version || 'not supplied'} · Bootstrap: {result.reproducibility?.bootstrap_samples || 2000} paired resamples · Pairing unit: replication</p>
+          <button onClick={downloadReplications} style={{ marginTop: 12, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '10px 13px', fontWeight: 800, cursor: 'pointer' }}>Export replication-level CSV ↓</button>
           {result.limitations?.map((item: string) => <p key={item} style={{ color: '#819487', fontSize: 10, lineHeight: 1.6, marginTop: 7 }}>• {item}</p>)}
         </div>
       </section>}
