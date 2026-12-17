@@ -1516,7 +1516,7 @@ async def demand_calibration(
 
     train_stats = describe(train)
     test_stats = describe(test)
-    weekday_means = train.groupby(train.index.dayofweek).mean().reindex(range(7), fill_value=0.0)
+    weekday_means = train.groupby(train.index.day_of_week).mean().reindex(range(7), fill_value=0.0)
     weekday_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     weekday_profile = {weekday_names[index]: float(weekday_means.iloc[index]) for index in range(7)}
     positive_weekday_means = [value for value in weekday_profile.values() if value > 0]
