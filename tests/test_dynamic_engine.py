@@ -1,4 +1,5 @@
 import pytest
+import numpy as np
 import pandas as pd
 
 from dynamic_engine import compare_information_policies, simulate_dynamic_episode
@@ -256,9 +257,10 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
     rows = payload["forecast_predictions"]
     assert {"Lower 80", "Upper 80", "Lower 95", "Upper 95"} <= rows[0].keys()
     assert {"lower_80", "upper_80", "interval_80_width"} <= payload["series"][0].keys()
-    assert len(rows) == payload["validation"]["origins"] * 6
+    assert len(rows) == payload["validation"]["origins"] * 8
     assert {row["Method"] for row in rows} == {
         "Historical average", "7-day moving average",
+        "Seasonal naive (7-day)", "Seasonal average (4-week)",
         "Exponential smoothing", "Croston SBA",
         "TSB intermittent", "Holt linear trend",
     }
@@ -386,11 +388,11 @@ def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictio
     payload = response.json()
     assert payload["selected_skus"] == 3
     assert len(payload["sku_summary"]) == 3
-    assert len(payload["method_summary"]) == 6
-    assert len(payload["forecast_predictions"]) == 3 * 10 * 6
+    assert len(payload["method_summary"]) == 8
+    assert len(payload["forecast_predictions"]) == 3 * 10 * 8
     assert all(row["SKU"] in {"SKU-A", "SKU-B", "SKU-C"} for row in payload["forecast_predictions"])
     assert payload["statistical_comparison"]["available"] is True
-    assert len(payload["statistical_comparison"]["pairwise_tests"]) == 15
+    assert len(payload["statistical_comparison"]["pairwise_tests"]) == 28
     assert all("Training observations" in row for row in payload["forecast_predictions"])
     assert "initial 60% training window" in payload["selection_rule"]
 
@@ -405,3 +407,16 @@ def test_multi_sku_forecast_study_rejects_invalid_product_count():
         data={"date_column": "date", "product_column": "sku", "quantity_column": "quantity", "max_products": 1},
     )
     assert response.status_code == 400
+
+
+def test_weekly_seasonal_forecasts_use_only_prior_matching_weekdays():
+    from advanced_models import forecast_demand
+
+    history = np.arange(1, 29, dtype=float)
+    assert forecast_demand(history, "Seasonal naive (7-day)") == pytest.approx(history[-7])
+    assert forecast_demand(history, "Seasonal average (4-week)") == pytest.approx(
+        np.mean([history[-7], history[-14], history[-21], history[-28]])
+    )
+    short = history[:12]
+    assert forecast_demand(short, "Seasonal naive (7-day)") == pytest.approx(short[-7])
+    assert forecast_demand(short, "Seasonal average (4-week)") == pytest.approx(np.mean(short[-7:]))
