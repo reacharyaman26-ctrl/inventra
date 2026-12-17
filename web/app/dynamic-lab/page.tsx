@@ -27,6 +27,8 @@ export default function DynamicLab() {
   const [result, setResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [stress, setStress] = useState<any>(null);
+  const [history, setHistory] = useState<any[]>([]);
   const run = async () => {
     setBusy(true); setError(''); setResult(null);
     try {
@@ -36,8 +38,27 @@ export default function DynamicLab() {
       const json = await response.json();
       if (!response.ok) throw new Error(json.detail || 'Experiment failed');
       setResult(json);
+      setHistory(old => [{ kind: 'Policy comparison', timestamp: new Date().toISOString(), configuration: json.configuration, result: json.policy_summary }, ...old].slice(0, 20));
     } catch (e: any) { setError(e.message || 'Could not run the experiment.'); }
     finally { setBusy(false); }
+  };
+  const runStress = async () => {
+    setBusy(true); setError(''); setStress(null);
+    try {
+      const body = new FormData();
+      Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
+      const response = await fetch(API + '/dynamic-stress-test', { method: 'POST', body });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.detail || 'Stress test failed');
+      setStress(json);
+      setHistory(old => [{ kind: 'Stress suite', timestamp: new Date().toISOString(), configuration: json.design, result: json.results }, ...old].slice(0, 20));
+    } catch (e: any) { setError(e.message || 'Could not run stress tests.'); }
+    finally { setBusy(false); }
+  };
+  const downloadHistory = () => {
+    const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-experiment-log.json'; a.click(); URL.revokeObjectURL(url);
   };
   const panel: React.CSSProperties = { background: 'linear-gradient(145deg,#142019,#0d1510)', border: '1px solid #2a3c30', borderRadius: 16, padding: 20 };
   const policies = result?.policy_summary || [];
@@ -64,6 +85,7 @@ export default function DynamicLab() {
           </label>)}
         </div>
         <button onClick={run} disabled={busy} style={{ marginTop: 20, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '12px 16px', fontWeight: 800, cursor: busy ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Play size={14}/>{busy ? 'Running paired experiment…' : 'Run dynamic experiment'}</button>
+        <button onClick={runStress} disabled={busy} style={{ marginTop: 20, marginLeft: 10, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '12px 16px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Testing scenarios…' : 'Run 4-scenario stress suite'}</button>
         {error && <p role="alert" style={{ color: '#f0a36d', fontSize: 12, marginTop: 14 }}>{error}</p>}
       </section>
       {policies.length > 0 && <section style={{ marginTop: 18 }}>
@@ -87,6 +109,25 @@ export default function DynamicLab() {
           {result.limitations?.map((item: string) => <p key={item} style={{ color: '#819487', fontSize: 10, lineHeight: 1.6, marginTop: 7 }}>• {item}</p>)}
         </div>
       </section>}
+
+      {stress?.results?.length > 0 && <section style={{ marginTop: 20 }}>
+        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>ROBUSTNESS / STRESS-TEST MATRIX</div>
+        <div style={{ ...panel, overflowX: 'auto' }}>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>The same two policies are tested under four designed environments. A demand shock is a step increase from the midpoint; the liquidity squeeze halves opening cash.</p>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 700 }}>
+            <thead><tr>{['Scenario','Policy','Terminal wealth','Fill rate','Lost sales','Cash constraint days'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <tbody>{stress.results.map((r: any) => <tr key={r.scenario + r.policy}>{[r.scenario,r.policy,'₹' + fmt(r.mean_terminal_wealth),fmt(r.mean_fill_rate) + '%',fmt(r.mean_lost_sales),fmt(r.mean_cash_constraint_days)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
+          </table>
+          {stress.limitations?.map((x: string)=><p key={x} style={{ color: '#718477', fontSize: 10, lineHeight: 1.6 }}>• {x}</p>)}
+        </div>
+      </section>}
+      <section style={{ ...panel, marginTop: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div><div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>RESEARCH OPERATIONS</div><h2 style={{ fontSize: 16, margin: '7px 0' }}>Experiment ledger</h2><p style={{ color: '#819487', fontSize: 10, margin: 0 }}>Recent runs in this browser session. Export the log to preserve and share your experiment record.</p></div>
+          <button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export log ↓</button>
+        </div>
+        {history.length === 0 ? <p style={{ color: '#718477', fontSize: 11, marginTop: 18 }}>No experiments recorded yet.</p> : history.map((h, i) => <div key={h.timestamp + i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #26382b', padding: '11px 0', marginTop: 8 }}><div><b style={{ fontSize: 11 }}>{h.kind}</b><div style={{ color: '#718477', fontSize: 9, marginTop: 4 }}>{new Date(h.timestamp).toLocaleString()}</div></div><span style={{ color: '#9eb4ff', fontSize: 10 }}>{h.result?.length || 0} result rows</span></div>)}
+      </section>
     </div>
   </main>;
 }
