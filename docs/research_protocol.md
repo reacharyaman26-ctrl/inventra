@@ -139,3 +139,10 @@ SKU eligibility still requires at least 25 calendar observations over the full a
 Portfolio allocation now reports a separate target inventory position for each SKU. The target is the smallest integer inventory position whose modelled lead-time demand mixture CDF reaches the user-selected service level (default 95%). The mixture incorporates the configured on-time and delayed supplier scenarios. The workspace reports the corresponding order-to-target quantity, the achieved modelled service level after the capital-constrained allocation, and any service-level shortfall.
 
 This is a quantile benchmark, not a guarantee. It is conditional on the Poisson/negative-binomial moment match, independent daily increments, the two-point supplier-delay mixture and user-entered economics/reliability. The shared-capital order recommendation can be below the target quantity because of cash, MOQ, capacity, positive-contribution and search constraints. Report the target and achieved service level separately; do not describe the target as an observed fill rate or realised service level.
+
+
+## 10. Purchase-order workbench
+
+Portfolio Lab can convert positive recommended order quantities into supplier-grouped draft purchase orders. Each draft records its reference, creation timestamp, supplier, SKU quantities, entered unit costs, line totals, lead-time assumptions, target service level and supplier reliability assumption. Users can manually change the local workflow status (Draft, Approved, Placed, Received or Cancelled) and export a line-level PO register.
+
+The workbench is a browser-local planning aid only. It does not transmit orders, contact suppliers, create legal commitments, reconcile invoices, update on-hand inventory or verify receipt. Status changes are user-entered workflow notes and must not be treated as proof of purchase or delivery. Draft values inherit the limitations of the allocation model and must be checked against current quotations, tax, freight, pack sizes, supplier terms, cash availability and authorised purchasing controls before use.
