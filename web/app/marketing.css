@@ -5,3 +5,19 @@ a{color:inherit;text-decoration:none}.mk-shell{min-height:100vh}.mk-nav{height:7
 @media(max-width:850px){.mk-hero{grid-template-columns:1fr;padding:70px 0 55px;gap:35px}.mk-visual{min-height:350px}.mk-grid,.mk-pricing{grid-template-columns:1fr 1fr}.mk-split{grid-template-columns:1fr}.mk-links{gap:12px}.mk-links a:not(.mk-nav-cta){display:none}.mk-cta{align-items:flex-start;flex-direction:column}}
 @media(max-width:560px){.mk-nav{padding:0 17px}.mk-main{padding:0 18px}.mk-grid,.mk-pricing,.mk-contact-grid{grid-template-columns:1fr}.mk-hero h1{font-size:44px}.mk-visual{min-height:300px}.mk-float.two{right:9px}.mk-footer{padding:28px 18px}.mk-cta{padding:25px}.mk-strip{gap:14px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
+
+/* Accessible responsive marketing navigation and linked module cards */
+.mk-mobile-menu{display:none;position:relative;color:var(--ink)}
+.mk-mobile-menu summary{list-style:none;display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;color:#dce8dd;font-size:12px;font-weight:700;cursor:pointer}
+.mk-mobile-menu summary::-webkit-details-marker{display:none}
+.mk-mobile-menu[open] summary{border-color:#78945b;color:var(--lime)}
+.mk-mobile-panel{position:absolute;right:0;top:calc(100% + 10px);z-index:30;width:min(88vw,300px);display:grid;gap:3px;padding:10px;border:1px solid #35483a;border-radius:13px;background:rgba(10,18,12,.98);box-shadow:0 18px 55px rgba(0,0,0,.45);backdrop-filter:blur(14px)}
+.mk-mobile-panel a{padding:12px;border-radius:8px;color:#c3d0c5;font-size:13px}
+.mk-mobile-panel a:hover,.mk-mobile-panel a:focus-visible{background:#1a2b20;color:var(--lime);outline:none}
+.mk-mobile-panel .mk-mobile-cta{margin-top:5px;background:var(--lime);color:#10180e;font-weight:800;text-align:center}
+.mk-module-card{display:flex;flex-direction:column;align-items:flex-start}
+.mk-card-action{display:inline-flex;align-items:center;gap:7px;margin-top:auto;padding-top:19px;color:var(--lime);font-size:11px;font-weight:800}
+.mk-card-action:hover{text-decoration:underline;text-underline-offset:4px}
+.mk-footer-links a:focus-visible,.mk-links a:focus-visible,.mk-card-action:focus-visible{outline:2px solid var(--lime);outline-offset:4px;border-radius:3px}
+@media(max-width:850px){.mk-links{display:none}.mk-mobile-menu{display:block}}
+@media(max-width:560px){.mk-nav{height:68px}.mk-mobile-menu summary{padding:9px 10px}}
