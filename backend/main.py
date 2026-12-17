@@ -684,6 +684,7 @@ def dynamic_experiment(
     sample_days: int = Form(3),
     information_cost: float = Form(5),
     recovery_rate: float = Form(0.75),
+    minimum_cash_reserve: float = Form(0.0),
 ) -> dict[str, Any]:
     """Paired Monte Carlo comparison of Bayesian information acquisition policies."""
     if replications < 2 or replications > 200:
@@ -699,6 +700,7 @@ def dynamic_experiment(
             service_level=service_level, prior_shape=prior_shape,
             prior_rate=prior_rate, sample_days=sample_days,
             information_cost=information_cost, recovery_rate=recovery_rate,
+            minimum_cash_reserve=minimum_cash_reserve,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Dynamic experiment could not be completed: {exc}") from exc
@@ -737,6 +739,7 @@ def dynamic_experiment(
             "service_level": service_level, "prior_shape": prior_shape,
             "prior_rate": prior_rate, "sample_days": sample_days,
             "information_cost": information_cost, "recovery_rate": recovery_rate,
+            "minimum_cash_reserve": minimum_cash_reserve,
         },
         "methodology": "Paired Monte Carlo: both policies share the same seed and latent demand rate in each replication. The information-enabled policy buys a sample only when estimated net value of information is positive.",
         "limitations": [
@@ -771,6 +774,7 @@ def dynamic_regime_experiment(
     regime_persistence: float = Form(0.90),
     regime_high_multiplier: float = Form(2.0),
     initial_high_probability: float = Form(0.25),
+    minimum_cash_reserve: float = Form(0.0),
 ) -> dict[str, Any]:
     """Paired policy experiment under persistent two-state Markov demand regimes."""
     if isinstance(replications, bool) or replications < 2 or replications > 200:
@@ -792,6 +796,7 @@ def dynamic_regime_experiment(
         "regime_persistence": regime_persistence,
         "regime_high_multiplier": regime_high_multiplier,
         "initial_high_probability": initial_high_probability,
+        "minimum_cash_reserve": minimum_cash_reserve,
     }
     try:
         detail, summary = compare_information_policies(
@@ -838,6 +843,7 @@ def dynamic_model_robustness(
     sample_days: int = Form(3),
     information_cost: float = Form(5),
     recovery_rate: float = Form(0.75),
+    minimum_cash_reserve: float = Form(0.0),
     demand_dispersion: float = Form(5),
 ) -> dict[str, Any]:
     """Compare paired information policies under two alternative demand processes."""
@@ -853,6 +859,7 @@ def dynamic_model_robustness(
         "prior_shape": prior_shape, "prior_rate": prior_rate,
         "sample_days": sample_days, "information_cost": information_cost,
         "recovery_rate": recovery_rate,
+        "minimum_cash_reserve": minimum_cash_reserve,
     }
     results = []
     for process in ("gamma_poisson", "overdispersed_negative_binomial"):
@@ -905,11 +912,13 @@ def dynamic_sensitivity(
     sample_days: int = Form(3),
     information_cost: float = Form(5),
     recovery_rate: float = Form(0.75),
+    minimum_cash_reserve: float = Form(0.0),
 ) -> dict[str, Any]:
     """One-factor-at-a-time paired sensitivity analysis around a fixed baseline."""
     allowed = {
         "opening_cash", "information_cost", "sample_days", "lead_time",
         "service_level", "prior_shape", "prior_rate", "recovery_rate",
+        "minimum_cash_reserve",
     }
     if parameter not in allowed:
         raise HTTPException(status_code=400, detail=f"Parameter must be one of: {', '.join(sorted(allowed))}.")
@@ -935,9 +944,11 @@ def dynamic_sensitivity(
         "prior_shape": prior_shape, "prior_rate": prior_rate,
         "sample_days": sample_days, "information_cost": information_cost,
         "recovery_rate": recovery_rate,
+        "minimum_cash_reserve": minimum_cash_reserve,
     }
     bounds = {
         "opening_cash": lambda x: x >= 0,
+        "minimum_cash_reserve": lambda x: x >= 0,
         "information_cost": lambda x: x >= 0,
         "sample_days": lambda x: x >= 1 and x.is_integer(),
         "lead_time": lambda x: x >= 0 and x.is_integer(),
