@@ -20,7 +20,7 @@ INVENTRA is a research prototype for exploring how demand forecasts, replenishme
 
 ## Research methodology
 
-See [the detailed methodology note](docs/research_methodology.md) for the model structure, forecasting baselines, evaluation design and research limitations.
+See [the detailed methodology note](docs/research_methodology.md) for the forecasting baselines and historical evaluation design. The new [dynamic model specification](docs/dynamic_model.md) defines the finite-horizon state, Bayesian demand model, cash and inventory transitions, information-acquisition decision and research assumptions.
 
 ## Research evaluation design
 
@@ -43,6 +43,8 @@ The holdout is still only one historical period. Repeatedly changing assumptions
 - **Demand-shift diagnostics:** rolling mean deviations from an initial baseline. These are exploratory flags, not formal proof of a structural break.
 - **Bayesian replenishment benchmark:** Gamma-Poisson demand-rate learning with a negative-binomial posterior predictive reorder quantile. Assumes conditionally iid Poisson demand with a constant unknown rate.
 - **Endogenous information acquisition experiment:** Monte Carlo Bayesian value-of-sample-information calculation. A hypothetical demand sample updates the Gamma-Poisson posterior before a newsvendor decision; the result is compared with an information-acquisition cost.
+- **Dynamic Bayesian inventory baseline:** `dynamic_engine.py` simulates latent Gamma-Poisson demand, posterior-predictive replenishment, fixed-lead-time pipeline orders, cash constraints, lost sales and optional paid information samples. `compare_information_policies` performs paired-seed Monte Carlo comparisons between information-enabled and no-paid-information policies.
+- **Dynamic experiment API:** `POST /api/dynamic-experiment` exposes the paired policy experiment for the web application.
 - **Capital and lead-time stress testing:** freeze a validation-selected policy and examine simulated fill rate and terminal wealth under alternative cash budgets and lead times.
 - **Research exports:** dataset profile, model comparison, forecast-level CSVs, regime diagnostics and a Markdown research-run snapshot.
 
@@ -76,7 +78,7 @@ Current model scope:
 - Fixed selling price, unit cost and daily holding cost
 - User-defined terminal recovery rate for remaining on-hand inventory
 
-Not currently represented: multiple interacting products, supplier capacity, minimum order quantities, stochastic lead times, trade credit, returns, taxes, variable pricing, perishability, or endogenous information acquisition.
+Not currently represented: multiple interacting products, supplier capacity, minimum order quantities, stochastic lead times, trade credit, returns, taxes, variable pricing, perishability, or an exact Bellman-optimal policy. The dynamic Bayesian module includes a heuristic information-acquisition rule and is a Monte Carlo research baseline, not an exact dynamic-programming solver.
 
 Forecast errors can be dominated by rare bulk transactions and abrupt changes in demand. A good result for one product or time window is not evidence of general model superiority.
 
@@ -93,11 +95,11 @@ streamlit run app.py
 
 ## Testing
 
-The inventory engine has unit tests for core accounting behaviour, lead-time handling, policy selection and invalid inputs. GitHub Actions runs the tests and compiles the application and engine on pushes to `main`.
+The inventory engine has unit tests for core accounting behaviour, lead-time handling, policy selection, Bayesian demand modelling, and the dynamic information-acquisition experiment. GitHub Actions runs the tests and compiles the application and engine on pushes to `main`.
 
 ```bash
 python -m pip install numpy pandas pytest
-python -m compileall -q app.py inventra_engine.py
+python -m compileall -q app.py inventra_engine.py dynamic_engine.py backend/main.py
 python -m pytest -q
 ```
 

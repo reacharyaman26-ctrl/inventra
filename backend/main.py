@@ -23,6 +23,7 @@ if ROOT not in sys.path:
 
 from advanced_models import (FORECAST_METHODS, rolling_origin_backtest, detect_demand_shifts, forecast_demand, bayesian_poisson_reorder_point, value_of_information_gamma_poisson)
 from inventra_engine import evaluate_policies, simulate_policy
+from dynamic_engine import compare_information_policies
 
 app = FastAPI(title="INVENTRA API", version="0.1.0", description="Inventory intelligence and research API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 origins = os.getenv("INVENTRA_CORS_ORIGINS", "http://localhost:3000").split(",")
@@ -309,4 +310,73 @@ async def optimise(
             "selection_rule": "Select on validation only; evaluate the frozen policy once on the final chronological holdout.",
         },
         "warning": "Results are simulated under user-supplied costs, cash, opening inventory and lead time. They are not observed business savings. Repeatedly changing assumptions after inspecting holdout results invalidates the holdout.",
+    }
+
+
+@app.post("/api/dynamic-experiment")
+def dynamic_experiment(
+    replications: int = Form(30),
+    seed: int = Form(42),
+    horizon: int = Form(45),
+    opening_cash: float = Form(10000),
+    opening_inventory: int = Form(0),
+    unit_cost: float = Form(4),
+    selling_price: float = Form(9),
+    holding_cost: float = Form(0.02),
+    lead_time: int = Form(3),
+    service_level: float = Form(0.90),
+    prior_shape: float = Form(4),
+    prior_rate: float = Form(1),
+    sample_days: int = Form(3),
+    information_cost: float = Form(5),
+    recovery_rate: float = Form(0.75),
+) -> dict[str, Any]:
+    """Paired Monte Carlo comparison of Bayesian information acquisition policies."""
+    if replications < 2 or replications > 200:
+        raise HTTPException(status_code=400, detail="Replications must be between 2 and 200.")
+    if horizon < 2 or horizon > 365:
+        raise HTTPException(status_code=400, detail="Horizon must be between 2 and 365 days.")
+    try:
+        detail, _ = compare_information_policies(
+            replications=replications, seed=seed, horizon=horizon,
+            opening_cash=opening_cash, opening_inventory=opening_inventory,
+            unit_cost=unit_cost, selling_price=selling_price,
+            holding_cost=holding_cost, lead_time=lead_time,
+            service_level=service_level, prior_shape=prior_shape,
+            prior_rate=prior_rate, sample_days=sample_days,
+            information_cost=information_cost, recovery_rate=recovery_rate,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Dynamic experiment could not be completed: {exc}") from exc
+
+    metrics = [
+        "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
+        "holding_cost", "information_cost", "information_days",
+        "cash_constraint_days",
+    ]
+    policy_summary = []
+    for policy, group in detail.groupby("policy", sort=False):
+        row: dict[str, Any] = {"policy": str(policy), "replications": int(len(group))}
+        for metric in metrics:
+            row[metric + "_mean"] = float(group[metric].mean())
+            row[metric + "_std"] = float(group[metric].std(ddof=1))
+        policy_summary.append(row)
+    return {
+        "policy_summary": policy_summary,
+        "configuration": {
+            "replications": replications, "seed": seed, "horizon_days": horizon,
+            "opening_cash": opening_cash, "opening_inventory": opening_inventory,
+            "unit_cost": unit_cost, "selling_price": selling_price,
+            "holding_cost": holding_cost, "lead_time": lead_time,
+            "service_level": service_level, "prior_shape": prior_shape,
+            "prior_rate": prior_rate, "sample_days": sample_days,
+            "information_cost": information_cost, "recovery_rate": recovery_rate,
+        },
+        "methodology": "Paired Monte Carlo: both policies share the same seed and latent demand rate in each replication. The information-enabled policy buys a sample only when estimated net value of information is positive.",
+        "limitations": [
+            "Stationary Gamma-Poisson demand is a simplifying baseline, not a fitted forecast for the uploaded sales history.",
+            "The information-value decision is a Monte Carlo heuristic, not an exact Bellman-optimal action.",
+            "Stockouts censor routine sales observations; censored observations are excluded from posterior updates.",
+            "All demand, costs, stockouts and wealth values are simulated, not observed business outcomes.",
+        ],
     }

@@ -1,0 +1,182 @@
+"""Dynamic, capital-constrained inventory simulation with Bayesian information acquisition.
+
+This is a Monte Carlo research baseline, not an exact dynamic-programming solution.
+Demand is generated from a stationary Gamma-Poisson hierarchy so information value
+can be evaluated under a known data-generating process.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+import numpy as np
+import pandas as pd
+from scipy.stats import nbinom
+
+from advanced_models import value_of_information_gamma_poisson
+
+
+@dataclass
+class DynamicEpisode:
+    terminal_wealth: float
+    ending_cash: float
+    ending_inventory: float
+    total_demand: float
+    units_sold: float
+    lost_sales: float
+    fill_rate: float
+    procurement_cost: float
+    holding_cost: float
+    information_cost: float
+    information_days: int
+    cash_constraint_days: int
+    posterior_mean_daily: float
+
+
+def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
+              selling_price, holding_cost, lead_time, service_level,
+              prior_shape, prior_rate, sample_days, information_cost,
+              recovery_rate):
+    if isinstance(horizon, bool) or int(horizon) != horizon or horizon < 2:
+        raise ValueError("Horizon must be a whole number of at least two days.")
+    if isinstance(lead_time, bool) or int(lead_time) != lead_time or lead_time < 0:
+        raise ValueError("Lead time must be a non-negative whole number.")
+    if isinstance(sample_days, bool) or int(sample_days) != sample_days or sample_days < 1:
+        raise ValueError("Sample days must be a positive whole number.")
+    vals = [opening_cash, opening_inventory, unit_cost, selling_price,
+            holding_cost, service_level, prior_shape, prior_rate,
+            information_cost, recovery_rate]
+    if not np.all(np.isfinite(vals)):
+        raise ValueError("All inputs must be finite.")
+    if opening_cash < 0 or opening_inventory < 0 or unit_cost <= 0:
+        raise ValueError("Cash and inventory must be non-negative; unit cost must be positive.")
+    if selling_price <= 0 or holding_cost < 0 or information_cost < 0:
+        raise ValueError("Selling price must be positive; costs cannot be negative.")
+    if not 0 < service_level < 1 or prior_shape <= 0 or prior_rate <= 0:
+        raise ValueError("Service level must be in (0,1) and Gamma prior parameters positive.")
+    if not 0 <= recovery_rate <= 1:
+        raise ValueError("Recovery rate must be between zero and one.")
+
+
+def simulate_dynamic_episode(
+    *, seed: int = 42, horizon: int = 60, opening_cash: float = 1000,
+    opening_inventory: int = 0, unit_cost: float = 4, selling_price: float = 8,
+    holding_cost: float = 0.05, lead_time: int = 2, service_level: float = 0.90,
+    prior_shape: float = 4, prior_rate: float = 1,
+    sample_days: int = 3, information_cost: float = 5,
+    acquire_information: bool = True, recovery_rate: float = 0.75,
+) -> DynamicEpisode:
+    """Simulate one episode; all demand and information signals share one latent rate."""
+    _validate(
+        horizon=horizon, opening_cash=opening_cash, opening_inventory=opening_inventory,
+        unit_cost=unit_cost, selling_price=selling_price, holding_cost=holding_cost,
+        lead_time=lead_time, service_level=service_level, prior_shape=prior_shape,
+        prior_rate=prior_rate, sample_days=sample_days, information_cost=information_cost,
+        recovery_rate=recovery_rate,
+    )
+    latent_rng, demand_rng, signal_rng = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3)]
+    latent_rate = float(latent_rng.gamma(prior_shape, 1.0 / prior_rate))
+    shape, rate = float(prior_shape), float(prior_rate)
+    cash, inventory = float(opening_cash), float(opening_inventory)
+    pipeline: dict[int, float] = {}
+    totals = dict(demand=0.0, sold=0.0, lost=0.0, procurement=0.0,
+                  holding=0.0, info_cost=0.0)
+    info_days = constraint_days = 0
+    protection = int(lead_time) + 1
+
+    for day in range(int(horizon)):
+        inventory += pipeline.pop(day, 0.0)
+
+        # Purchase an independent sample only when its estimated net value is positive.
+        underage = max(selling_price - unit_cost, 1e-6)
+        overage = unit_cost + holding_cost * protection
+        can_buy_signal = cash >= information_cost
+        if acquire_information and can_buy_signal:
+            voi = value_of_information_gamma_poisson(
+                prior_shape=shape, prior_rate=rate, sample_days=int(sample_days),
+                protection_days=protection, underage_cost=underage,
+                overage_cost=overage, information_cost=information_cost,
+                simulations=1200, seed=seed + day,
+            )
+            if voi["acquire_information"]:
+                signal = int(signal_rng.poisson(latent_rate * sample_days))
+                shape += signal
+                rate += sample_days
+                cash -= information_cost
+                totals["info_cost"] += information_cost
+                info_days += 1
+
+        # Posterior predictive reorder point for the lead-time protection period.
+        prob = rate / (rate + protection)
+        target = int(nbinom.ppf(service_level, shape, prob))
+        inventory_position = inventory + sum(pipeline.values())
+        desired = max(0, target - inventory_position)
+
+        arrival_day = day + int(lead_time)
+        if desired > 0 and arrival_day < horizon:
+            affordable = int(np.floor(max(cash, 0.0) / unit_cost))
+            order = min(desired, affordable)
+            if order < desired:
+                constraint_days += 1
+            if order:
+                cash -= order * unit_cost
+                totals["procurement"] += order * unit_cost
+                if lead_time == 0:
+                    inventory += order
+                else:
+                    pipeline[arrival_day] = pipeline.get(arrival_day, 0.0) + order
+
+        demand = int(demand_rng.poisson(latent_rate))
+        available = inventory
+        sold = min(available, demand)
+        lost = demand - sold
+        inventory -= sold
+        cash += sold * selling_price
+        day_holding = inventory * holding_cost
+        cash -= day_holding
+
+        totals["demand"] += demand
+        totals["sold"] += sold
+        totals["lost"] += lost
+        totals["holding"] += day_holding
+
+        # Sales reveal demand only when there was no stockout. Censored sales are
+        # deliberately excluded rather than falsely treated as full demand.
+        if lost == 0:
+            shape += demand
+            rate += 1.0
+
+    fill = 100.0 * totals["sold"] / totals["demand"] if totals["demand"] else 100.0
+    wealth = cash + inventory * unit_cost * recovery_rate
+    return DynamicEpisode(
+        terminal_wealth=float(wealth), ending_cash=float(cash),
+        ending_inventory=float(inventory), total_demand=float(totals["demand"]),
+        units_sold=float(totals["sold"]), lost_sales=float(totals["lost"]),
+        fill_rate=float(fill), procurement_cost=float(totals["procurement"]),
+        holding_cost=float(totals["holding"]), information_cost=float(totals["info_cost"]),
+        information_days=int(info_days), cash_constraint_days=int(constraint_days),
+        posterior_mean_daily=float(shape / rate),
+    )
+
+
+def compare_information_policies(*, replications: int = 100, seed: int = 42, **kwargs):
+    """Paired Monte Carlo comparison with and without paid information acquisition."""
+    if isinstance(replications, bool) or int(replications) != replications or replications < 2:
+        raise ValueError("At least two replications are required.")
+    rows = []
+    for i in range(int(replications)):
+        common_seed = int(seed) + i
+        for enabled in (False, True):
+            result = simulate_dynamic_episode(
+                seed=common_seed, acquire_information=enabled, **kwargs
+            )
+            row = asdict(result)
+            row["policy"] = "Information enabled" if enabled else "No paid information"
+            row["replication"] = i
+            rows.append(row)
+    detail = pd.DataFrame(rows)
+    metrics = [
+        "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
+        "holding_cost", "information_cost", "information_days",
+        "cash_constraint_days",
+    ]
+    summary = detail.groupby("policy")[metrics].agg(["mean", "std"]).round(4)
+    return detail, summary

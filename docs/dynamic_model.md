@@ -1,0 +1,102 @@
+# INVENTRA dynamic inventory and information model
+
+## 1. Research question
+
+How should a capital-constrained firm jointly choose replenishment and demand-information acquisition over a finite horizon when demand is uncertain?
+
+## 2. Model scope and timing
+
+The initial computational model is a single-SKU, finite-horizon, lost-sales system with cash-funded procurement, fixed supplier lead time, per-unit holding costs, and a stationary but unknown Poisson demand rate. The unknown rate is represented by a Gamma prior. This is a deliberately tractable baseline, not a claim that retail demand is stationary.
+
+At the beginning of period t:
+1. Receive orders whose lead time has elapsed.
+2. Optionally purchase an independent demand-information sample.
+3. Update the Gamma posterior using the sample.
+4. Choose a cash-feasible replenishment quantity.
+5. Realise demand, sell available units, and record lost sales.
+6. Update the posterior from uncensored point-of-sale observations only.
+7. Pay holding costs and move to the next period.
+
+Orders are paid for when placed. Orders that cannot arrive within the horizon are not placed. The baseline excludes backorders, trade credit, multiple SKUs, stochastic lead times, returns, and supplier constraints.
+
+## 3. State, actions, and uncertainty
+
+Let the state at the start of period t be
+\[
+s_t=(C_t,I_t,\mathcal P_t,a_t,b_t),
+\]
+where C is cash, I is on-hand inventory, \(\mathcal P_t\) is the outstanding-order pipeline, and \(\lambda\mid\mathcal H_t\sim\mathrm{Gamma}(a_t,b_t)\) uses the shape-rate parameterisation.
+
+Actions are:
+- \(u_t\in\{0,1\}\): whether to acquire a sample of \(m\) demand observations at information cost k
+- \(q_t\in\mathbb Z_{\geq0}\): replenishment quantity, subject to \(cq_t\leq C_t-ku_t\)
+
+Conditional on the latent rate, daily demand is Poisson:
+\[
+D_t\mid\lambda\sim\mathrm{Poisson}(\lambda).
+\]
+A paid sample total \(Y_t\mid\lambda\sim\mathrm{Poisson}(m\lambda)\) updates the posterior. With a Gamma(shape a, rate b) prior:
+\[
+a_t^+=a_t+Y_t,\qquad b_t^+=b_t+m.
+\]
+When inventory is sufficient to meet demand, the uncensored sales observation updates the posterior by adding observed demand and one observation day. If a stockout occurs, the sales count is censored and is not treated as the true demand count.
+
+The posterior predictive demand over an h-day protection period is negative-binomial:
+\[
+D_{t:t+h-1}\mid\mathcal H_t\sim\mathrm{NegBin}\left(a_t,\frac{b_t}{b_t+h}\right),
+\]
+with mean \(ha_t/b_t\) and variance \(ha_t/b_t+h^2a_t/b_t^2\).
+
+## 4. Inventory and cash transitions
+
+Let \(A_t\) be pipeline arrivals at the start of period t and \(L\) the fixed lead time. Available stock before sales is:
+\[
+X_t=I_t+A_t+q_t\mathbf 1_{\{L=0\}}.
+\]
+Sales and lost sales are:
+\[
+S_t=\min(X_t,D_t),\qquad U_t=(D_t-X_t)^+.
+\]
+Ending inventory is \(I_{t+1}=X_t-S_t\). For \(L>0\), an order placed in t enters the pipeline for arrival at t+L. The order is paid immediately:
+\[
+C_t^+=C_t-ku_t-cq_t.
+\]
+After sales and holding cost:
+\[
+C_{t+1}=C_t^++pS_t-hI_{t+1}.
+\]
+The order constraint is \(cq_t\le C_t-ku_t\), and orders arriving after the final period are prohibited.
+
+## 5. Objective
+
+For terminal inventory recovery fraction \(\rho\in[0,1]\), the simulated terminal objective is:
+\[
+W_{T+1}=C_{T+1}+\rho cI_{T+1}.
+\]
+The research objective is to compare policies on expected terminal wealth, fill rate, lost sales, procurement expenditure, holding cost, information expenditure, and cash-constraint frequency:
+\[
+\max_{\pi}\;\mathbb E_\pi[W_{T+1}],
+\]
+subject to the cash and non-negative-order constraints. The current code evaluates a transparent rolling policy by Monte Carlo; it is not an exact global solution of the Bellman equation.
+
+## 6. Endogenous information rule
+
+At each period, the model estimates the expected value of a sample using a Gamma-Poisson Bayesian newsvendor experiment with underage cost equal to lost contribution margin and overage cost based on procurement plus holding exposure. Information is acquired only when estimated net value of information is positive and the cash budget can fund it. The posterior is then updated with the realised sample before replenishment.
+
+This is an explicit, testable information-acquisition heuristic. It is not an optimal stopping theorem. Sensitivity analysis should vary prior parameters, sample size, information cost, service level, lead time, and capital.
+
+## 7. Evaluation design and interpretation
+
+Use paired random seeds for the information-enabled and information-disabled policies so both experience the same latent demand environment. Report means and dispersion across replications, not only the best run. The model-generated latent demand, stockouts, costs, and terminal wealth are simulated quantities. A sales-history dataset without stock-on-hand and stockout records cannot identify unconstrained demand or validate realised business savings.
+
+## 8. Core assumptions to challenge in later work
+
+1. Stationary latent demand rate within an episode
+2. Conditional Poisson daily demand
+3. Gamma prior and conditionally independent observations
+4. Information samples are unbiased and independent conditional on the latent rate
+5. Fixed lead time and deterministic unit economics
+6. Lost sales rather than backorders
+7. No supplier minimums, capacity limits, or credit terms
+
+The next research extension should compare this stationary baseline with regime-switching or time-varying demand and assess robustness under misspecified priors.
