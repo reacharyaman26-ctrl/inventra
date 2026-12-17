@@ -5,6 +5,18 @@ import numpy as np
 from scipy.stats import nbinom, poisson
 
 
+def _finite_number(value: Any, label: str) -> float:
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{label} must be numeric, not boolean.")
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be a finite number.") from exc
+    if not np.isfinite(number):
+        raise ValueError(f"{label} must be a finite number.")
+    return number
+
+
 def _distribution(mean: float, variance: float):
     mean = max(float(mean), 0.0)
     variance = max(float(variance), mean)
@@ -81,17 +93,14 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     First purchase for a SKU must satisfy its MOQ. Later units are allocated
     one at a time. Capacity is a per-planning-cycle order cap.
     """
-    if isinstance(opening_cash, (bool, np.bool_)) or not np.isfinite(opening_cash) or opening_cash < 0:
-        raise ValueError("Opening cash must be finite and non-negative.")
-    if (isinstance(max_total_units, (bool, np.bool_))
-            or not np.isfinite(max_total_units)
-            or int(max_total_units) != max_total_units
-            or not 1 <= max_total_units <= 5000):
+    opening_cash = _finite_number(opening_cash, "Opening cash")
+    if opening_cash < 0:
+        raise ValueError("Opening cash must be non-negative.")
+    max_total_units = _finite_number(max_total_units, "Allocation search limit")
+    if int(max_total_units) != max_total_units or not 1 <= max_total_units <= 5000:
         raise ValueError("Allocation search limit must be a whole number from 1 to 5000 units.")
-    if (isinstance(max_units_per_product, (bool, np.bool_))
-            or not np.isfinite(max_units_per_product)
-            or int(max_units_per_product) != max_units_per_product
-            or not 1 <= max_units_per_product <= 1000000):
+    max_units_per_product = _finite_number(max_units_per_product, "Per-product allocation limit")
+    if int(max_units_per_product) != max_units_per_product or not 1 <= max_units_per_product <= 1000000:
         raise ValueError("Per-product allocation limit must be a whole number from 1 to 1000000 units.")
     if not isinstance(products, list) or not products:
         raise ValueError("Provide a non-empty list of product assumptions.")
@@ -122,6 +131,8 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             x[key] = numeric
         if x["daily_mean"] < 0 or x["daily_variance"] < 0 or x["unit_cost"] <= 0:
             raise ValueError(f"Demand and variance must be non-negative and unit cost positive for {sku}.")
+        if x["daily_mean"] == 0 and x["daily_variance"] > 0:
+            raise ValueError(f"Positive demand variance cannot be paired with a zero mean for {sku}.")
         if any(x[k] < 0 for k in ("selling_price", "on_hand", "inbound_units", "holding_cost", "salvage_value")):
             raise ValueError(f"Prices, stock and costs cannot be negative for {sku}.")
         if x["lead_time"] < 1 or int(x["lead_time"]) != x["lead_time"]:
