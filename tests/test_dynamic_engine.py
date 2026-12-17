@@ -478,3 +478,22 @@ def test_minimum_cash_reserve_is_a_valid_sensitivity_parameter():
     )
     assert result["parameter"] == "minimum_cash_reserve"
     assert [x["parameter_value"] for x in result["results"]] == [0, 100]
+
+
+def test_posterior_discount_one_matches_stationary_baseline_and_lower_discount_is_valid():
+    baseline = simulate_dynamic_episode(seed=812, horizon=35, posterior_discount=1.0)
+    explicit = simulate_dynamic_episode(seed=812, horizon=35)
+    assert baseline == explicit
+    adaptive = simulate_dynamic_episode(
+        seed=812, horizon=35, demand_process="markov_regime_switching",
+        regime_persistence=0.95, regime_high_multiplier=2.5,
+        posterior_discount=0.85,
+    )
+    assert np.isfinite(adaptive.posterior_mean_daily)
+    assert adaptive.posterior_mean_daily >= 0
+
+def test_posterior_discount_rejects_invalid_values():
+    import pytest
+    for value in (0, -0.1, 1.01, float("nan")):
+        with pytest.raises(ValueError, match="Posterior discount"):
+            simulate_dynamic_episode(posterior_discount=value)
