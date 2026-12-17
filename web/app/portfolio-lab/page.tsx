@@ -1,0 +1,89 @@
+'use client';
+import {useMemo,useRef,useState} from 'react';
+import Link from 'next/link';
+import {ArrowLeft,Database,FileUp,Play,Download} from 'lucide-react';
+const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
+const MAX_UPLOAD=4*1024*1024;
+async function uploadFile(file:File):Promise<File>{
+ if(file.name.toLowerCase().endsWith('.csv')&&typeof CompressionStream!=='undefined'){
+  const blob=await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  if(blob.size>MAX_UPLOAD)throw new Error('Compressed file exceeds the 4 MB upload limit.');
+  return new File([blob],file.name+'.gz',{type:'application/gzip'});
+ }
+ if(file.size>MAX_UPLOAD)throw new Error('Excel file exceeds 4 MB. Export as CSV to enable compression.');
+ return file;
+}
+const panel:React.CSSProperties={background:'linear-gradient(145deg,#111b14,#0d1510)',border:'1px solid #24362a',borderRadius:14,padding:18,minWidth:0};
+const field:React.CSSProperties={width:'100%',background:'#0a130d',border:'1px solid #304236',borderRadius:7,color:'#e5eee5',padding:'9px 10px',fontSize:12};
+const label:React.CSSProperties={display:'block',fontSize:9,color:'#84978a',letterSpacing:'.1em',marginBottom:6,fontFamily:'monospace'};
+const fmt=(v:any)=>v==null?'—':new Intl.NumberFormat('en-GB',{maximumFractionDigits:2}).format(Number(v));
+type Assumption={product:string;unit_cost:string;selling_price:string;on_hand:string;lead_time:string;holding_cost:string;salvage_value:string};
+export default function PortfolioLab(){
+ const picker=useRef<HTMLInputElement>(null);
+ const [file,setFile]=useState<File|null>(null),[columns,setColumns]=useState<string[]>([]),[products,setProducts]=useState<Assumption[]>([]);
+ const [dateCol,setDateCol]=useState(''),[productCol,setProductCol]=useState(''),[qtyCol,setQtyCol]=useState(''),[cash,setCash]=useState('10000');
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState('Import a multi-product sales history to begin.'),[result,setResult]=useState<any>(null);
+ const included=useMemo(()=>products.length,[products]);
+ const update=(index:number,key:keyof Assumption,value:string)=>setProducts(prev=>prev.map((p,i)=>i===index?{...p,[key]:value}:p));
+ const inspect=async(f:File)=>{
+  setFile(f);setResult(null);setBusy(true);setNotice('Inspecting product catalogue…');
+  try{
+   const fd=new FormData();fd.append('file',await uploadFile(f));
+   const r=await fetch(API+'/inspect',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Dataset inspection failed.');
+   setColumns(j.columns||[]);setDateCol(j.suggested?.date||j.columns[0]||'');setProductCol(j.suggested?.product||j.columns[0]||'');setQtyCol(j.suggested?.quantity||j.columns[0]||'');
+   const skus=(j.products||[]).slice(0,40);
+   setProducts(skus.map((product:string)=>({product,unit_cost:'4',selling_price:'9',on_hand:'0',lead_time:'3',holding_cost:'0.02',salvage_value:'0'})));
+   setNotice('Dataset inspected. Configure product economics and run the portfolio allocation.');
+  }catch(e:any){setNotice(e.message);}finally{setBusy(false);}
+ };
+ const run=async()=>{
+  if(!file||!products.length)return;
+  setBusy(true);setResult(null);setNotice('Estimating product demand distributions and allocating shared working capital…');
+  try{
+   const fd=new FormData();fd.append('file',await uploadFile(file));fd.append('date_column',dateCol);fd.append('product_column',productCol);fd.append('quantity_column',qtyCol);fd.append('opening_cash',cash);
+   fd.append('assumptions_json',JSON.stringify(products.map(p=>({product:p.product,unit_cost:Number(p.unit_cost),selling_price:Number(p.selling_price),on_hand:Number(p.on_hand),lead_time:Number(p.lead_time),holding_cost:Number(p.holding_cost),salvage_value:Number(p.salvage_value)}))));
+   const r=await fetch(API+'/portfolio-optimise',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Portfolio allocation failed.');
+   setResult(j);setNotice('Portfolio allocation complete. Review excluded products and assumptions before using the output.');
+  }catch(e:any){setNotice(e.message);}finally{setBusy(false);}
+ };
+ const exportCsv=()=>{
+  if(!result?.allocation)return;
+  const rows=result.allocation;const headers=Object.keys(rows[0]||{});
+  const csv=[headers.join(','),...rows.map((row:any)=>headers.map(h=>JSON.stringify(row[h]??'')).join(','))].join('\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='inventra-portfolio-allocation.csv';a.click();URL.revokeObjectURL(url);
+ };
+ return <div className="inventra-app"><div className="inventra-main" style={{maxWidth:1500}}>
+  <div className="topbar"><div><div className="topbar-title">INVENTRA / PORTFOLIO LAB / SYSTEM 02</div><div style={{fontSize:10,color:'#617469',marginTop:6}}>Multi-product working-capital allocation</div></div><Link href="/" className="action-btn" style={{textDecoration:'none',display:'inline-flex',alignItems:'center',gap:7}}><ArrowLeft size={13}/> Workspace</Link></div>
+  <div style={{margin:'25px 0 22px'}}><div className="eyebrow2">PORTFOLIO INTELLIGENCE / SHARED CAPITAL CONSTRAINT</div><h1 style={{fontSize:'clamp(27px,4vw,42px)',fontWeight:850,letterSpacing:'-1.8px',marginTop:9}}>One capital pool. <span style={{color:'#c8f27a'}}>Many products.</span></h1><p style={{color:'#82958a',fontSize:12,lineHeight:1.7,maxWidth:760,marginTop:9}}>Estimate demand uncertainty across a catalogue, then allocate limited working capital using expected marginal contribution per unit of cash.</p></div>
+  <div style={{...panel,marginBottom:14}}>
+   <div className="section-head"><h2><Database size={14} style={{display:'inline',marginRight:8}}/>01 / Import catalogue sales</h2><span>{file?file.name:'NO DATASET'}</span></div>
+   <input ref={picker} type="file" accept=".csv,.xlsx,.xls" hidden onChange={e=>e.target.files?.[0]&&inspect(e.target.files[0])}/>
+   <button className="action-btn primary" onClick={()=>picker.current?.click()} disabled={busy}><FileUp size={13} style={{display:'inline',marginRight:7}}/>Import sales dataset</button>
+   {columns.length>0&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12,marginTop:16}}>
+    {[['Date column',dateCol,setDateCol],['Product / SKU column',productCol,setProductCol],['Quantity column',qtyCol,setQtyCol]].map(([name,value,set]:any)=><label key={name}><span style={label}>{name}</span><select style={field} value={value} onChange={e=>set(e.target.value)}>{columns.map(col=><option key={col} value={col}>{col}</option>)}</select></label>)}
+   </div>}
+  </div>
+  {products.length>0&&<div style={{...panel,marginBottom:14}}>
+   <div className="section-head"><h2>02 / Product economics</h2><span>{included} PRODUCTS · EDIT ASSUMPTIONS</span></div>
+   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12,marginBottom:16}}>
+    <label><span style={label}>AVAILABLE WORKING CAPITAL</span><input style={field} type="number" min="0" value={cash} onChange={e=>setCash(e.target.value)}/></label>
+   </div>
+   <div style={{overflowX:'auto'}}><table className="table-mini" style={{minWidth:850}}><thead><tr>{['Product','Unit cost','Selling price','On hand','Lead days','Holding cost / unit','Salvage value'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
+    {products.map((p,i)=><tr key={p.product}><td style={{color:'#dff2cf',fontWeight:700}}>{p.product}</td>{(['unit_cost','selling_price','on_hand','lead_time','holding_cost','salvage_value'] as const).map(k=><td key={k}><input aria-label={p.product+' '+k} style={{...field,minWidth:90,padding:'7px'}} type="number" min="0" step={k==='lead_time'?'1':'0.01'} value={p[k]} onChange={e=>update(i,k,e.target.value)}/></td>)}</tr>)}
+   </tbody></table></div>
+   <p style={{fontSize:10,color:'#708377',lineHeight:1.6,marginTop:12}}>Demand mean and variance are estimated separately for each product from daily sales, including zero-sale calendar days. Costs, prices, inventory and lead times are assumptions you provide.</p>
+   <button className="action-btn primary" style={{marginTop:14}} onClick={run} disabled={busy||!file||!products.length}><Play size={13} style={{display:'inline',marginRight:7}}/>{busy?'Calculating…':'Run portfolio allocation'}</button>
+  </div>}
+  <div style={{fontSize:11,color:'#a7b8aa',padding:'11px 14px',border:'1px solid #2a3b2e',borderRadius:9,background:'#101a13',marginBottom:14}}>{busy?'◌ ':''}{notice}</div>
+  {result&&<><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:10,marginBottom:14}}>
+   { [['CAPITAL DEPLOYED',fmt(result.cash_allocated)],['CASH REMAINING',fmt(result.cash_remaining)],['UNITS ORDERED',fmt(result.units_ordered)],['MODELLED CONTRIBUTION',fmt(result.portfolio_expected_marginal_contribution)]].map(([k,v])=><div key={k} style={panel}><div className="signal-tag">{k}</div><div style={{fontSize:25,fontWeight:850,marginTop:11,color:'#dff2cf'}}>{v}</div></div>)}
+  </div>
+  <div style={{...panel,marginBottom:14}}>
+   <div className="section-head"><h2>03 / Recommended allocation</h2><button className="action-btn" onClick={exportCsv}><Download size={12} style={{display:'inline',marginRight:6}}/>Export CSV</button></div>
+   <div style={{overflowX:'auto'}}><table className="table-mini" style={{minWidth:820}}><thead><tr>{['Product','Daily mean','Lead-time demand','Order qty','Cash allocated','Expected contribution','Stockout probability'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{result.allocation.map((x:any)=><tr key={x.product}><td style={{color:'#dff2cf',fontWeight:700}}>{x.product}</td><td>{fmt(x.daily_mean)}</td><td>{fmt(x.lead_time_demand_mean)}</td><td style={{color:'#c8f27a',fontWeight:800}}>{fmt(x.recommended_order)}</td><td>{fmt(x.cash_allocated)}</td><td>{fmt(x.expected_marginal_contribution)}</td><td>{fmt(x.estimated_lead_time_stockout_probability*100)}%</td></tr>)}</tbody></table></div>
+  </div>
+  {result.data_diagnostics?.length>0&&<div style={{...panel,marginBottom:14}}><h2 style={{fontSize:13,marginBottom:12}}>Data coverage</h2>{result.data_diagnostics.map((x:any)=><div key={x.product} style={{display:'flex',justifyContent:'space-between',padding:'7px 0',borderBottom:'1px solid #1d2d22',fontSize:10,color:'#9bac9f'}}><span>{x.product}</span><span style={{color:x.status==='included'?'#c8f27a':'#d6a66e'}}>{x.status}{x.observations?' · '+x.observations+' days':x.reason?' · '+x.reason:''}</span></div>)}</div>}
+  <div style={{...panel}}><h2 style={{fontSize:13,marginBottom:10}}>Model boundaries</h2><p style={{fontSize:10,color:'#82958a',lineHeight:1.7,marginBottom:8}}>Allocation method: {result.method}. Demand distribution: {result.demand_model}. This is a greedy marginal-value heuristic, not an exact global optimisation solution.</p>{result.limitations?.map((x:string)=><p key={x} style={{fontSize:10,color:'#82958a',lineHeight:1.65,marginTop:5}}>• {x}</p>)}</div>
+  </>}
+ </div></div>;
+}
