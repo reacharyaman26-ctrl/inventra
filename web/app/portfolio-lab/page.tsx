@@ -55,7 +55,7 @@ export default function PortfolioLab(){
   const csv=[headers.join(','),...rows.map((row:any)=>headers.map(h=>JSON.stringify(row[h]??'')).join(','))].join('\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='inventra-inventory-risk-report.csv';a.click();URL.revokeObjectURL(url);
  };
- return <div className="inventra-app"><div className="inventra-main" style={{maxWidth:1500}}>
+ return <div className="inventra-app portfolio-app"><div className="inventra-main portfolio-workspace" style={{maxWidth:1500}}>
   <div className="topbar"><div><div className="topbar-title">INVENTRA / PORTFOLIO LAB / SYSTEM 02</div><div style={{fontSize:10,color:'#617469',marginTop:6}}>Multi-product working-capital allocation</div></div><Link href="/" className="action-btn" style={{textDecoration:'none',display:'inline-flex',alignItems:'center',gap:7}}><ArrowLeft size={13}/> Workspace</Link></div>
   <div style={{margin:'25px 0 22px'}}><div className="eyebrow2">PORTFOLIO INTELLIGENCE / SHARED CAPITAL CONSTRAINT</div><h1 style={{fontSize:'clamp(27px,4vw,42px)',fontWeight:850,letterSpacing:'-1.8px',marginTop:9}}>One capital pool. <span style={{color:'#c8f27a'}}>Many suppliers.</span></h1><p style={{color:'#82958a',fontSize:12,lineHeight:1.7,maxWidth:760,marginTop:9}}>Allocate shared working capital across products while accounting for demand uncertainty, supplier reliability, delayed arrivals, minimum order quantities and capacity.</p></div>
   <div style={{...panel,marginBottom:14}}>
