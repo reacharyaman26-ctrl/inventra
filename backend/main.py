@@ -1530,6 +1530,13 @@ async def demand_calibration(
          "period": "train" if index < split else "test"}
         for index, (date, value) in enumerate(daily.items())
     ]
+    forecast_metrics, forecast_predictions = rolling_origin_backtest(
+        daily.to_numpy(dtype=float), initial_window=split, step=1
+    )
+    prediction_rows = json.loads(forecast_predictions.to_json(orient="records"))
+    for row in prediction_rows:
+        origin = int(row["Origin"])
+        row["Date"] = daily.index[origin].strftime("%Y-%m-%d")
     return {
         "selected_sku": sku_value or None,
         "date_column": date_column,
@@ -1549,6 +1556,8 @@ async def demand_calibration(
         "test": test_stats,
         "full_series": describe(daily),
         "training_day_of_week_mean": weekday_profile,
+        "forecast_metrics": json.loads(forecast_metrics.to_json(orient="records")),
+        "forecast_predictions": prediction_rows,
         "gamma_poisson_moment_match": {
             "prior_shape": gamma_shape,
             "prior_rate": gamma_rate,
