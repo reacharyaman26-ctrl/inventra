@@ -5,16 +5,20 @@ Observed sales are not treated as observed inventory or stockout data.
 """
 from __future__ import annotations
 
+import csv
 import gzip
+import hashlib
 import io
 import json
 import os
 import sys
+import zipfile
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1299,3 +1303,97 @@ async def portfolio_optimise(
         "historical_observations_are_not_stockout_adjusted": True,
     }
     return result
+
+
+@app.post("/api/research-package")
+def research_package(ledger_json: str = Form(...)):
+    """Package a browser experiment ledger with summaries, replications and integrity hashes."""
+    if len(ledger_json.encode("utf-8")) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Experiment ledger exceeds the 8 MB package limit.")
+    try:
+        ledger = json.loads(ledger_json)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="ledger_json must contain valid JSON.") from exc
+    if not isinstance(ledger, list) or len(ledger) > 100:
+        raise HTTPException(status_code=400, detail="Provide a JSON array containing no more than 100 experiment records.")
+    if not all(isinstance(item, dict) for item in ledger):
+        raise HTTPException(status_code=400, detail="Every experiment record must be a JSON object.")
+
+    replication_rows = []
+    summary_rows = []
+    for index, item in enumerate(ledger, start=1):
+        summary_rows.append({
+            "experiment_id": index,
+            "kind": item.get("kind", ""),
+            "timestamp": item.get("timestamp", ""),
+            "configuration_json": json.dumps(item.get("configuration", {}), sort_keys=True, default=str),
+            "result_json": json.dumps(item.get("result", {}), sort_keys=True, default=str),
+            "reproducibility_json": json.dumps(item.get("reproducibility", {}), sort_keys=True, default=str),
+        })
+
+        def collect(value, path=""):
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    child_path = f"{path}.{key}" if path else key
+                    if key == "replication_results" and isinstance(child, list):
+                        for row in child:
+                            if isinstance(row, dict):
+                                replication_rows.append({
+                                    "experiment_id": index,
+                                    "experiment_kind": item.get("kind", ""),
+                                    "experiment_timestamp": item.get("timestamp", ""),
+                                    "result_path": child_path,
+                                    **{k: (json.dumps(v, sort_keys=True, default=str) if isinstance(v, (dict, list)) else v)
+                                       for k, v in row.items()},
+                                })
+                    else:
+                        collect(child, child_path)
+            elif isinstance(value, list):
+                for child in value:
+                    collect(child, path)
+
+        collect(item)
+
+    def make_csv(rows):
+        output = io.StringIO(newline="")
+        if not rows:
+            output.write("no_rows\\n")
+        else:
+            columns = list(dict.fromkeys(key for row in rows for key in row))
+            writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        return output.getvalue().encode("utf-8")
+
+    files = {
+        "experiment_ledger.json": json.dumps(ledger, indent=2, sort_keys=True, default=str).encode("utf-8"),
+        "experiment_index.csv": make_csv(summary_rows),
+        "replication_results.csv": make_csv(replication_rows),
+        "README.txt": (
+            "INVENTRA RESEARCH PACKAGE\\n"
+            "========================\\n\\n"
+            "Contents: original browser experiment ledger, experiment index, and all stored replication-level rows.\\n"
+            "The package preserves recorded configurations and results; it does not independently validate model assumptions.\\n"
+            "Simulated outputs are conditional on the stated simulator and are not observed business outcomes or causal estimates.\\n"
+            "Some experiment types may store aggregate results without replication-level rows.\\n"
+            "Keep this package with the source-code commit, dataset version, and analysis notes used for the study.\\n"
+        ).encode("utf-8"),
+    }
+    manifest = {
+        "package_format": "INVENTRA-research-package-v1",
+        "experiment_count": len(ledger),
+        "replication_row_count": len(replication_rows),
+        "files": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                  for name, data in files.items()},
+    }
+    files["manifest.json"] = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for name, data in files.items():
+            bundle.writestr(name, data)
+    archive.seek(0)
+    return StreamingResponse(
+        archive,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="inventra-research-package.zip"'},
+    )
