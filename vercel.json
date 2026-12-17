@@ -7,8 +7,20 @@
     },
     "backend": {
       "root": ".",
-      "entrypoint": "Dockerfile.vercel",
-      "runtime": "container"
+      "entrypoint": "backend/main.py",
+      "framework": "fastapi",
+      "excludeFiles": [
+        "web/**",
+        "tests/**",
+        ".github/**",
+        "docs/**",
+        ".git/**",
+        "node_modules/**",
+        "**/node_modules/**",
+        "**/.next/**",
+        "app.py",
+        "Dockerfile.vercel"
+      ]
     }
   },
   "rewrites": [
