@@ -536,6 +536,11 @@ async def portfolio_optimise(
     result["capital_frontier"] = capital_frontier
     result["capital_frontier_note"] = "Five budget scenarios; each frontier point uses the same allocation heuristic with a 1,000-unit search cap for comparable runtime."
     result["data_diagnostics"] = diagnostics
+    result["supplier_assumptions"] = {
+        "fields": ["supplier_reliability", "delay_days", "moq", "capacity"],
+        "source": "User-entered assumptions; not inferred from sales history.",
+        "reliability_interpretation": "Probability an order arrives on the stated lead-time day; otherwise the configured delay is added.",
+    }
     result["data_design"] = {
         "demand_estimator": "Mean and sample variance of daily aggregated positive sales, with zero-sale calendar days filled in.",
         "products_included": len(product_inputs),
