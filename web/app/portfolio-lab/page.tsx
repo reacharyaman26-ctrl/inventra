@@ -83,7 +83,7 @@ export default function PortfolioLab(){
   {result&&<><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:10,marginBottom:14}}>
    { [['CAPITAL DEPLOYED',fmt(result.cash_allocated)],['CASH REMAINING',fmt(result.cash_remaining)],['UNITS ORDERED',fmt(result.units_ordered)],['MODELLED CONTRIBUTION',fmt(result.portfolio_expected_marginal_contribution)]].map(([k,v])=><div key={k} style={panel}><div className="signal-tag">{k}</div><div style={{fontSize:25,fontWeight:850,marginTop:11,color:'#dff2cf'}}>{v}</div></div>)}
   </div>
-  <div style={{...panel,marginBottom:14}}>
+  <div id="inventory-risk" style={{...panel,marginBottom:14}}>
    <div className="section-head"><div><h2>06 / Inventory risk intelligence</h2><span>SKU-LEVEL EXPOSURE / MODEL-DERIVED</span></div><span style={{color:'#c8f27a'}}>LIVE FROM THIS RUN</span></div>
    <p style={{fontSize:10,color:'#82958a',lineHeight:1.65,marginBottom:14}}>Risk combines the estimated lead-time stockout probability from the demand model with days of cover and the value of opening stock. Excess-stock exposure is a screening flag, not a confirmed obsolete-stock measure.</p>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,marginBottom:14}}>
