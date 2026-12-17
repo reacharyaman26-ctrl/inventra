@@ -100,3 +100,16 @@ Use paired random seeds for the information-enabled and information-disabled pol
 7. No supplier minimums, capacity limits, or credit terms
 
 The next research extension should compare this stationary baseline with regime-switching or time-varying demand and assess robustness under misspecified priors.
+
+
+## 9. Regime-shift robustness extension
+
+The simulator now supports a deterministic demand step shock. From a specified day onward, the data-generating Poisson rate is multiplied by a positive factor while the policy's stationary Gamma-Poisson belief continues to update from uncensored observations. This intentionally creates a model-misspecification experiment: the policy does not receive advance notice of the shock.
+
+The web API exposes a four-environment stress suite:
+1. Baseline demand and opening liquidity
+2. A 50% demand increase from the horizon midpoint
+3. A 50% reduction in opening cash
+4. The combined demand and liquidity shock
+
+Each environment compares the information-enabled and no-paid-information policies using paired random seeds. These are designed stress scenarios, not probabilistic forecasts of future events. Report terminal wealth, fill rate, lost sales, information spend and cash-constraint days together; no single metric is sufficient to establish policy superiority.
