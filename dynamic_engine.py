@@ -40,17 +40,27 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
               demand_process, demand_dispersion, regime_persistence,
               regime_high_multiplier, initial_high_probability,
               minimum_cash_reserve, posterior_discount):
-    if isinstance(horizon, bool) or int(horizon) != horizon or horizon < 2:
-        raise ValueError("Horizon must be a whole number of at least two days.")
-    if isinstance(lead_time, bool) or int(lead_time) != lead_time or lead_time < 0:
-        raise ValueError("Lead time must be a non-negative whole number.")
-    if isinstance(sample_days, bool) or int(sample_days) != sample_days or sample_days < 1:
-        raise ValueError("Sample days must be a positive whole number.")
-    vals = [opening_cash, opening_inventory, unit_cost, selling_price,
-            holding_cost, service_level, prior_shape, prior_rate,
-            information_cost, recovery_rate, minimum_cash_reserve]
-    if not np.all(np.isfinite(vals)):
-        raise ValueError("All inputs must be finite.")
+    integer_inputs = (
+        ("Horizon", horizon, 2),
+        ("Lead time", lead_time, 0),
+        ("Sample days", sample_days, 1),
+        ("Opening inventory", opening_inventory, 0),
+    )
+    for label, value, minimum in integer_inputs:
+        if (isinstance(value, (bool, np.bool_))
+                or not np.isfinite(value)
+                or int(value) != value
+                or value < minimum):
+            raise ValueError(f"{label} must be a finite whole number of at least {minimum}.")
+    if (isinstance(seed, (bool, np.bool_))
+            or not isinstance(seed, (int, np.integer))
+            or seed < 0):
+        raise ValueError("Seed must be a non-negative whole number.")
+    vals = [opening_cash, unit_cost, selling_price, holding_cost, service_level,
+            prior_shape, prior_rate, information_cost, recovery_rate,
+            minimum_cash_reserve]
+    if isinstance(opening_cash, (bool, np.bool_)) or not np.all(np.isfinite(vals)):
+        raise ValueError("All financial and distribution inputs must be finite numeric values.")
     if opening_cash < 0 or opening_inventory < 0 or unit_cost <= 0 or minimum_cash_reserve < 0:
         raise ValueError("Cash, inventory and minimum cash reserve must be non-negative; unit cost must be positive.")
     if selling_price <= 0 or holding_cost < 0 or information_cost < 0:
@@ -61,8 +71,13 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
         raise ValueError("Recovery rate must be between zero and one.")
     if not np.isfinite(demand_shock_multiplier) or demand_shock_multiplier <= 0:
         raise ValueError("Demand shock multiplier must be positive and finite.")
-    if demand_shock_day is not None and (isinstance(demand_shock_day, bool) or int(demand_shock_day) != demand_shock_day or demand_shock_day < 0 or demand_shock_day >= horizon):
-        raise ValueError("Demand shock day must be a whole day within the horizon.")
+    if demand_shock_day is not None and (
+            isinstance(demand_shock_day, (bool, np.bool_))
+            or not np.isfinite(demand_shock_day)
+            or int(demand_shock_day) != demand_shock_day
+            or demand_shock_day < 0
+            or demand_shock_day >= horizon):
+        raise ValueError("Demand shock day must be a finite whole day within the horizon.")
     if demand_process not in {"gamma_poisson", "overdispersed_negative_binomial", "markov_regime_switching"}:
         raise ValueError("Demand process must be gamma_poisson, overdispersed_negative_binomial or markov_regime_switching.")
     if not np.isfinite(demand_dispersion) or demand_dispersion <= 0:
