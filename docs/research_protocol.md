@@ -26,7 +26,7 @@ The UCI Online Retail data contain transactions, not verified stock-on-hand, inv
 
 For each product/SKU:
 - Preserve the raw file unchanged and record its source, retrieval date and checksum outside the application.
-- Record the exact date, product and quantity columns selected.
+- Record the exact date, product and quantity columns selected. The analysis response records raw input rows, valid rows after cleaning, excluded rows, selected field names and explicit cleaning rules; preserve these values in the exported research package.
 - Apply and report cleaning rules. The default research series should exclude invalid dates, missing identifiers/quantities and non-positive quantities; any alternative treatment must be documented.
 - Aggregate quantities to calendar-day totals. Insert zero-sales days only between the first and last valid transaction for that SKU. Do not silently add leading or trailing zero days.
 - Report number of days, total units, mean, median, standard deviation, zero-day share, maximum and date range. The Demand workspace also reports average demand interval (ADI) and squared coefficient of variation of positive demand (CV²). It classifies demand as smooth, intermittent, erratic or lumpy using thresholds ADI=1.32 and CV²=0.49. Record both underlying statistics, not only the label; this classification is descriptive and sensitive to the chosen aggregation frequency and sample window.
