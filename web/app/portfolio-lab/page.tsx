@@ -78,7 +78,7 @@ export default function PortfolioLab(){
   if(!purchaseOrders.length)return;
   const headers=['po_reference','supplier','created_at','status','sku','quantity','unit_cost','line_total','lead_time_days','target_service_level','supplier_reliability_assumption','minimum_order_quantity'];
   const rows=purchaseOrders.flatMap(po=>po.items.map((item:any)=>[po.id,po.supplier,po.createdAt,po.status,item.product,item.quantity,item.unit_cost,item.line_total,item.lead_time_days,item.target_service_level,item.supplier_reliability,item.minimum_order_quantity]));
-  const csv=[headers.join(','),...rows.map((row:any[])=>row.map(v=>JSON.stringify(v??'')).join(','))].join('\\n');
+  const csv=[headers.join(','),...rows.map((row:any[])=>row.map(v=>JSON.stringify(v??'')).join(','))].join('\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='inventra-purchase-orders.csv';a.click();URL.revokeObjectURL(url);
  };
  const exportCsv=()=>{
