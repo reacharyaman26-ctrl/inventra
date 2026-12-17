@@ -37,7 +37,6 @@ export default function DynamicLab() {
   const [regimeMultiplier, setRegimeMultiplier] = useState(2.5);
   const [initialHighProbability, setInitialHighProbability] = useState(0.25);
   const [posteriorDiscount, setPosteriorDiscount] = useState(0.9);
-  const [initialHighProbability, setInitialHighProbability] = useState(0.25);
   const [demandDispersion, setDemandDispersion] = useState(2);
   const [sensitivityParameter, setSensitivityParameter] = useState('opening_cash');
   const [sensitivityDemandProcess, setSensitivityDemandProcess] = useState('gamma_poisson');
@@ -89,7 +88,6 @@ export default function DynamicLab() {
       body.append('regime_high_multiplier', String(regimeMultiplier));
       body.append('initial_high_probability', String(initialHighProbability));
       body.append('posterior_discount', String(posteriorDiscount));
-      body.append('initial_high_probability', String(initialHighProbability));
       const response = await fetch(API + '/dynamic-regime-experiment', { method: 'POST', body });
       const json = await response.json();
       if (!response.ok) throw new Error(json.detail || 'Regime-switching experiment failed');
