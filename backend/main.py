@@ -357,6 +357,7 @@ async def analyze_multiple(
         best = scores.iloc[0]
         sku_summary.append({
             "SKU": profile["sku"], "Observations": profile["observations"],
+            "Training window observations": profile["initial_window"],
             "Training units": profile["training_units"], "Total units": profile["total_units"],
             "Zero-day share (%)": profile["zero_day_share"],
             "ADI": profile["adi"], "CV squared": profile["cv2"],
@@ -417,8 +418,8 @@ async def analyze_multiple(
             "available": True,
             "number_of_skus": int(len(comparison_matrix)),
             "test": "Friedman test across SKU blocks; paired Wilcoxon signed-rank post-hoc tests with Holm correction",
-            "friedman_statistic": float(friedman.statistic),
-            "friedman_p_value": float(friedman.pvalue),
+            "friedman_statistic": float(friedman.statistic) if np.isfinite(friedman.statistic) else None,
+            "friedman_p_value": float(friedman.pvalue) if np.isfinite(friedman.pvalue) else None,
             "pairwise_tests": raw_tests,
             "interpretation": "Exploratory cross-dataset inference over selected SKUs. It does not imply causal superiority or generalisation beyond the sampled products.",
         }
