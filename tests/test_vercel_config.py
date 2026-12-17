@@ -11,6 +11,7 @@ def test_vercel_backend_uses_native_fastapi_runtime_not_container():
     assert backend["framework"] == "fastapi"
     assert backend["entrypoint"] == "backend/main.py"
     assert backend.get("runtime") != "container"
+    assert "excludeFiles" in backend["functions"]["backend/main.py"]
     assert any(rule["source"] == "/api/(.*)" and
                rule["destination"]["service"] == "backend"
                for rule in config["rewrites"])
