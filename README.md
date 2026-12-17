@@ -12,15 +12,15 @@ INVENTRA is a research prototype for exploring how demand forecasts, replenishme
 - User-selected date, product and quantity columns
 - Product-level daily demand aggregation, with zero-sales days inserted only inside the observed date range
 - Demand distribution, time-series and weekday analytics
-- Expanding-window rolling-origin forecasting benchmark: historical average, 7-day moving average, simple exponential smoothing, Croston SBA, TSB intermittent-demand smoothing and Holt linear trend
+- Expanding-window rolling-origin forecasting benchmark: historical average, 7-day moving average, weekly seasonal naive, four-week same-weekday seasonal average, exponential smoothing, Croston SBA, TSB intermittent-demand smoothing and Holt linear trend
 - Cash-funded replenishment simulation with lost sales and fixed supplier lead time
-- Candidate safety-stock comparison across six forecasting methods
+- Candidate safety-stock comparison across eight forecasting methods
 - Service-level constrained policy selection
 - Validation policy frontier and CSV export
 
 ## Research methodology
 
-See [the detailed methodology note](docs/research_methodology.md) for the forecasting baselines and historical evaluation design. The new [dynamic model specification](docs/dynamic_model.md) defines the finite-horizon state, Bayesian demand model, cash and inventory transitions, information-acquisition decision and research assumptions.
+See the [research protocol](docs/research_protocol.md) for pre-specified hypotheses, data cleaning, validation, robustness and reproducibility rules; [the methodology note](docs/research_methodology.md) for forecasting baselines; and the [dynamic model specification](docs/dynamic_model.md) for the finite-horizon state, Bayesian demand model, liquidity reserve, cash and inventory transitions, information-acquisition decision and assumptions.
 
 ## Research evaluation design
 
@@ -34,6 +34,18 @@ The selected method and safety-stock level are carried into the final holdout wi
 
 The holdout is still only one historical period. Repeatedly changing assumptions after inspecting its results turns it into another validation set. Stronger empirical evaluation should use rolling-origin testing across multiple forecast origins, multiple products and alternative demand regimes.
 
+
+## Research-ready extensions
+
+- **Eight-method forecast benchmark:** adds weekly seasonal naive and four-week same-weekday seasonal average baselines to the historical-average, moving-average, exponential-smoothing, Croston SBA, TSB and Holt methods.
+- **Prequential uncertainty intervals:** 80% and 95% residual intervals use only errors observed at earlier rolling origins; the first five origins are reserved for calibration. Coverage and interval-origin counts are reported.
+- **Final chronological forecast holdout:** method selection uses a training/validation split, then evaluates the selected method on an untouched final period with expanding history. The full-series leaderboard is explicitly exploratory.
+- **Demand-pattern classification:** ADI and positive-demand CV² classify each SKU as smooth, intermittent, erratic or lumpy using thresholds 1.32 and 0.49.
+- **Cross-SKU empirical study:** selects products using training-window volume, evaluates all eight methods per SKU, and reports within-SKU ranks, Friedman comparison and Holm-adjusted paired Wilcoxon tests when at least three SKUs are available.
+- **Dynamic demand robustness:** paired simulations compare Gamma-Poisson, overdispersed negative-binomial and persistent two-state Markov regime-switching demand environments.
+- **Explicit liquidity reserve:** the Dynamic Lab enforces a user-set decision-time reserve buffer for procurement and paid information, and supports one-factor reserve sensitivity. The reserve is exogenous, not optimised; holding costs can still reduce cash below it.
+- **Supplier performance analytics:** PO-level actual lead times inform a Beta-Binomial posterior reliability estimate, with small-sample warnings.
+- **Reproducibility package:** export the dataset checksum, field mappings, data-quality counts, analysis outputs, cross-SKU results and holdout predictions as JSON; experiment ledgers can be exported and re-imported.
 
 ## Advanced research modules
 
