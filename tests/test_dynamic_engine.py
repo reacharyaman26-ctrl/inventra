@@ -731,3 +731,23 @@ def test_paired_bootstrap_rejects_missing_and_non_finite_metrics():
         paired_bootstrap_effects(
             detail, metrics=["terminal_wealth"], bootstrap_samples=100
         )
+
+
+
+def test_paired_bootstrap_rejects_incomplete_replication_pairs():
+    from dynamic_engine import paired_bootstrap_effects
+    detail, _ = compare_information_policies(
+        replications=4, seed=23, horizon=8, opening_cash=300,
+        unit_cost=2, selling_price=5, lead_time=1, information_cost=1,
+    )
+    incomplete = detail[~((detail["replication"] == 2) & (detail["policy"] == "Information enabled"))]
+    with pytest.raises(ValueError, match="both paired policies"):
+        paired_bootstrap_effects(
+            incomplete, metrics=["terminal_wealth"], bootstrap_samples=100
+        )
+    unexpected = detail.copy()
+    unexpected.loc[0, "policy"] = "Other policy"
+    with pytest.raises(ValueError, match="expected paired policy labels"):
+        paired_bootstrap_effects(
+            unexpected, metrics=["terminal_wealth"], bootstrap_samples=100
+        )
