@@ -301,8 +301,8 @@ async def analyze_multiple(
     frame["_date"] = pd.to_datetime(frame[date_column], errors="coerce", utc=True).dt.tz_convert(None)
     frame["_quantity"] = pd.to_numeric(frame[quantity_column], errors="coerce")
     frame["_product"] = frame[product_column].astype(str)
-    frame = frame.dropna(subset=["_date", "_quantity"])
-    frame = frame[(frame["_quantity"] > 0) & frame["_product"].notna()]
+    frame = frame.dropna(subset=["_date", "_quantity", product_column])
+    frame = frame[frame["_quantity"] > 0]
     if frame.empty:
         raise HTTPException(status_code=400, detail="No valid positive-quantity product observations found.")
     profiles = []
@@ -370,6 +370,7 @@ async def analyze_multiple(
     score_frame = pd.concat(all_scores, ignore_index=True)
     method_summary = []
     for method, group in score_frame.groupby("Method", sort=False):
+        interval_coverage = group["80% interval coverage (%)"].dropna()
         method_summary.append({
             "Method": str(method),
             "SKUs evaluated": int(group["SKU"].nunique()),
@@ -378,7 +379,7 @@ async def analyze_multiple(
             "Median WAPE (%)": float(group["WAPE (%)"].median()),
             "Mean rank": float(group["Rank within SKU"].mean()),
             "Best-SKU count": int((group["Rank within SKU"] == 1).sum()),
-            "Mean 80% coverage (%)": float(group["80% interval coverage (%)"].mean()),
+            "Mean 80% coverage (%)": float(interval_coverage.mean()) if len(interval_coverage) else None,
         })
     method_summary.sort(key=lambda row: (row["Mean rank"], row["Median MAE"]))
     prediction_frame = pd.concat(all_predictions, ignore_index=True)
