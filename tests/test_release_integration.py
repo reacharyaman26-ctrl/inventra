@@ -160,3 +160,45 @@ def test_frontend_research_lab_is_wired_to_api_and_research_exports():
     assert "/dynamic-lab" in workspace
     assert "/portfolio-lab" in workspace
     assert "/supplier-intelligence" in workspace
+
+
+
+def test_sales_analysis_and_portfolio_reject_reused_mapping_columns():
+    csv = sales_csv(30)
+    analysis = client.post(
+        "/api/analyze",
+        files={"file": ("sales.csv", csv, "text/csv")},
+        data={"date_column": "date", "product_column": "date",
+              "quantity_column": "quantity", "selected_product": "SKU-A"},
+    )
+    assert analysis.status_code == 400
+    assert "different" in analysis.json()["detail"]
+
+    portfolio = client.post(
+        "/api/portfolio-optimise",
+        files={"file": ("sales.csv", csv, "text/csv")},
+        data={"date_column": "date", "product_column": "sku",
+              "quantity_column": "sku", "opening_cash": "100",
+              "assumptions_json": json.dumps([{"product": "SKU-A", "unit_cost": 2}])},
+    )
+    assert portfolio.status_code == 400
+    assert "different" in portfolio.json()["detail"]
+
+
+def test_research_package_rejects_non_object_ledger_records():
+    response = client.post(
+        "/api/research-package",
+        data={"ledger_json": json.dumps([{"kind": "valid"}, "not-an-object"])},
+    )
+    assert response.status_code == 400
+    assert "JSON object" in response.json()["detail"]
+
+
+def test_frontend_exposes_calibration_split_and_all_research_exports():
+    lab = (ROOT / "web" / "app" / "dynamic-lab" / "page.tsx").read_text()
+    for feature in (
+        "calibrationTrainFraction", "downloadStressSummary",
+        "downloadLedgerSummary", "inventra-stress-scenario-summary.csv",
+        "inventra-experiment-index.csv",
+    ):
+        assert feature in lab
