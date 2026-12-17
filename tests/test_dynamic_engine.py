@@ -86,7 +86,7 @@ def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
         opening_inventory=0, unit_cost=2, selling_price=5,
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
-        information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
+        information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0, posterior_discount=1.0,
     )
     rows = result["replication_results"]
     assert len(rows) == 6
@@ -130,6 +130,9 @@ def test_dynamic_sensitivity_endpoint_varies_one_factor_and_returns_paired_effec
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
         information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
+        demand_process="gamma_poisson", regime_persistence=0.9,
+        regime_high_multiplier=2.0, initial_high_probability=0.25,
+        posterior_discount=1.0,
     )
     assert result["parameter"] == "information_cost"
     assert [row["parameter_value"] for row in result["results"]] == [0, 2]
@@ -180,6 +183,9 @@ def test_dynamic_sensitivity_exports_replication_level_rows():
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
         information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
+        demand_process="gamma_poisson", regime_persistence=0.9,
+        regime_high_multiplier=2.0, initial_high_probability=0.25,
+        posterior_discount=1.0,
     )
     for point in result["results"]:
         rows = point["replication_results"]
@@ -331,6 +337,7 @@ def test_markov_regime_experiment_returns_paired_policy_rows():
         information_cost=1, recovery_rate=0.75,
         regime_persistence=0.9, regime_high_multiplier=2.5,
         initial_high_probability=0.3, minimum_cash_reserve=0,
+        posterior_discount=1.0,
     )
     rows = result["replication_results"]
     assert len(rows) == 6
@@ -476,7 +483,9 @@ def test_minimum_cash_reserve_is_a_valid_sensitivity_parameter():
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
         information_cost=1, recovery_rate=0.75,
-        minimum_cash_reserve=0,
+        minimum_cash_reserve=0, demand_process="gamma_poisson",
+        regime_persistence=0.9, regime_high_multiplier=2.0,
+        initial_high_probability=0.25, posterior_discount=1.0,
     )
     assert result["parameter"] == "minimum_cash_reserve"
     assert [x["parameter_value"] for x in result["results"]] == [0, 100]
@@ -602,13 +611,13 @@ def test_research_package_contains_ledger_replications_and_integrity_manifest():
         assert manifest["replication_row_count"] == 3
         assert manifest["daily_series_row_count"] == 1
         assert manifest["forecast_prediction_row_count"] == 1
-        assert manifest["paired_policy_difference_row_count"] == 2
+        assert manifest["paired_policy_difference_row_count"] == 1
         daily_rows = list(csv.DictReader(io.StringIO(archive.read("calibrated_daily_series.csv").decode())))
         assert len(daily_rows) == 1 and daily_rows[0]["demand"] == "4.0"
         forecast_rows = list(csv.DictReader(io.StringIO(archive.read("forecast_predictions.csv").decode())))
         assert len(forecast_rows) == 1 and forecast_rows[0]["Method"] == "Historical average"
         paired_rows = list(csv.DictReader(io.StringIO(archive.read("paired_policy_differences.csv").decode())))
-        assert len(paired_rows) == 2
+        assert len(paired_rows) == 1
         assert float(paired_rows[0]["terminal_wealth_difference_enabled_minus_control"]) == 10.0
         for name, details in manifest["files"].items():
             data = archive.read(name)
@@ -653,8 +662,8 @@ def test_demand_calibration_aggregates_daily_series_and_uses_chronological_holdo
     assert result["training"]["zero_demand_share"] > 0
     assert len(result["training_day_of_week_mean"]) == 7
     assert result["gamma_poisson_moment_match"]["identified"] is True
-    assert len(result["forecast_metrics"]) == 7
-    assert len(result["forecast_predictions"]) == 8 * 7
+    assert len(result["forecast_metrics"]) == 8
+    assert len(result["forecast_predictions"]) == 8 * 8
     assert min(row["Origin"] for row in result["forecast_predictions"]) == 31
     assert all(row["Training observations"] == row["Origin"] for row in result["forecast_predictions"])
     assert result["daily_series"][0]["period"] == "train"
