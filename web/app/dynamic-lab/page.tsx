@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Play, FlaskConical } from 'lucide-react';
 import {Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
@@ -40,6 +40,8 @@ export default function DynamicLab() {
   const [sensitivityValues, setSensitivityValues] = useState('[2500, 5000, 10000, 20000]');
   const [history, setHistory] = useState<any[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
+  const [historyImportMessage, setHistoryImportMessage] = useState('');
+  const historyInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     try { const saved = localStorage.getItem('inventra-experiment-ledger'); if (saved) setHistory(JSON.parse(saved)); }
     catch { localStorage.removeItem('inventra-experiment-ledger'); }
@@ -151,6 +153,31 @@ export default function DynamicLab() {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
     a.href = url; a.download = 'inventra-experiment-log.json'; a.click(); URL.revokeObjectURL(url);
+  };
+  const importHistory = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed)) throw new Error('The selected file is not an INVENTRA experiment log.');
+      const valid = parsed.filter((item: any) =>
+        item && typeof item.kind === 'string' && typeof item.timestamp === 'string'
+      );
+      if (parsed.length && !valid.length) throw new Error('No valid experiment records were found.');
+      setHistory(current => {
+        const merged = [...valid, ...current];
+        const seen = new Set<string>();
+        return merged.filter(item => {
+          const key = item.kind + '|' + item.timestamp;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 50);
+      });
+      setHistoryImportMessage('Imported ' + valid.length + ' experiment records.');
+      setError('');
+    } catch (e: any) {
+      setHistoryImportMessage('');
+      setError(e.message || 'Could not import experiment log.');
+    }
   };
   const downloadReplications = () => {
     const rows = result?.replication_results || [];
@@ -322,8 +349,9 @@ export default function DynamicLab() {
       <section style={{ ...panel, marginTop: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div><div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>RESEARCH OPERATIONS</div><h2 style={{ fontSize: 16, margin: '7px 0' }}>Experiment ledger</h2><p style={{ color: '#819487', fontSize: 10, margin: 0 }}>Recent runs in this browser session. Export the log to preserve and share your experiment record.</p></div>
-          <div style={{ display: 'flex', gap: 7 }}><button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export log ↓</button><button onClick={() => setHistory([])} disabled={!history.length} style={{ background: 'transparent', color: '#819487', border: '1px solid #314337', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Clear</button></div>
+          <div style={{ display: 'flex', gap: 7 }}><input ref={historyInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={event => { const selected = event.target.files?.[0]; if (selected) importHistory(selected); event.target.value = ''; }}/><button onClick={() => historyInputRef.current?.click()} style={{ background: 'transparent', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px' }}>Import log ↑</button><button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export log ↓</button><button onClick={() => setHistory([])} disabled={!history.length} style={{ background: 'transparent', color: '#819487', border: '1px solid #314337', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Clear</button></div>
         </div>
+        {historyImportMessage && <p style={{ color: '#b9e878', fontSize: 10, marginTop: 10 }}>{historyImportMessage}</p>}
         {history.length === 0 ? <p style={{ color: '#718477', fontSize: 11, marginTop: 18 }}>No experiments recorded yet.</p> : history.map((h, i) => <div key={h.timestamp + i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #26382b', padding: '11px 0', marginTop: 8 }}><div><b style={{ fontSize: 11 }}>{h.kind}</b><div style={{ color: '#718477', fontSize: 9, marginTop: 4 }}>{new Date(h.timestamp).toLocaleString()}</div></div><span style={{ color: '#9eb4ff', fontSize: 10 }}>{h.result?.length || 0} result rows</span></div>)}
       </section>
     </div>
