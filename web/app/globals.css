@@ -1,3 +1,73 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
 @tailwind base;@tailwind components;@tailwind utilities;
 :root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#090f0d;color:#eef5ef;font-family:Manrope,Arial,sans-serif}body{background:radial-gradient(ellipse at 70% -10%,rgba(36,93,65,.22),transparent 42%),#090f0d}.mono{font-family:'DM Mono',monospace}.glass{background:linear-gradient(145deg,rgba(20,31,25,.96),rgba(14,22,18,.96));border:1px solid #25352d;box-shadow:0 16px 50px rgba(0,0,0,.18)}.muted{color:#82938a}.eyebrow{font:500 10px 'DM Mono',monospace;letter-spacing:.16em;color:#9cad9f;text-transform:uppercase}.nav-item{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:10px;color:#8d9d93;font-size:13px;transition:.18s}.nav-item:hover,.nav-item.active{background:#1a2b21;color:#d7f4a2}.nav-item.active{box-shadow:inset 2px 0 #c6f36b}.metric{background:linear-gradient(145deg,#142019,#101813);border:1px solid #28392f;border-radius:15px;padding:18px}.metric-value{font-size:27px;font-weight:700;letter-spacing:-.05em}.btn-primary{background:#c6f36b;color:#10170e;border:1px solid #c6f36b;font-weight:800;border-radius:9px;padding:10px 15px;font-size:12px}.btn-secondary{background:#17231c;border:1px solid #304337;color:#dce9dd;border-radius:9px;padding:10px 14px;font-size:12px}.field{background:#0d1510;border:1px solid #2a3b30;border-radius:9px;padding:10px 12px;color:#edf5ee;width:100%;outline:none}.field:focus{border-color:#9fc65a}.recharts-cartesian-axis-tick-value{fill:#82938a;font-size:10px}button:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* Portfolio Lab: product-grade workspace */
+.portfolio-app{min-height:100vh;background:radial-gradient(ellipse at 82% 0%,rgba(125,169,91,.13),transparent 33%),radial-gradient(ellipse at 8% 50%,rgba(35,100,68,.10),transparent 36%),#070b09}
+.portfolio-workspace{max-width:1580px!important;padding:30px clamp(18px,4vw,64px) 80px!important}
+.portfolio-workspace .topbar{padding:0 0 22px;margin-bottom:34px;border-bottom:1px solid rgba(155,190,147,.15)}
+.portfolio-workspace .topbar-title{font-size:9px;letter-spacing:.2em;color:#a6b9a9}
+.portfolio-workspace .topbar .action-btn{border-radius:10px;padding:11px 16px;background:rgba(17,28,20,.82);border-color:rgba(160,195,151,.22);font-size:11px}
+.portfolio-workspace>div:nth-child(2){position:relative;padding:14px 0 28px!important;margin:0 0 8px!important}
+.portfolio-workspace>div:nth-child(2):after{content:"";display:block;width:110px;height:3px;background:linear-gradient(90deg,#c8f27a,transparent);margin-top:25px;border-radius:9px}
+.portfolio-workspace>div:nth-child(2) h1{font-size:clamp(36px,5vw,58px)!important;line-height:1.02;letter-spacing:-2.7px!important;max-width:900px}
+.portfolio-workspace>div:nth-child(2) p{font-size:13px!important;line-height:1.8!important;color:#99aa9d!important;max-width:760px!important}
+.portfolio-workspace>div[style*="border-radius: 14px"],.portfolio-workspace>div[style*="border-radius:14px"]{background:linear-gradient(145deg,rgba(19,31,22,.97),rgba(9,16,11,.98))!important;border:1px solid rgba(156,192,147,.17)!important;border-radius:18px!important;box-shadow:0 18px 55px rgba(0,0,0,.2)}
+.portfolio-workspace .section-head{align-items:center;padding-bottom:13px;border-bottom:1px solid rgba(157,190,149,.12);margin-bottom:17px}
+.portfolio-workspace .section-head h2{font-size:13px;letter-spacing:-.1px;color:#e6eee5}
+.portfolio-workspace .section-head span{font-size:8px;letter-spacing:.13em}
+.portfolio-workspace .action-btn{border-radius:9px;transition:all .18s}
+.portfolio-workspace .action-btn:hover{border-color:rgba(200,242,122,.5);transform:translateY(-1px)}
+.portfolio-workspace .action-btn.primary{background:#c8f27a;color:#0b120b;border-color:#c8f27a;box-shadow:0 8px 26px rgba(200,242,122,.12);font-weight:800;padding:12px 17px}
+.portfolio-workspace input,.portfolio-workspace select{transition:border-color .16s,box-shadow .16s}
+.portfolio-workspace input:focus,.portfolio-workspace select:focus{outline:none!important;border-color:#a9d36c!important;box-shadow:0 0 0 3px rgba(200,242,122,.09)}
+.portfolio-workspace .table-mini{border-collapse:separate;border-spacing:0;font-size:10px}
+.portfolio-workspace .table-mini th{position:sticky;top:0;background:#142018;color:#93a695;padding:12px 10px;border-bottom:1px solid rgba(170,205,157,.17);white-space:nowrap}
+.portfolio-workspace .table-mini td{padding:11px 10px;border-bottom:1px solid rgba(151,183,144,.09);white-space:nowrap;color:#b8c7ba}
+.portfolio-workspace .table-mini tbody tr:hover td{background:rgba(200,242,122,.035)}
+.portfolio-workspace .result-kpi{background:linear-gradient(145deg,rgba(24,41,28,.98),rgba(11,18,13,.98));border:1px solid rgba(160,195,151,.17);border-radius:14px;padding:18px}
+.portfolio-workspace .result-kpi strong{font-size:27px;letter-spacing:-1px;color:#e5f2df}
+.portfolio-workspace .signal-tag{font-size:8px;letter-spacing:.15em}
+.portfolio-workspace .notice{padding:13px 16px;border-radius:11px;background:rgba(19,31,22,.88);border-color:rgba(200,242,122,.18);font-size:11px}
+.portfolio-workspace p{max-width:100%}
+@media(max-width:720px){.portfolio-workspace{padding:16px 13px 45px!important}.portfolio-workspace>div:nth-child(2) h1{font-size:38px!important;letter-spacing:-1.8px!important}.portfolio-workspace .topbar{margin-bottom:18px}.portfolio-workspace .table-mini th,.portfolio-workspace .table-mini td{padding:9px 8px}.portfolio-workspace .result-kpi{padding:13px}.portfolio-workspace .result-kpi strong{font-size:22px}}
+/* Shared polish for all INVENTRA workspaces */
+.inventra-app button,.inventra-app a{ -webkit-tap-highlight-color:transparent}
+.inventra-app :focus-visible{outline:2px solid rgba(200,242,122,.8);outline-offset:3px}
+.inventra-app .notice{box-shadow:0 7px 24px rgba(0,0,0,.12)}
+.inventra-app .workspace-tile{transition:transform .22s,border-color .22s,background .22s}
+.inventra-app .workspace-tile:hover{transform:translateY(-4px);border-color:rgba(200,242,122,.45);background:linear-gradient(145deg,#1b2b1d,#101912)}
+@media(prefers-reduced-motion:reduce){.inventra-app *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Cross-module product system: Command, Dynamic, Portfolio and Supplier */
+.inventra-app{font-family:Manrope,Inter,ui-sans-serif,system-ui,sans-serif}
+.inventra-app .inventra-main{max-width:1580px}
+.inventra-chart{height:245px;width:100%;min-width:0}
+.inventra-app .panel,.dynamic-app section,.supplier-app .inventra-main>div[style*="border-radius"]{border-radius:17px!important;box-shadow:0 18px 55px rgba(0,0,0,.18);border-color:rgba(156,192,147,.17)!important}
+.inventra-app .section-head{border-bottom:1px solid rgba(157,190,149,.12);padding-bottom:13px}
+.inventra-app .section-head h2{font-size:13px;letter-spacing:-.15px}
+.inventra-app .action-btn{border-radius:9px;transition:transform .18s,border-color .18s,background .18s}
+.inventra-app .action-btn:hover{transform:translateY(-1px);border-color:rgba(200,242,122,.48)}
+.inventra-app input,.inventra-app select{font:inherit}
+.inventra-app input:focus-visible,.inventra-app select:focus-visible{outline:2px solid rgba(200,242,122,.6);outline-offset:1px}
+.dynamic-app{background:radial-gradient(ellipse at 82% 0%,rgba(125,169,91,.13),transparent 34%),#070b09!important;padding-top:34px!important}
+.dynamic-app>div{max-width:1420px!important}
+.dynamic-app section{background:linear-gradient(145deg,rgba(19,31,22,.97),rgba(9,16,11,.98))!important;border:1px solid rgba(156,192,147,.17)!important;padding:25px!important}
+.dynamic-app h1{font-family:Manrope, sans-serif;letter-spacing:-2.2px!important;font-weight:800}
+.dynamic-app h2{letter-spacing:-.35px}
+.dynamic-app input{background:#09110c!important;border:1px solid #304236!important;border-radius:9px!important;padding:11px 12px!important;color:#edf4ec!important}
+.dynamic-app button{transition:transform .18s,filter .18s}
+.dynamic-app button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.07)}
+.dynamic-app table th{white-space:nowrap}
+.supplier-app .inventra-main{padding:30px clamp(18px,4vw,64px) 75px!important}
+.supplier-app .inventra-main>div:nth-child(2){padding:14px 0 25px!important}
+.supplier-app .inventra-main>div:nth-child(2) h1{font-size:clamp(36px,5vw,56px)!important;letter-spacing:-2.5px!important;line-height:1.02}
+.supplier-app .inventra-main>div:nth-child(2) p{font-size:13px!important;line-height:1.8!important}
+.supplier-app .inventra-main>div[style*="border-radius"]{background:linear-gradient(145deg,rgba(19,31,22,.97),rgba(9,16,11,.98))!important}
+.supplier-app .section-head{padding-bottom:13px;border-bottom:1px solid rgba(157,190,149,.12)}
+.supplier-app .table-mini{border-collapse:separate;border-spacing:0}
+.supplier-app .table-mini th{background:#142018;color:#93a695;position:sticky;top:0;padding:12px 10px}
+.supplier-app .table-mini td{padding:11px 10px;border-bottom:1px solid rgba(151,183,144,.09)}
+@media(max-width:700px){.inventra-chart{height:210px}.dynamic-app{padding:18px 12px 40px!important}.dynamic-app section{padding:16px!important}.supplier-app .inventra-main{padding:16px 12px 45px!important}.supplier-app .inventra-main>div:nth-child(2) h1{font-size:38px!important}}

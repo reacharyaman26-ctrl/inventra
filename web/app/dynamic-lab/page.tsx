@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Play, FlaskConical } from 'lucide-react';
+import {Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 
 const API = (process.env.NEXT_PUBLIC_INVENTRA_API_URL || '/api').replace(/\/$/, '');
 const defaults = {
@@ -79,7 +80,7 @@ export default function DynamicLab() {
     ['Information samples', 'information_days_mean', ''],
     ['Cash-constrained days', 'cash_constraint_days_mean', ''],
   ];
-  return <main style={{ minHeight: '100vh', background: '#080e0a', color: '#edf4ec', padding: '28px clamp(16px,4vw,58px) 60px', fontFamily: 'Arial,sans-serif' }}>
+  return <main className="inventra-app dynamic-app" style={{ minHeight: '100vh', background: '#080e0a', color: '#edf4ec', padding: '28px clamp(16px,4vw,58px) 60px', fontFamily: 'Arial,sans-serif' }}>
     <div style={{ maxWidth: 1180, margin: '0 auto' }}>
       <Link href="/" style={{ color: '#a7b9aa', textDecoration: 'none', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 32 }}><ArrowLeft size={15}/> INVENTRA / WORKSPACE</Link>
       <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.2em', fontWeight: 800 }}>RESEARCH ENGINE / PHASE 03</div>
@@ -98,7 +99,7 @@ export default function DynamicLab() {
         {error && <p role="alert" style={{ color: '#f0a36d', fontSize: 12, marginTop: 14 }}>{error}</p>}
       </section>
       {policies.length > 0 && <section style={{ marginTop: 18 }}>
-        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>PAIRED MONTE CARLO RESULTS</div>
+        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>PAIRED MONTE CARLO RESULTS</div><div style={{...panel,marginBottom:14}}><div style={{color:"#b9e878",fontSize:10,letterSpacing:".15em",marginBottom:12}}>POLICY PERFORMANCE / TERMINAL WEALTH</div><div style={{height:250,width:"100%"}}><ResponsiveContainer width="100%" height="100%"><BarChart data={policies.map((p:any)=>({policy:p.policy,wealth:Number(p.terminal_wealth_mean||0),fill:Number(p.fill_rate_mean||0)}))} margin={{top:10,right:15,left:0,bottom:8}}><CartesianGrid stroke="rgba(151,190,143,.12)" vertical={false}/><XAxis dataKey="policy" tick={{fill:"#91a196",fontSize:10}} axisLine={false} tickLine={false}/><YAxis tick={{fill:"#718579",fontSize:9}} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:"#101a13",border:"1px solid #344b37",borderRadius:10,color:"#eaf2e8",fontSize:11}}/><Bar dataKey="wealth" name="Mean terminal wealth" fill="#c8f27a" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></div></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
           {policies.map((p: any) => <article key={p.policy} style={panel}>
             <h2 style={{ fontSize: 17, margin: '0 0 16px' }}>{p.policy}</h2>
