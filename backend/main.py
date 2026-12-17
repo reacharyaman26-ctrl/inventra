@@ -148,6 +148,78 @@ async def analyze(
         ]]
         .to_json(orient="records")
     )
+    # Separate method selection from a final chronological holdout.
+    final_holdout: dict[str, Any]
+    n_observations = len(daily)
+    training_end = max(20, int(n_observations * 0.60))
+    validation_end = max(training_end + 5, int(n_observations * 0.80))
+    if n_observations - validation_end >= 5 and validation_end > training_end:
+        validation_scores, validation_predictions = rolling_origin_backtest(
+            daily.iloc[:validation_end].to_numpy(),
+            initial_window=training_end,
+            step=1,
+        )
+        holdout_method = str(validation_scores.iloc[0]["Method"])
+        calibration = validation_predictions.loc[
+            validation_predictions["Method"] == holdout_method, "Actual"
+        ].to_numpy(dtype=float) - validation_predictions.loc[
+            validation_predictions["Method"] == holdout_method, "Forecast"
+        ].to_numpy(dtype=float)
+        calibration_errors = list(calibration)
+        holdout_rows = []
+        for origin in range(validation_end, n_observations):
+            history = daily.iloc[:origin].to_numpy(dtype=float)
+            point_forecast = float(forecast_demand(history, holdout_method))
+            actual_value = float(daily.iloc[origin])
+            row = {
+                "Date": daily.index[origin].strftime("%Y-%m-%d"),
+                "Origin": int(origin),
+                "Method": holdout_method,
+                "Actual": actual_value,
+                "Forecast": point_forecast,
+                "Training observations": int(origin),
+                "Lower 80": None, "Upper 80": None,
+                "Lower 95": None, "Upper 95": None,
+            }
+            if len(calibration_errors) >= 5:
+                q10, q90 = np.quantile(calibration_errors, [0.10, 0.90])
+                q025, q975 = np.quantile(calibration_errors, [0.025, 0.975])
+                row["Lower 80"] = max(0.0, point_forecast + float(q10))
+                row["Upper 80"] = max(0.0, point_forecast + float(q90))
+                row["Lower 95"] = max(0.0, point_forecast + float(q025))
+                row["Upper 95"] = max(0.0, point_forecast + float(q975))
+            holdout_rows.append(row)
+            calibration_errors.append(actual_value - point_forecast)
+        holdout_frame = pd.DataFrame(holdout_rows)
+        holdout_errors = holdout_frame["Actual"].to_numpy() - holdout_frame["Forecast"].to_numpy()
+        valid80 = holdout_frame["Lower 80"].notna()
+        valid95 = holdout_frame["Lower 95"].notna()
+        holdout_metrics = {
+            "MAE": float(np.mean(np.abs(holdout_errors))),
+            "RMSE": float(np.sqrt(np.mean(holdout_errors ** 2))),
+            "Bias (forecast - actual)": float(np.mean(-holdout_errors)),
+            "WAPE (%)": float(100 * np.sum(np.abs(holdout_errors)) / max(np.sum(holdout_frame["Actual"]), 1.0)),
+            "80% interval coverage (%)": float(100 * ((holdout_frame.loc[valid80, "Actual"] >= holdout_frame.loc[valid80, "Lower 80"]) & (holdout_frame.loc[valid80, "Actual"] <= holdout_frame.loc[valid80, "Upper 80"])).mean()) if valid80.any() else None,
+            "95% interval coverage (%)": float(100 * ((holdout_frame.loc[valid95, "Actual"] >= holdout_frame.loc[valid95, "Lower 95"]) & (holdout_frame.loc[valid95, "Actual"] <= holdout_frame.loc[valid95, "Upper 95"])).mean()) if valid95.any() else None,
+            "Interval origins": int(valid80.sum()),
+        }
+        final_holdout = {
+            "available": True,
+            "design": "Chronological 60% training / 20% validation / 20% untouched holdout (minimum five holdout observations).",
+            "training_observations": int(training_end),
+            "validation_observations": int(validation_end - training_end),
+            "holdout_observations": int(n_observations - validation_end),
+            "selected_method": holdout_method,
+            "validation_method_scores": json.loads(validation_scores.to_json(orient="records")),
+            "metrics": holdout_metrics,
+            "predictions": holdout_rows,
+            "interpretation": "The method is selected using validation data only. Holdout observations are evaluated once in chronological order with expanding history; do not retune against this holdout.",
+        }
+    else:
+        final_holdout = {
+            "available": False,
+            "reason": "At least five untouched holdout observations after a minimum training and validation window are required. Use a longer series for a final holdout test.",
+        }
     best_method = str(scores[0]["Method"])
     best_predictions = predictions[predictions["Method"] == best_method]
     def finite_or_none(value):
@@ -224,6 +296,7 @@ async def analyze(
         "series": series,
         "forecast_metrics": scores,
         "forecast_predictions": forecast_predictions,
+        "final_holdout": final_holdout,
         "best_method": best_method,
         "latest_forecasts": [{"method": method, "next_day_forecast": float(value)} for method, value in latest_forecasts.items()],
         "weekday_profile": [{"weekday": day, "average_demand": float(weekday[day]) if day in weekday.index else 0.0} for day in weekday_order],
