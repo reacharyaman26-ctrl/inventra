@@ -156,11 +156,14 @@ def test_dynamic_sensitivity_rejects_unapproved_parameters():
     ("recovery_rate", "[0.5, 1.1]"),
 ])
 def test_dynamic_sensitivity_rejects_values_outside_parameter_domain(parameter, values):
-    from fastapi import HTTPException
-    from backend.main import dynamic_sensitivity
+    from fastapi.testclient import TestClient
+    from backend.main import app
 
-    with pytest.raises(HTTPException):
-        dynamic_sensitivity(parameter=parameter, values_json=values)
+    response = TestClient(app).post(
+        "/api/dynamic-sensitivity",
+        data={"parameter": parameter, "values_json": values},
+    )
+    assert response.status_code == 400
 
 
 def test_dynamic_sensitivity_exports_replication_level_rows():
