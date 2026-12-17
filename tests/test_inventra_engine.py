@@ -267,11 +267,10 @@ def test_bayesian_reorder_point_rejects_invalid_parameters():
         {"prior_rate": float("nan")},
     ]
     for kwargs in invalid:
+        params = {"lead_protection_days": 3, "service_level": 0.9}
+        params.update(kwargs)
         with pytest.raises(ValueError):
-            bayesian_poisson_reorder_point(
-                [1, 2, 0, 3], lead_protection_days=3,
-                service_level=0.9, **kwargs
-            )
+            bayesian_poisson_reorder_point([1, 2, 0, 3], **params)
 
 
 def test_value_of_information_rejects_invalid_numeric_controls():
