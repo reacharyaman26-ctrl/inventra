@@ -371,6 +371,7 @@ def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictio
     for day in range(1, 31):
         rows.append(f"2025-01-{day:02d},SKU-A,{(day * 7) % 19 + 1}")
         rows.append(f"2025-01-{day:02d},SKU-B,{(day * 3) % 11 + 1}")
+        rows.append(f"2025-01-{day:02d},SKU-C,{(day * 5) % 13 + 1}")
     response = TestClient(app).post(
         "/api/analyze-multiple",
         files={"file": ("sales.csv", "\n".join(rows), "text/csv")},
@@ -378,16 +379,18 @@ def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictio
             "date_column": "date",
             "product_column": "sku",
             "quantity_column": "quantity",
-            "max_products": 2,
+            "max_products": 3,
         },
     )
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert payload["selected_skus"] == 2
-    assert len(payload["sku_summary"]) == 2
+    assert payload["selected_skus"] == 3
+    assert len(payload["sku_summary"]) == 3
     assert len(payload["method_summary"]) == 6
-    assert len(payload["forecast_predictions"]) == 2 * 10 * 6
-    assert all(row["SKU"] in {"SKU-A", "SKU-B"} for row in payload["forecast_predictions"])
+    assert len(payload["forecast_predictions"]) == 3 * 10 * 6
+    assert all(row["SKU"] in {"SKU-A", "SKU-B", "SKU-C"} for row in payload["forecast_predictions"])
+    assert payload["statistical_comparison"]["available"] is True
+    assert len(payload["statistical_comparison"]["pairwise_tests"]) == 15
     assert all("Training observations" in row for row in payload["forecast_predictions"])
     assert "initial 60% training window" in payload["selection_rule"]
 
