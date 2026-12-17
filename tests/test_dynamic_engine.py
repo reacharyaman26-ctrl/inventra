@@ -73,4 +73,3 @@ def test_paired_bootstrap_effects_preserve_replication_pairs():
     assert effect["metric"] == "terminal_wealth"
     assert effect["replications"] == 8
     assert effect["ci_95_low"] <= effect["ci_95_high"]
-    assert effect["ci_95_low"] <= effect["difference_mean"] or effect["ci_95_high"] >= effect["difference_mean"]
