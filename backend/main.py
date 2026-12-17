@@ -550,12 +550,15 @@ async def analyze_multiple(
             "Mean MAE": float(group["MAE"].mean()),
             "Median MAE": float(group["MAE"].median()),
             "Median WAPE (%)": float(group["WAPE (%)"].median()),
+            "Median MASE": float(group["MASE"].median()) if group["MASE"].notna().any() else None,
             "Mean rank": float(group["Rank within SKU"].mean()),
             "Best-SKU count": int((group["Rank within SKU"] == 1).sum()),
             "Mean 80% coverage (%)": float(interval_coverage.mean()) if len(interval_coverage) else None,
         })
-    method_summary.sort(key=lambda row: (row["Mean rank"], row["Median MAE"]))
-    comparison_matrix = score_frame.pivot(index="SKU", columns="Method", values="MAE")
+    method_summary.sort(key=lambda row: (row["Mean rank"], row["Median MASE"] if row["Median MASE"] is not None else float("inf")))
+    # Compare scale-free errors across SKUs. Raw MAE differences can be dominated
+    # by high-volume products even when the test is paired by SKU.
+    comparison_matrix = score_frame.pivot(index="SKU", columns="Method", values="MASE").dropna(axis=0, how="any")
     statistical_comparison: dict[str, Any]
     if len(comparison_matrix) >= 3 and comparison_matrix.shape[1] >= 3:
         from itertools import combinations
@@ -573,7 +576,7 @@ async def analyze_multiple(
                 p_value = 1.0
             raw_tests.append({
                 "method_a": method_a, "method_b": method_b,
-                "median_mae_difference_a_minus_b": float(difference.median()),
+                "median_mase_difference_a_minus_b": float(difference.median()),
                 "p_value_raw": p_value,
             })
         order = np.argsort([item["p_value_raw"] for item in raw_tests])
@@ -589,7 +592,8 @@ async def analyze_multiple(
         statistical_comparison = {
             "available": True,
             "number_of_skus": int(len(comparison_matrix)),
-            "test": "Friedman test across SKU blocks; paired Wilcoxon signed-rank post-hoc tests with Holm correction",
+            "comparison_metric": "MASE (mean absolute scaled error), calculated and scaled within each SKU",
+            "test": "Friedman test across complete SKU blocks; paired Wilcoxon signed-rank post-hoc tests with Holm correction",
             "friedman_statistic": float(friedman.statistic) if np.isfinite(friedman.statistic) else None,
             "friedman_p_value": float(friedman.pvalue) if np.isfinite(friedman.pvalue) else None,
             "pairwise_tests": raw_tests,
@@ -634,7 +638,7 @@ async def analyze_multiple(
         "statistical_comparison": statistical_comparison,
         "forecast_predictions": predictions_export,
         "limitations": [
-            "Cross-SKU metrics are descriptive and SKU demand scales differ; use within-SKU ranks alongside absolute errors.",
+            "Cross-SKU comparisons use within-SKU MASE for scale-normalised inference; absolute MAE and WAPE remain descriptive because SKU demand scales differ.",
             "SKU selection uses only each SKU's initial training window, but eligibility requires at least 25 observations over its full available series.",
             "The training window targets 60% but enforces a 20-observation minimum and at least five validation origins; actual proportions therefore differ for short series.",
             "A final holdout is computed only when at least five observations remain after validation; shorter tails are not reported as a holdout.",
