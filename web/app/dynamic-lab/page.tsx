@@ -35,6 +35,7 @@ export default function DynamicLab() {
   const [regimeResult, setRegimeResult] = useState<any>(null);
   const [regimePersistence, setRegimePersistence] = useState(0.9);
   const [regimeMultiplier, setRegimeMultiplier] = useState(2.5);
+  const [posteriorDiscount, setPosteriorDiscount] = useState(0.9);
   const [initialHighProbability, setInitialHighProbability] = useState(0.25);
   const [demandDispersion, setDemandDispersion] = useState(2);
   const [sensitivityParameter, setSensitivityParameter] = useState('opening_cash');
@@ -84,6 +85,7 @@ export default function DynamicLab() {
       Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
       body.append('regime_persistence', String(regimePersistence));
       body.append('regime_high_multiplier', String(regimeMultiplier));
+      body.append('posterior_discount', String(posteriorDiscount));
       body.append('initial_high_probability', String(initialHighProbability));
       const response = await fetch(API + '/dynamic-regime-experiment', { method: 'POST', body });
       const json = await response.json();
@@ -222,7 +224,7 @@ export default function DynamicLab() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
             <label style={{ color: '#91a196', fontSize: 10 }}>PARAMETER
               <select value={sensitivityParameter} onChange={e => setSensitivityParameter(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}>
-                <option value="opening_cash">Opening cash</option><option value="information_cost">Information cost</option><option value="sample_days">Information sample days</option><option value="lead_time">Supplier lead time</option><option value="service_level">Target service level</option><option value="prior_shape">Gamma prior shape</option><option value="prior_rate">Gamma prior rate</option><option value="recovery_rate">Inventory recovery rate</option><option value="minimum_cash_reserve">Minimum liquidity reserve</option>
+                <option value="opening_cash">Opening cash</option><option value="information_cost">Information cost</option><option value="sample_days">Information sample days</option><option value="lead_time">Supplier lead time</option><option value="service_level">Target service level</option><option value="prior_shape">Gamma prior shape</option><option value="prior_rate">Gamma prior rate</option><option value="recovery_rate">Inventory recovery rate</option><option value="minimum_cash_reserve">Minimum liquidity reserve</option><option value="posterior_discount">Posterior discount factor</option>
               </select>
             </label>
             <label style={{ color: '#91a196', fontSize: 10 }}>TEST VALUES (JSON ARRAY)
@@ -233,7 +235,7 @@ export default function DynamicLab() {
         </div>
         <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #26382b' }}>
           <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 10 }}>MARKOV REGIME-SWITCHING EXPERIMENT</div>
-          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>Demand alternates between persistent low and high states. The inventory policy retains a stationary Gamma-Poisson belief, so this tests resilience to unobserved structural changes rather than a regime-aware optimal policy.</p>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>Demand alternates between persistent low and high states. Discounted Bayesian learning can reduce the weight of older observations after a regime change. A factor of 1 retains all evidence; lower values forget older evidence faster. This is an adaptive heuristic, not a fully regime-aware optimal filter.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
             <label style={{ color: '#91a196', fontSize: 10 }}>REGIME PERSISTENCE
               <input type="number" min="0" max="1" step="0.05" value={regimePersistence} onChange={e => setRegimePersistence(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
@@ -243,6 +245,10 @@ export default function DynamicLab() {
             </label>
             <label style={{ color: '#91a196', fontSize: 10 }}>INITIAL HIGH-STATE PROBABILITY
               <input type="number" min="0" max="1" step="0.05" value={initialHighProbability} onChange={e => setInitialHighProbability(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+            </label>
+
+            <label style={{ color: '#91a196', fontSize: 10 }}>POSTERIOR DISCOUNT FACTOR
+              <input type="number" min="0.01" max="1" step="0.05" value={posteriorDiscount} onChange={e => setPosteriorDiscount(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
             </label>
           </div>
           <button onClick={runRegimeExperiment} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running regime experiment…' : 'Run regime-switching experiment'}</button>
