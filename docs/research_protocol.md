@@ -59,7 +59,7 @@ Run one-factor sensitivity tests around a recorded baseline before interpreting 
 - Prior shape and rate
 - Terminal inventory recovery value
 
-Then run the four built-in environments: baseline; +50% demand-rate step shock from the horizon midpoint; 50% opening-cash reduction; and both shocks together. The demand-shift environment intentionally leaves the stationary-rate belief misspecified. Label these as designed stress scenarios, not forecasts or probabilities of future events.
+Then run the four built-in environments: baseline; +50% demand-rate step shock from the horizon midpoint; 50% opening-cash reduction; and both shocks together. The Dynamic Lab also provides a one-factor sensitivity endpoint for opening cash, information cost, information sample days, supplier lead time, service level, Gamma prior shape/rate and terminal inventory recovery. Each value is evaluated with paired policy replications while holding the remaining baseline inputs fixed. Record the full returned baseline configuration, tested values, seed and replication count. The demand-shift environment intentionally leaves the stationary-rate belief misspecified. Label these as designed stress scenarios, not forecasts or probabilities of future events.
 
 Where compute permits, increase Monte Carlo replications and check whether the sign and magnitude of the paired effects are stable. Record the replication count and randomisation seed for every run. Do not change the parameter grid after inspecting results without documenting an amendment.
 
