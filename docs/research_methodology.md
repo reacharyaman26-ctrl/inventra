@@ -66,9 +66,10 @@ The full-series rolling-origin leaderboard is exploratory. The separate final-ho
 The multi-SKU study:
 - requires at least two eligible SKUs with at least 25 calendar observations,
 - ranks products by units in each SKU's initial 60% training window,
-- evaluates all eight methods independently for each selected SKU,
-- exports all SKU/date/method forecast-origin rows,
-- reports SKU-level demand class, best method, MAE, WAPE and validation-origin count.
+- evaluates all eight methods on a chronological validation window for each selected SKU,
+- selects a method using validation data only and evaluates that method on a final holdout of at least five observations where available,
+- exports validation rows for all methods and holdout rows for the selected method, each labelled by split,
+- reports SKU-level demand class, validation winner, validation errors and selected-method holdout errors.
 
 Date ranges and validation-origin counts can differ across SKUs. Compare within-SKU ranks and median errors rather than pooling raw MAE across products with different demand scales.
 
