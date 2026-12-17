@@ -24,12 +24,10 @@ def _survival(dist, threshold: int) -> float:
 
 
 def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
-                       horizon_days: int = 7, max_units_per_product: int = 10000) -> dict[str, Any]:
+                       max_units_per_product: int = 10000) -> dict[str, Any]:
     """Greedy marginal expected contribution/cash allocation; not an exact MILP."""
     if not np.isfinite(opening_cash) or opening_cash < 0:
         raise ValueError("Opening cash must be finite and non-negative.")
-    if isinstance(horizon_days, bool) or int(horizon_days) != horizon_days or not 1 <= horizon_days <= 365:
-        raise ValueError("Horizon must be a whole number from 1 to 365 days.")
     if not products:
         raise ValueError("Provide at least one product.")
     prepared, seen = [], set()
