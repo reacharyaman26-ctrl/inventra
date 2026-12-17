@@ -122,3 +122,12 @@ The dynamic experiment endpoint additionally reports the paired mean difference 
 Interpretation depends on the metric: a positive terminal-wealth or fill-rate difference favours information acquisition, while a negative lost-sales difference favours it. Cost metrics require the opposite direction. An interval spanning zero indicates that this simulation run does not clearly resolve the sign of the average paired effect at the stated interval level; it does not establish equivalence.
 
 These intervals quantify simulation error conditional on the chosen model, parameter values, randomisation design and replication count. They do not capture uncertainty about whether the model represents a real business, parameter-estimation error from historical data, or uncertainty in the assumed costs and constraints. Increase replications and vary assumptions before drawing research conclusions.
+
+
+## 11. Multi-product shared-capital allocation extension
+
+The Portfolio Lab estimates each selected product's daily demand mean and sample variance from calendar-day aggregated sales. Zero-sale days are inserted within each product's observed date range. Lead-time demand is approximated using a Poisson distribution when variance does not exceed the mean, and otherwise a moment-matched negative-binomial distribution.
+
+For each product, the marginal expected contribution of the next unit is estimated from its probability of being sold before the lead-time demand threshold, its selling price, salvage value, holding cost, and procurement cost. One shared cash pool is allocated iteratively to the currently highest positive expected marginal contribution per unit of cash. Marginal values are recalculated after every unit as the stock position increases.
+
+This is a transparent greedy heuristic. With heterogeneous unit costs it is not guaranteed to find the exact global integer-programming optimum. It also assumes independent daily demand increments and stable product-level mean and variance over the lead-time window. The data cannot reveal latent demand during historical stockouts. User-entered costs, prices, stock, lead times and salvage assumptions materially affect the output. The estimated contribution and stockout probabilities are model outputs, not observed profit or validated savings.
