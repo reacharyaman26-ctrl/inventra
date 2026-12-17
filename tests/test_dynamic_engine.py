@@ -839,3 +839,14 @@ def test_paired_bootstrap_rejects_empty_metric_list_and_non_dataframe():
         paired_bootstrap_effects(pd.DataFrame(), metrics=[], bootstrap_samples=100)
     with pytest.raises(ValueError):
         paired_bootstrap_effects(None, metrics=["terminal_wealth"], bootstrap_samples=100)
+
+
+def test_dynamic_episode_does_not_buy_information_when_no_order_can_arrive():
+    result = simulate_dynamic_episode(
+        seed=17, horizon=10, opening_cash=1000, opening_inventory=0,
+        unit_cost=2, selling_price=8, lead_time=10, information_cost=1,
+        acquire_information=True,
+    )
+    assert result.information_days == 0
+    assert result.information_cost == 0
+    assert result.procurement_cost == 0
