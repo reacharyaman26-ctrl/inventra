@@ -27,8 +27,11 @@ def forecast_demand(history, method: str, *, alpha: float = 0.2, beta: float = 0
     x = np.asarray(list(history), dtype=float)
     if x.size == 0:
         return 0.0
-    if not np.all(np.isfinite(x)) or np.any(x < 0):
-        raise ValueError("History must contain finite, non-negative demand.")
+    if x.ndim != 1 or not np.all(np.isfinite(x)) or np.any(x < 0):
+        raise ValueError("History must be one-dimensional finite, non-negative demand.")
+    if (not np.isfinite(alpha) or not 0 < alpha <= 1
+            or not np.isfinite(beta) or not 0 < beta <= 1):
+        raise ValueError("Smoothing parameters alpha and beta must be finite and in (0, 1].")
 
     if method == "Historical average":
         value = float(np.mean(x))
@@ -90,8 +93,18 @@ def forecast_demand(history, method: str, *, alpha: float = 0.2, beta: float = 0
 def rolling_origin_backtest(series, *, initial_window: int = 30, step: int = 1) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Expanding-window, one-step-ahead evaluation with no future leakage."""
     values = np.asarray(series, dtype=float)
+    if (isinstance(initial_window, (bool, np.bool_))
+            or not np.isfinite(initial_window)
+            or int(initial_window) != initial_window
+            or initial_window < 2):
+        raise ValueError("Initial training window must be a finite whole number of at least two.")
+    if (isinstance(step, (bool, np.bool_))
+            or not np.isfinite(step)
+            or int(step) != step
+            or step < 1):
+        raise ValueError("Backtest step must be a finite positive whole number.")
     if values.ndim != 1 or len(values) <= initial_window:
-        raise ValueError("Series must be longer than the initial training window.")
+        raise ValueError("Series must be one-dimensional and longer than the initial training window.")
     if not np.all(np.isfinite(values)) or np.any(values < 0):
         raise ValueError("Series must contain finite, non-negative demand.")
     methods = FORECAST_METHODS
@@ -157,7 +170,17 @@ def rolling_origin_backtest(series, *, initial_window: int = 30, step: int = 1) 
 
 def detect_demand_shifts(series, *, window: int = 14, threshold: float = 2.0) -> pd.DataFrame:
     """Flag rolling-mean deviations from an initial baseline; descriptive, not causal."""
-    values = pd.Series(np.asarray(series, dtype=float))
+    raw_values = np.asarray(series, dtype=float)
+    if raw_values.ndim != 1 or not np.all(np.isfinite(raw_values)) or np.any(raw_values < 0):
+        raise ValueError("Demand series must be one-dimensional, finite and non-negative.")
+    if (isinstance(window, (bool, np.bool_))
+            or not np.isfinite(window)
+            or int(window) != window
+            or window < 2):
+        raise ValueError("Shift-detection window must be a finite whole number of at least two.")
+    if not np.isfinite(threshold) or threshold <= 0:
+        raise ValueError("Shift threshold must be positive and finite.")
+    values = pd.Series(raw_values)
     if len(values) < window * 2:
         raise ValueError("At least two rolling windows are required.")
     baseline = values.iloc[:window * 2]
