@@ -17,7 +17,7 @@ const panel:React.CSSProperties={background:'linear-gradient(145deg,#111b14,#0d1
 const field:React.CSSProperties={width:'100%',background:'#0a130d',border:'1px solid #304236',borderRadius:7,color:'#e5eee5',padding:'9px 10px',fontSize:12};
 const label:React.CSSProperties={display:'block',fontSize:9,color:'#84978a',letterSpacing:'.1em',marginBottom:6,fontFamily:'monospace'};
 const fmt=(v:any)=>v==null?'—':new Intl.NumberFormat('en-GB',{maximumFractionDigits:2}).format(Number(v));
-type Assumption={product:string;unit_cost:string;selling_price:string;on_hand:string;lead_time:string;holding_cost:string;salvage_value:string};
+type Assumption={product:string;unit_cost:string;selling_price:string;on_hand:string;lead_time:string;holding_cost:string;salvage_value:string;supplier_reliability:string;delay_days:string;moq:string;capacity:string};
 export default function PortfolioLab(){
  const picker=useRef<HTMLInputElement>(null);
  const [file,setFile]=useState<File|null>(null),[columns,setColumns]=useState<string[]>([]),[products,setProducts]=useState<Assumption[]>([]);
@@ -32,7 +32,7 @@ export default function PortfolioLab(){
    const r=await fetch(API+'/inspect',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Dataset inspection failed.');
    setColumns(j.columns||[]);setDateCol(j.suggested?.date||j.columns[0]||'');setProductCol(j.suggested?.product||j.columns[0]||'');setQtyCol(j.suggested?.quantity||j.columns[0]||'');
    const skus=(j.products||[]).slice(0,40);
-   setProducts(skus.map((product:string)=>({product,unit_cost:'4',selling_price:'9',on_hand:'0',lead_time:'3',holding_cost:'0.02',salvage_value:'0'})));
+   setProducts(skus.map((product:string)=>({product,unit_cost:'4',selling_price:'9',on_hand:'0',lead_time:'3',holding_cost:'0.02',salvage_value:'0',supplier_reliability:'0.95',delay_days:'2',moq:'1',capacity:'500'})));
    setNotice('Dataset inspected. Configure product economics and run the portfolio allocation.');
   }catch(e:any){setNotice(e.message);}finally{setBusy(false);}
  };
@@ -41,7 +41,7 @@ export default function PortfolioLab(){
   setBusy(true);setResult(null);setNotice('Estimating product demand distributions and allocating shared working capital…');
   try{
    const fd=new FormData();fd.append('file',await uploadFile(file));fd.append('date_column',dateCol);fd.append('product_column',productCol);fd.append('quantity_column',qtyCol);fd.append('opening_cash',cash);
-   fd.append('assumptions_json',JSON.stringify(products.map(p=>({product:p.product,unit_cost:Number(p.unit_cost),selling_price:Number(p.selling_price),on_hand:Number(p.on_hand),lead_time:Number(p.lead_time),holding_cost:Number(p.holding_cost),salvage_value:Number(p.salvage_value)}))));
+   fd.append('assumptions_json',JSON.stringify(products.map(p=>({product:p.product,unit_cost:Number(p.unit_cost),selling_price:Number(p.selling_price),on_hand:Number(p.on_hand),lead_time:Number(p.lead_time),holding_cost:Number(p.holding_cost),salvage_value:Number(p.salvage_value),supplier_reliability:Number(p.supplier_reliability),delay_days:Number(p.delay_days),moq:Number(p.moq),capacity:Number(p.capacity)}))));
    const r=await fetch(API+'/portfolio-optimise',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Portfolio allocation failed.');
    setResult(j);setNotice('Portfolio allocation complete. Review excluded products and assumptions before using the output.');
   }catch(e:any){setNotice(e.message);}finally{setBusy(false);}
@@ -54,7 +54,7 @@ export default function PortfolioLab(){
  };
  return <div className="inventra-app"><div className="inventra-main" style={{maxWidth:1500}}>
   <div className="topbar"><div><div className="topbar-title">INVENTRA / PORTFOLIO LAB / SYSTEM 02</div><div style={{fontSize:10,color:'#617469',marginTop:6}}>Multi-product working-capital allocation</div></div><Link href="/" className="action-btn" style={{textDecoration:'none',display:'inline-flex',alignItems:'center',gap:7}}><ArrowLeft size={13}/> Workspace</Link></div>
-  <div style={{margin:'25px 0 22px'}}><div className="eyebrow2">PORTFOLIO INTELLIGENCE / SHARED CAPITAL CONSTRAINT</div><h1 style={{fontSize:'clamp(27px,4vw,42px)',fontWeight:850,letterSpacing:'-1.8px',marginTop:9}}>One capital pool. <span style={{color:'#c8f27a'}}>Many products.</span></h1><p style={{color:'#82958a',fontSize:12,lineHeight:1.7,maxWidth:760,marginTop:9}}>Estimate demand uncertainty across a catalogue, then allocate limited working capital using expected marginal contribution per unit of cash.</p></div>
+  <div style={{margin:'25px 0 22px'}}><div className="eyebrow2">PORTFOLIO INTELLIGENCE / SHARED CAPITAL CONSTRAINT</div><h1 style={{fontSize:'clamp(27px,4vw,42px)',fontWeight:850,letterSpacing:'-1.8px',marginTop:9}}>One capital pool. <span style={{color:'#c8f27a'}}>Many suppliers.</span></h1><p style={{color:'#82958a',fontSize:12,lineHeight:1.7,maxWidth:760,marginTop:9}}>Allocate shared working capital across products while accounting for demand uncertainty, supplier reliability, delayed arrivals, minimum order quantities and capacity.</p></div>
   <div style={{...panel,marginBottom:14}}>
    <div className="section-head"><h2><Database size={14} style={{display:'inline',marginRight:8}}/>01 / Import catalogue sales</h2><span>{file?file.name:'NO DATASET'}</span></div>
    <input ref={picker} type="file" accept=".csv,.xlsx,.xls" hidden onChange={e=>e.target.files?.[0]&&inspect(e.target.files[0])}/>
@@ -65,14 +65,14 @@ export default function PortfolioLab(){
   </div>
   {products.length>0&&<div style={{...panel,marginBottom:14}}>
    <div className="section-head"><h2>02 / Product economics</h2><span>{included} PRODUCTS · FIRST 40 SKUS</span></div>
-   <p style={{fontSize:10,color:'#d6b47c',lineHeight:1.6,marginBottom:13}}>Important: prefilled unit costs, selling prices, lead times and holding costs are illustrative placeholders. Replace them with product-specific assumptions before running. Opening inventory defaults to zero because sales history does not reveal actual stock on hand.</p>
+   <p style={{fontSize:10,color:'#d6b47c',lineHeight:1.6,marginBottom:13}}>Important: all prefilled economics and supplier settings are illustrative placeholders. Replace them with verified values. Supplier reliability means probability of on-time arrival, with a fixed extra delay otherwise. MOQ applies to the first order; capacity is a per-cycle maximum. Sales history cannot reveal actual stock on hand or supplier performance.</p>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12,marginBottom:16}}>
     <label><span style={label}>AVAILABLE WORKING CAPITAL</span><input style={field} type="number" min="0" value={cash} onChange={e=>setCash(e.target.value)}/></label>
    </div>
-   <div style={{overflowX:'auto'}}><table className="table-mini" style={{minWidth:850}}><thead><tr>{['Product','Unit cost','Selling price','On hand','Lead days','Holding cost / unit','Salvage value'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
-    {products.map((p,i)=><tr key={p.product}><td style={{color:'#dff2cf',fontWeight:700}}>{p.product}</td>{(['unit_cost','selling_price','on_hand','lead_time','holding_cost','salvage_value'] as const).map(k=><td key={k}><input aria-label={p.product+' '+k} style={{...field,minWidth:90,padding:'7px'}} type="number" min="0" step={k==='lead_time'?'1':'0.01'} value={p[k]} onChange={e=>update(i,k,e.target.value)}/></td>)}</tr>)}
+   <div style={{overflowX:'auto'}}><table className="table-mini" style={{minWidth:1250}}><thead><tr>{['Product','Unit cost','Selling price','On hand','Lead days','Holding cost','Salvage','On-time reliability','Delay if late','MOQ','Capacity'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
+    {products.map((p,i)=><tr key={p.product}><td style={{color:'#dff2cf',fontWeight:700}}>{p.product}</td>{(['unit_cost','selling_price','on_hand','lead_time','holding_cost','salvage_value','supplier_reliability','delay_days','moq','capacity'] as const).map(k=><td key={k}><input aria-label={p.product+' '+k} style={{...field,minWidth:90,padding:'7px'}} type="number" min="0" step={k==='lead_time'?'1':'0.01'} value={p[k]} onChange={e=>update(i,k,e.target.value)}/></td>)}</tr>)}
    </tbody></table></div>
-   <p style={{fontSize:10,color:'#708377',lineHeight:1.6,marginTop:12}}>Demand mean and variance are estimated separately for each product from daily sales, including zero-sale calendar days. Costs, prices, inventory and lead times are assumptions you provide.</p>
+   <p style={{fontSize:10,color:'#708377',lineHeight:1.6,marginTop:12}}>Demand moments are estimated from daily sales. Supplier reliability is the assumed probability of arriving on the stated lead-time day; if late, the configured extra delay is added. MOQ is enforced on the first order and capacity is a per-cycle cap. Supplier fields are assumptions, not measured vendor performance.</p>
    <button className="action-btn primary" style={{marginTop:14}} onClick={run} disabled={busy||!file||!products.length}><Play size={13} style={{display:'inline',marginRight:7}}/>{busy?'Calculating…':'Run portfolio allocation'}</button>
   </div>}
   <div style={{fontSize:11,color:'#a7b8aa',padding:'11px 14px',border:'1px solid #2a3b2e',borderRadius:9,background:'#101a13',marginBottom:14}}>{busy?'◌ ':''}{notice}</div>
