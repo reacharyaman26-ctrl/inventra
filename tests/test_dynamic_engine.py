@@ -143,3 +143,41 @@ def test_dynamic_sensitivity_rejects_unapproved_parameters():
 
     with pytest.raises(HTTPException):
         dynamic_sensitivity(parameter="selling_price", values_json="[5, 6]")
+
+
+@pytest.mark.parametrize("parameter,values", [
+    ("sample_days", "[1.5, 2]"),
+    ("lead_time", "[-1, 2]"),
+    ("opening_cash", "[-1, 10]"),
+    ("information_cost", "[-1, 2]"),
+    ("service_level", "[0, 0.9]"),
+    ("prior_shape", "[0, 4]"),
+    ("prior_rate", "[-1, 1]"),
+    ("recovery_rate", "[0.5, 1.1]"),
+])
+def test_dynamic_sensitivity_rejects_values_outside_parameter_domain(parameter, values):
+    from fastapi import HTTPException
+    from backend.main import dynamic_sensitivity
+
+    with pytest.raises(HTTPException):
+        dynamic_sensitivity(parameter=parameter, values_json=values)
+
+
+def test_dynamic_sensitivity_exports_replication_level_rows():
+    from backend.main import dynamic_sensitivity
+
+    result = dynamic_sensitivity(
+        parameter="information_cost", values_json="[0, 2]",
+        replications=3, seed=31, horizon=8, opening_cash=500,
+        opening_inventory=0, unit_cost=2, selling_price=5,
+        holding_cost=0.01, lead_time=1, service_level=0.9,
+        prior_shape=4, prior_rate=1, sample_days=2,
+        information_cost=1, recovery_rate=0.75,
+    )
+    for point in result["results"]:
+        rows = point["replication_results"]
+        assert len(rows) == 6
+        assert {row["policy"] for row in rows} == {
+            "No paid information", "Information enabled"
+        }
+        assert {row["replication"] for row in rows} == {0, 1, 2}
