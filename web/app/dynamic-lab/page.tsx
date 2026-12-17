@@ -31,6 +31,10 @@ export default function DynamicLab() {
   const [stress, setStress] = useState<any>(null);
   const [sensitivity, setSensitivity] = useState<any>(null);
   const [robustness, setRobustness] = useState<any>(null);
+  const [regimeResult, setRegimeResult] = useState<any>(null);
+  const [regimePersistence, setRegimePersistence] = useState(0.9);
+  const [regimeMultiplier, setRegimeMultiplier] = useState(2.5);
+  const [initialHighProbability, setInitialHighProbability] = useState(0.25);
   const [demandDispersion, setDemandDispersion] = useState(2);
   const [sensitivityParameter, setSensitivityParameter] = useState('opening_cash');
   const [sensitivityValues, setSensitivityValues] = useState('[2500, 5000, 10000, 20000]');
@@ -68,6 +72,22 @@ export default function DynamicLab() {
       setStress(json);
       setHistory(old => [{ kind: 'Stress suite', timestamp: new Date().toISOString(), configuration: json.design, result: json.results }, ...old].slice(0, 20));
     } catch (e: any) { setError(e.message || 'Could not run stress tests.'); }
+    finally { setBusy(false); }
+  };
+  const runRegimeExperiment = async () => {
+    setBusy(true); setError(''); setRegimeResult(null);
+    try {
+      const body = new FormData();
+      Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
+      body.append('regime_persistence', String(regimePersistence));
+      body.append('regime_high_multiplier', String(regimeMultiplier));
+      body.append('initial_high_probability', String(initialHighProbability));
+      const response = await fetch(API + '/dynamic-regime-experiment', { method: 'POST', body });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.detail || 'Regime-switching experiment failed');
+      setRegimeResult(json);
+      setHistory(old => [{ kind: 'Markov regime experiment', timestamp: new Date().toISOString(), configuration: json.configuration, seed: json.seed, replications: json.replications_per_policy, paired_effects: json.paired_effects, replication_results: json.replication_results }, ...old].slice(0, 20));
+    } catch (e: any) { setError(e.message || 'Could not run regime experiment.'); }
     finally { setBusy(false); }
   };
   const runRobustness = async () => {
@@ -184,6 +204,22 @@ export default function DynamicLab() {
           <button onClick={runSensitivity} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running sensitivity…' : 'Run one-factor sensitivity'}</button>
         </div>
         <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #26382b' }}>
+          <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 10 }}>MARKOV REGIME-SWITCHING EXPERIMENT</div>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>Demand alternates between persistent low and high states. The inventory policy retains a stationary Gamma-Poisson belief, so this tests resilience to unobserved structural changes rather than a regime-aware optimal policy.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
+            <label style={{ color: '#91a196', fontSize: 10 }}>REGIME PERSISTENCE
+              <input type="number" min="0" max="1" step="0.05" value={regimePersistence} onChange={e => setRegimePersistence(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+            </label>
+            <label style={{ color: '#91a196', fontSize: 10 }}>HIGH-REGIME MULTIPLIER
+              <input type="number" min="1.01" step="0.25" value={regimeMultiplier} onChange={e => setRegimeMultiplier(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+            </label>
+            <label style={{ color: '#91a196', fontSize: 10 }}>INITIAL HIGH-STATE PROBABILITY
+              <input type="number" min="0" max="1" step="0.05" value={initialHighProbability} onChange={e => setInitialHighProbability(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+            </label>
+          </div>
+          <button onClick={runRegimeExperiment} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running regime experiment…' : 'Run regime-switching experiment'}</button>
+        </div>
+        <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #26382b' }}>
           <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 10 }}>DEMAND-MODEL ROBUSTNESS</div>
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>Compare the baseline Gamma-Poisson process with a more variable negative-binomial process. The Bayesian updating rule remains unchanged, deliberately testing likelihood misspecification.</p>
           <label style={{ color: '#91a196', fontSize: 10 }}>NEGATIVE-BINOMIAL DISPERSION (LOWER = MORE OVERDISPERSION)
@@ -235,6 +271,27 @@ export default function DynamicLab() {
             <tbody>{stress.results.map((r: any) => <tr key={r.scenario + r.policy}>{[r.scenario,r.policy,'₹' + fmt(r.mean_terminal_wealth),fmt(r.mean_fill_rate) + '%',fmt(r.mean_lost_sales),fmt(r.mean_cash_constraint_days)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
           </table>
           {stress.limitations?.map((x: string)=><p key={x} style={{ color: '#718477', fontSize: 10, lineHeight: 1.6 }}>• {x}</p>)}
+        </div>
+      </section>}
+      {regimeResult?.replication_results?.length > 0 && <section style={{ marginTop: 20 }}>
+        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>MARKOV REGIME EXPERIMENT RESULTS</div>
+        <div style={{ ...panel, overflowX: 'auto' }}>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>{regimeResult.interpretation}</p>
+          <button onClick={() => {
+            const rows = regimeResult.replication_results || [];
+            if (!rows.length) return;
+            const columns = Object.keys(rows[0]);
+            const quote = (v: any) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
+            const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(k => quote(row[k])).join(','))].join('\\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob); const a = document.createElement('a');
+            a.href = url; a.download = 'inventra-markov-regime-replications.csv'; a.click(); URL.revokeObjectURL(url);
+          }} style={{ margin: '4px 0 12px', background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export regime replication data (CSV)</button>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
+            <thead><tr>{['Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Mean information spend','Cash-constraint days'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <tbody>{regimeResult.policy_summary.map((row: any) => <tr key={row.policy}>{[row.policy, '₹' + fmt(row.terminal_wealth_mean), fmt(row.fill_rate_mean) + '%', fmt(row.lost_sales_mean), '₹' + fmt(row.information_cost_mean), fmt(row.cash_constraint_days_mean)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
+          </table>
+          <div style={{ color: '#aab9ad', fontSize: 11, marginTop: 12 }}>Paired terminal-wealth effect: ₹{fmt(regimeResult.paired_effects.find((x: any) => x.metric === 'terminal_wealth')?.difference_mean)} (95% Monte Carlo interval: ₹{fmt(regimeResult.paired_effects.find((x: any) => x.metric === 'terminal_wealth')?.ci_95_low)} to ₹{fmt(regimeResult.paired_effects.find((x: any) => x.metric === 'terminal_wealth')?.ci_95_high)})</div>
         </div>
       </section>}
       {robustness?.results?.length > 0 && <section style={{ marginTop: 20 }}>
