@@ -252,3 +252,18 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
         "TSB", "Holt linear trend",
     }
     assert all({"Date", "Origin", "Actual", "Forecast", "Training observations"} <= row.keys() for row in rows)
+
+
+def test_rolling_origin_metrics_include_bias_and_median_absolute_error():
+    from advanced_models import rolling_origin_backtest
+
+    scores, predictions = rolling_origin_backtest(
+        [2, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9],
+        initial_window=8,
+    )
+    assert {"Bias (forecast - actual)", "Median AE"} <= set(scores.columns)
+    row = scores.iloc[0]
+    method_rows = predictions[predictions["Method"] == row["Method"]]
+    expected_bias = (method_rows["Forecast"] - method_rows["Actual"]).mean()
+    assert row["Bias (forecast - actual)"] == pytest.approx(expected_bias)
+    assert row["Median AE"] >= 0
