@@ -409,6 +409,12 @@ def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictio
     assert payload["data_quality"]["excluded_rows"] == 0
     assert len(payload["sku_summary"]) == 3
     assert len(payload["method_summary"]) == 8
+    for sku in payload["sku_summary"]:
+        ranked = sku["validation_methods"]
+        assert len(ranked) == 8
+        assert [row["rank"] for row in ranked] == list(range(1, 9))
+        assert sku["Best method"] == ranked[0]["method"]
+        assert sku["Best MAE"] == pytest.approx(ranked[0]["mae"])
     assert len(payload["forecast_predictions"]) == 3 * (5 * 8 + 5)
     assert all(row["SKU"] in {"SKU-A", "SKU-B", "SKU-C"} for row in payload["forecast_predictions"])
     assert payload["statistical_comparison"]["available"] is True
