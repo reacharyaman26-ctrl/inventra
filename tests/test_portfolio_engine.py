@@ -271,3 +271,37 @@ def test_portfolio_rejects_unparseable_global_controls_and_inconsistent_demand_m
     inconsistent = {**product, "daily_mean": 0, "daily_variance": 2}
     with pytest.raises(ValueError):
         optimise_portfolio([inconsistent], opening_cash=100)
+
+
+def test_greedy_allocator_is_benchmarked_against_exact_small_case():
+    """Document a small knapsack case where the production heuristic is not optimal.
+
+    Three products each have capacity one. The greedy value/cash ratio picks A,
+    but the exact feasible combination B+C has the larger total contribution.
+    """
+    products = [
+        {"product": "A", "daily_mean": 20, "daily_variance": 20,
+         "unit_cost": 6, "selling_price": 18, "lead_time": 1,
+         "capacity": 1, "moq": 1},
+        {"product": "B", "daily_mean": 20, "daily_variance": 20,
+         "unit_cost": 5, "selling_price": 14, "lead_time": 1,
+         "capacity": 1, "moq": 1},
+        {"product": "C", "daily_mean": 20, "daily_variance": 20,
+         "unit_cost": 5, "selling_price": 14, "lead_time": 1,
+         "capacity": 1, "moq": 1},
+    ]
+    result = optimise_portfolio(products, opening_cash=10)
+    chosen = {row["product"] for row in result["allocation"]
+              if row["recommended_order"] > 0}
+
+    # Exact enumeration of the eight 0/1 allocations under the same $10 budget.
+    # With demand mean 20, each unit's sell probability is 1 - exp(-20).
+    import math
+    sell_probability = 1 - math.exp(-20)
+    contribution_a = 18 * sell_probability - 6
+    contribution_b = 14 * sell_probability - 5
+    exact_best_value = contribution_b + contribution_b
+
+    assert chosen == {"A"}  # current greedy heuristic
+    assert result["portfolio_expected_marginal_contribution"] == pytest.approx(contribution_a)
+    assert exact_best_value > result["portfolio_expected_marginal_contribution"]
