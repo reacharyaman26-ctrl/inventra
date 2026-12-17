@@ -39,7 +39,7 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
               recovery_rate, demand_shock_multiplier, demand_shock_day,
               demand_process, demand_dispersion, regime_persistence,
               regime_high_multiplier, initial_high_probability,
-              minimum_cash_reserve):
+              minimum_cash_reserve, posterior_discount):
     if isinstance(horizon, bool) or int(horizon) != horizon or horizon < 2:
         raise ValueError("Horizon must be a whole number of at least two days.")
     if isinstance(lead_time, bool) or int(lead_time) != lead_time or lead_time < 0:
@@ -73,6 +73,8 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
         raise ValueError("High-regime multiplier must be greater than one.")
     if not np.isfinite(initial_high_probability) or not 0 <= initial_high_probability <= 1:
         raise ValueError("Initial high-regime probability must be between zero and one.")
+    if not np.isfinite(posterior_discount) or not 0 < posterior_discount <= 1:
+        raise ValueError("Posterior discount must be in (0, 1].")
 
 
 def simulate_dynamic_episode(
@@ -86,7 +88,7 @@ def simulate_dynamic_episode(
     demand_process: str = "gamma_poisson", demand_dispersion: float = 5.0,
     regime_persistence: float = 0.90, regime_high_multiplier: float = 2.0,
     initial_high_probability: float = 0.25,
-    minimum_cash_reserve: float = 0.0,
+    minimum_cash_reserve: float = 0.0, posterior_discount: float = 1.0,
 ) -> DynamicEpisode:
     """Simulate one episode; all demand and information signals share one latent rate."""
     _validate(
@@ -100,6 +102,7 @@ def simulate_dynamic_episode(
         regime_high_multiplier=regime_high_multiplier,
         initial_high_probability=initial_high_probability,
         minimum_cash_reserve=minimum_cash_reserve,
+        posterior_discount=posterior_discount,
     )
     latent_rng, demand_rng, signal_rng, regime_rng = [
         np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4)
@@ -116,6 +119,10 @@ def simulate_dynamic_episode(
     regime_days = {"low": 0, "high": 0}
 
     for day in range(int(horizon)):
+        # Discount accumulated evidence toward the original prior. A value of 1
+        # recovers stationary conjugate updating; lower values forget old data.
+        shape = prior_shape + (shape - prior_shape) * posterior_discount
+        rate = prior_rate + (rate - prior_rate) * posterior_discount
         if demand_process == "markov_regime_switching" and day > 0 and regime_rng.random() >= regime_persistence:
             high_regime = not high_regime
         regime_days["high" if high_regime else "low"] += 1
