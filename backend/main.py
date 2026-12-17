@@ -461,6 +461,12 @@ async def analyze_multiple(
             step=1,
         )
         scores = scores.copy()
+        # Select the model using chronological validation performance, not the
+        # registry's display order. MASE is scale-free within SKU; MAE is the
+        # deterministic fallback when the training scale is zero.
+        scores = scores.sort_values(
+            ["MASE", "MAE"], ascending=[True, True], na_position="last"
+        ).reset_index(drop=True)
         scores["SKU"] = profile["sku"]
         scores["Rank within SKU"] = np.arange(1, len(scores) + 1)
         validation_predictions = validation_predictions.copy()
@@ -532,6 +538,15 @@ async def analyze_multiple(
             "Demand pattern": profile["demand_pattern"],
             "Best method": str(best["Method"]), "Best MAE": float(best["MAE"]),
             "Best WAPE (%)": float(best["WAPE (%)"]),
+            "validation_methods": [
+                {
+                    "method": str(row["Method"]),
+                    "rank": int(row["Rank within SKU"]),
+                    "mae": float(row["MAE"]),
+                    "mase": float(row["MASE"]) if pd.notna(row["MASE"]) else None,
+                }
+                for _, row in scores.iterrows()
+            ],
             "Validation origins": int(best["Origins"]),
             "Holdout observations": int(len(holdout_rows)),
             "Holdout MAE": holdout_metrics["MAE"] if holdout_metrics else None,
