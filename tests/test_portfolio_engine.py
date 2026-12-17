@@ -44,3 +44,38 @@ def test_portfolio_search_respects_total_unit_limit():
     assert result["units_ordered"] <= 3
     with pytest.raises(ValueError):
         optimise_portfolio([product], opening_cash=100, max_total_units=5001)
+
+
+
+def test_supplier_reliability_increases_lead_time_stockout_risk():
+    base = {"product": "A", "daily_mean": 5, "daily_variance": 5,
+            "unit_cost": 2, "selling_price": 8, "lead_time": 2,
+            "on_hand": 8, "moq": 1, "capacity": 100}
+    reliable = optimise_portfolio([{**base, "supplier_reliability": 1.0,
+                                    "delay_days": 3}], opening_cash=0)
+    uncertain = optimise_portfolio([{**base, "supplier_reliability": 0.5,
+                                     "delay_days": 3}], opening_cash=0)
+    assert (uncertain["allocation"][0]["estimated_lead_time_stockout_probability"]
+            > reliable["allocation"][0]["estimated_lead_time_stockout_probability"])
+
+
+def test_supplier_moq_and_capacity_are_enforced():
+    product = {"product": "A", "daily_mean": 20, "daily_variance": 20,
+               "unit_cost": 2, "selling_price": 10, "lead_time": 2,
+               "moq": 5, "capacity": 7}
+    result = optimise_portfolio([product], opening_cash=100)
+    assert result["allocation"][0]["recommended_order"] in (0, 5, 6, 7)
+    assert result["allocation"][0]["recommended_order"] <= 7
+    too_little_cash = optimise_portfolio([product], opening_cash=8)
+    assert too_little_cash["allocation"][0]["recommended_order"] == 0
+
+
+def test_supplier_assumptions_are_validated():
+    product = {"product": "A", "unit_cost": 2, "selling_price": 8,
+               "supplier_reliability": 1.2}
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash=100)
+    product["supplier_reliability"] = 0.9
+    product["moq"] = 0
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash=100)
