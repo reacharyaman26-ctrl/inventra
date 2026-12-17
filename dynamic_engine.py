@@ -38,7 +38,8 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
               prior_shape, prior_rate, sample_days, information_cost,
               recovery_rate, demand_shock_multiplier, demand_shock_day,
               demand_process, demand_dispersion, regime_persistence,
-              regime_high_multiplier, initial_high_probability):
+              regime_high_multiplier, initial_high_probability,
+              minimum_cash_reserve):
     if isinstance(horizon, bool) or int(horizon) != horizon or horizon < 2:
         raise ValueError("Horizon must be a whole number of at least two days.")
     if isinstance(lead_time, bool) or int(lead_time) != lead_time or lead_time < 0:
@@ -47,11 +48,11 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
         raise ValueError("Sample days must be a positive whole number.")
     vals = [opening_cash, opening_inventory, unit_cost, selling_price,
             holding_cost, service_level, prior_shape, prior_rate,
-            information_cost, recovery_rate]
+            information_cost, recovery_rate, minimum_cash_reserve]
     if not np.all(np.isfinite(vals)):
         raise ValueError("All inputs must be finite.")
-    if opening_cash < 0 or opening_inventory < 0 or unit_cost <= 0:
-        raise ValueError("Cash and inventory must be non-negative; unit cost must be positive.")
+    if opening_cash < 0 or opening_inventory < 0 or unit_cost <= 0 or minimum_cash_reserve < 0:
+        raise ValueError("Cash, inventory and minimum cash reserve must be non-negative; unit cost must be positive.")
     if selling_price <= 0 or holding_cost < 0 or information_cost < 0:
         raise ValueError("Selling price must be positive; costs cannot be negative.")
     if not 0 < service_level < 1 or prior_shape <= 0 or prior_rate <= 0:
@@ -97,6 +98,7 @@ def simulate_dynamic_episode(
         demand_dispersion=demand_dispersion, regime_persistence=regime_persistence,
         regime_high_multiplier=regime_high_multiplier,
         initial_high_probability=initial_high_probability,
+        minimum_cash_reserve=minimum_cash_reserve,
     )
     latent_rng, demand_rng, signal_rng, regime_rng = [
         np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4)
@@ -121,7 +123,7 @@ def simulate_dynamic_episode(
         # Purchase an independent sample only when its estimated net value is positive.
         underage = max(selling_price - unit_cost, 1e-6)
         overage = unit_cost + holding_cost * protection
-        can_buy_signal = cash >= information_cost
+        can_buy_signal = cash - information_cost >= minimum_cash_reserve
         if acquire_information and can_buy_signal:
             voi = value_of_information_gamma_poisson(
                 prior_shape=shape, prior_rate=rate, sample_days=int(sample_days),
@@ -146,7 +148,7 @@ def simulate_dynamic_episode(
 
         arrival_day = day + int(lead_time)
         if desired > 0 and arrival_day < horizon:
-            affordable = int(np.floor(max(cash, 0.0) / unit_cost))
+            affordable = int(np.floor(max(cash - minimum_cash_reserve, 0.0) / unit_cost))
             order = min(desired, affordable)
             if order < desired:
                 constraint_days += 1
