@@ -60,3 +60,27 @@ def test_supplier_prior_rejects_non_finite_or_out_of_domain_values(rate, strengt
             promised_date_column="Promised", received_date_column="Received",
             prior_on_time_rate=rate, prior_strength=strength,
         )
+
+
+
+def test_supplier_mapping_requires_distinct_non_empty_columns():
+    with pytest.raises(ValueError):
+        analyse_supplier_history(
+            sample(), supplier_column="Vendor", order_date_column="PO Date",
+            promised_date_column="PO Date", received_date_column="Received",
+        )
+    with pytest.raises(ValueError):
+        analyse_supplier_history(
+            sample(), supplier_column="", order_date_column="PO Date",
+            promised_date_column="Promised", received_date_column="Received",
+        )
+
+
+def test_supplier_prior_rejects_boolean_values():
+    for rate, strength in ((True, 10), (0.9, True)):
+        with pytest.raises(ValueError):
+            analyse_supplier_history(
+                sample(), supplier_column="Vendor", order_date_column="PO Date",
+                promised_date_column="Promised", received_date_column="Received",
+                prior_on_time_rate=rate, prior_strength=strength,
+            )
