@@ -158,7 +158,8 @@ def simulate_dynamic_episode(
         # Purchase an independent sample only when its estimated net value is positive.
         underage = max(selling_price - unit_cost, 1e-6)
         overage = unit_cost + holding_cost * protection
-        can_buy_signal = cash - information_cost >= minimum_cash_reserve
+        can_buy_signal = (cash - information_cost >= minimum_cash_reserve
+                           and day + int(lead_time) < horizon)
         if acquire_information and can_buy_signal:
             voi = value_of_information_gamma_poisson(
                 prior_shape=shape, prior_rate=rate, sample_days=int(sample_days),
