@@ -148,11 +148,32 @@ async def analyze(
     )
     best_method = str(scores[0]["Method"])
     best_predictions = predictions[predictions["Method"] == best_method]
-    prediction_by_origin = {int(row["Origin"]): float(row["Forecast"]) for _, row in best_predictions.iterrows()}
-    series = [
-        {"day": d.strftime("%Y-%m-%d"), "demand": float(v), "forecast": prediction_by_origin.get(i)}
-        for i, (d, v) in enumerate(daily.items())
-    ]
+    def finite_or_none(value):
+        return float(value) if pd.notna(value) and np.isfinite(value) else None
+    prediction_by_origin = {
+        int(row["Origin"]): {
+            "forecast": finite_or_none(row["Forecast"]),
+            "lower_80": finite_or_none(row["Lower 80"]),
+            "upper_80": finite_or_none(row["Upper 80"]),
+            "lower_95": finite_or_none(row["Lower 95"]),
+            "upper_95": finite_or_none(row["Upper 95"]),
+        }
+        for _, row in best_predictions.iterrows()
+    }
+    series = []
+    for i, (day, value) in enumerate(daily.items()):
+        prediction = prediction_by_origin.get(i, {})
+        lower80, upper80 = prediction.get("lower_80"), prediction.get("upper_80")
+        series.append({
+            "day": day.strftime("%Y-%m-%d"),
+            "demand": float(value),
+            "forecast": prediction.get("forecast"),
+            "lower_80": lower80,
+            "upper_80": upper80,
+            "interval_80_width": max(0.0, upper80 - lower80) if lower80 is not None and upper80 is not None else None,
+            "lower_95": prediction.get("lower_95"),
+            "upper_95": prediction.get("upper_95"),
+        })
     shifts = detect_demand_shifts(daily.to_numpy(), window=max(5, min(14, len(daily) // 2)), threshold=2.0)
     shift_records = json.loads(shifts.tail(90).to_json(orient="records"))
     weekday = daily.groupby(daily.index.day_name()).mean()
