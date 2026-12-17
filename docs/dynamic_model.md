@@ -165,3 +165,13 @@ The Supplier Intelligence workspace accepts completed purchase-order records wit
 To reduce extreme estimates from very small samples, the displayed reliability estimate uses a Beta-Binomial update with a Beta prior whose mean is 90% and whose strength is 10 completed orders. For supplier (j), with (s_j) on-time orders among (n_j) completed orders, the posterior mean is ((s_j+9)/(n_j+10)). The prior is visible in the interface and results; users should test alternative priors when samples are small.
 
 Saved estimates are stored in the user's browser local storage and can be selected by supplier in Portfolio Lab. When selected, the posterior reliability and the ceiling of mean delay among late orders populate the supplier reliability and delay assumptions sent to the allocation engine. Product promised lead time, costs, MOQ, capacity and inventory remain separately specified. The import currently assumes one row per completed PO; it does not handle partial receipts, open orders, quantity-weighted service levels, or product-specific supplier relationships without a correct supplier-to-SKU mapping. Local browser storage is not a shared supplier database.
+
+
+## Exponentially discounted Bayesian learning
+
+The simulator accepts a posterior discount factor delta in (0, 1]. At the start of each day, accumulated evidence is discounted toward the original Gamma prior:
+
+- shape_t = prior_shape + delta × (shape_(t-1) - prior_shape)
+- rate_t = prior_rate + delta × (rate_(t-1) - prior_rate)
+
+New information samples and uncensored demand observations are then added using the existing Gamma-Poisson update. delta = 1 exactly recovers the stationary update. Smaller values reduce the influence of older observations and can improve adaptation after persistent shifts, but can also increase estimation noise in stable environments. It is a tunable forgetting-factor heuristic, not a fully specified hidden-Markov filter or a proven optimal learning rule. The regime experiment records the value used; sensitivity runs should compare a pre-declared grid and preserve paired replication rows.
