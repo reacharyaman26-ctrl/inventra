@@ -36,3 +36,25 @@ def test_invalid_dynamic_inputs_are_rejected():
         simulate_dynamic_episode(lead_time=-1)
     with pytest.raises(ValueError):
         simulate_dynamic_episode(service_level=1.0)
+
+
+
+def test_demand_regime_shift_increases_exposure_under_same_random_seed():
+    baseline = simulate_dynamic_episode(
+        seed=91, horizon=80, opening_cash=1000, unit_cost=3,
+        selling_price=7, lead_time=2, acquire_information=False,
+    )
+    shocked = simulate_dynamic_episode(
+        seed=91, horizon=80, opening_cash=1000, unit_cost=3,
+        selling_price=7, lead_time=2, acquire_information=False,
+        demand_shock_multiplier=2.0, demand_shock_day=40,
+    )
+    assert shocked.total_demand > baseline.total_demand
+    assert shocked.lost_sales >= 0
+
+
+def test_invalid_demand_shock_is_rejected():
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(demand_shock_multiplier=0)
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(horizon=10, demand_shock_day=10)
