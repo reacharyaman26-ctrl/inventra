@@ -427,6 +427,9 @@ async def analyze_multiple(
         raise HTTPException(status_code=400, detail="Select between 2 and 30 SKUs.")
     frame = await read_table(file)
     input_rows = int(len(frame))
+    _require_distinct_columns(
+        [date_column, product_column, quantity_column], "multi-SKU sales mapping"
+    )
     missing = [column for column in (date_column, product_column, quantity_column) if column not in frame.columns]
     if missing:
         raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
