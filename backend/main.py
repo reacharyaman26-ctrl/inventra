@@ -361,6 +361,7 @@ async def capital_intelligence(
 ) -> dict[str, Any]:
     frame = await read_table(file)
     required = [date_column, product_column, quantity_column]
+    _require_distinct_columns(required, "sales mapping")
     if any(c not in frame.columns for c in required):
         raise HTTPException(status_code=400, detail="One or more selected columns do not exist.")
     frame = frame.copy()
@@ -1251,6 +1252,7 @@ async def portfolio_optimise(
     """Allocate one working-capital pool across multiple products."""
     frame = await read_table(file)
     required = [date_column, product_column, quantity_column]
+    _require_distinct_columns(required, "portfolio sales mapping")
     missing = [column for column in required if column not in frame.columns]
     if missing:
         raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
