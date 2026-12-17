@@ -410,7 +410,8 @@ def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictio
     assert {row["split"] for row in payload["forecast_predictions"]} == {"validation", "holdout"}
     assert sum(row["split"] == "validation" for row in payload["forecast_predictions"]) == 3 * 5 * 8
     assert sum(row["split"] == "holdout" for row in payload["forecast_predictions"]) == 3 * 5
-    assert "initial 60% training window" in payload["selection_rule"]
+    assert "targeted at 60%" in payload["selection_rule"]
+    assert "at least five validation origins" in payload["selection_rule"]
 
 
 def test_multi_sku_forecast_study_rejects_invalid_product_count():
