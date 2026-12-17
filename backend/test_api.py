@@ -68,7 +68,7 @@ def test_analyze_uses_rolling_origin_models():
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["metrics"]["observations"] == 64
-    assert len(body["forecast_metrics"]) == 6
+    assert len(body["forecast_metrics"]) == 8
     assert body["validation"]["origins"] > 0
     assert body["metrics"]["capital"] is None
 
