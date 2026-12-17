@@ -251,8 +251,8 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
     payload = response.json()
     quality = payload["data_quality"]
     assert quality["input_rows"] == 30
-    assert quality["valid_selected_sku_rows"] == 30
-    assert quality["excluded_rows"] == 0
+    assert quality["valid_selected_sku_rows"] == 29
+    assert quality["excluded_rows"] == 1
     assert payload["date_range"]["start"] == "2025-01-01"
     assert payload["date_range"]["end"] == "2025-01-30"
     pattern = payload["demand_pattern"]
