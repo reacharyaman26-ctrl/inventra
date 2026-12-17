@@ -627,7 +627,7 @@ def test_demand_calibration_aggregates_daily_series_and_uses_chronological_holdo
         rows.append(f"{start + timedelta(days=2 * index)},{index % 7 + 1},SKU-A")
     response = TestClient(app).post(
         "/api/demand-calibration",
-        files={"file": ("sales.csv", "\\n".join(rows), "text/csv")},
+        files={"file": ("sales.csv", "\n".join(rows), "text/csv")},
         data={
             "date_column": "OrderDate", "demand_column": "Units",
             "sku_column": "SKU", "sku_value": "SKU-A",
@@ -651,7 +651,7 @@ def test_demand_calibration_rejects_too_short_or_invalid_inputs():
     from fastapi.testclient import TestClient
     from backend.main import app
     client = TestClient(app)
-    short = "Date,Units\\n2026-01-01,3\\n2026-01-02,2"
+    short = "Date,Units\n2026-01-01,3\n2026-01-02,2"
     response = client.post(
         "/api/demand-calibration",
         files={"file": ("short.csv", short, "text/csv")},
