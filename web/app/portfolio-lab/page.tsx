@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
-import {ArrowLeft,Database,FileUp,Play,Download,Truck} from 'lucide-react';
+import {ArrowLeft,Database,FileUp,Play,Download,Truck,ClipboardList,PackageCheck} from 'lucide-react';
 import {Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
 const MAX_UPLOAD=4*1024*1024;
@@ -25,7 +25,13 @@ export default function PortfolioLab(){
  const [dateCol,setDateCol]=useState(''),[productCol,setProductCol]=useState(''),[qtyCol,setQtyCol]=useState(''),[cash,setCash]=useState('10000');
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState('Import a multi-product sales history to begin.'),[result,setResult]=useState<any>(null);
  const [supplierEstimates,setSupplierEstimates]=useState<any[]>([]);
+ const [purchaseOrders,setPurchaseOrders]=useState<any[]>([]);
+ const [poNotice,setPoNotice]=useState('');
+
  useEffect(()=>{try{const saved=localStorage.getItem('inventra-supplier-estimates');if(saved)setSupplierEstimates(JSON.parse(saved).suppliers||[]);}catch{setSupplierEstimates([]);}},[]);
+ useEffect(()=>{try{const saved=localStorage.getItem('inventra-purchase-orders');if(saved)setPurchaseOrders(JSON.parse(saved)||[]);}catch{setPurchaseOrders([]);}},[]);
+ const persistPurchaseOrders=(next:any[])=>{setPurchaseOrders(next);try{localStorage.setItem('inventra-purchase-orders',JSON.stringify(next));}catch{setPoNotice('Browser storage is full. Export your order records to keep a copy.');}};
+
  const included=useMemo(()=>products.length,[products]);
  const riskRows=useMemo(()=>{if(!result?.allocation)return[];return result.allocation.map((x:any)=>{const position=Number(x.ending_inventory_position)||0,mean=Number(x.daily_mean)||0,lead=Number(x.lead_time_days)||0,cost=Number(x.unit_cost)||0,coverage=mean>0?position/mean:null,leadDemand=Number(x.lead_time_demand_mean)||0,prob=Number(x.estimated_lead_time_stockout_probability)||0,opening=Number(x.opening_inventory)||0;const excess=coverage==null?0:Math.max(0,position-Math.max(leadDemand*2,mean*14));const capital=opening*cost;const band=prob>=.35?'HIGH':prob>=.15?'ELEVATED':'CONTROLLED';return{...x,days_cover:coverage,excess_units:excess,opening_stock_capital:capital,risk_band:band};}).sort((a:any,b:any)=>b.estimated_lead_time_stockout_probability-a.estimated_lead_time_stockout_probability);},[result]);
  const update=(index:number,key:keyof Assumption,value:string)=>setProducts(prev=>prev.map((p,i)=>i===index?{...p,[key]:value}:p));
@@ -49,6 +55,31 @@ export default function PortfolioLab(){
    const r=await fetch(API+'/portfolio-optimise',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Portfolio allocation failed.');
    setResult(j);setNotice('Portfolio allocation complete. Review excluded products and assumptions before using the output.');
   }catch(e:any){setNotice(e.message);}finally{setBusy(false);}
+ };
+ const createPurchaseOrders=()=>{
+  if(!result?.allocation?.length)return;
+  const grouped=new Map<string,any[]>();
+  result.allocation.filter((x:any)=>Number(x.recommended_order)>0).forEach((x:any)=>{
+   const supplier=String(x.supplier_name||'').trim()||'Unassigned supplier';
+   if(!grouped.has(supplier))grouped.set(supplier,[]);
+   grouped.get(supplier)!.push({product:x.product,quantity:Number(x.recommended_order),unit_cost:Number(x.unit_cost),line_total:Number(x.cash_allocated),lead_time_days:Number(x.lead_time_days),target_service_level:Number(x.target_service_level),supplier_reliability:Number(x.supplier_reliability_assumption),minimum_order_quantity:Number(x.minimum_order_quantity)});
+  });
+  if(!grouped.size){setPoNotice('No positive recommended orders to draft.');return;}
+  const createdAt=new Date().toISOString();
+  const batch=Array.from(grouped.entries()).map(([supplier,items],index)=>({
+   id:'INV-'+createdAt.slice(0,10).replace(/-/g,'')+'-'+String(index+1).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,6).toUpperCase(),
+   supplier,createdAt,status:'Draft',currency:'INR',items,total:items.reduce((sum:number,item:any)=>sum+item.line_total,0)
+  }));
+  persistPurchaseOrders([...batch,...purchaseOrders]);
+  setPoNotice(batch.length+' draft purchase order(s) created locally. Review and confirm supplier details before placing them.');
+ };
+ const updatePoStatus=(id:string,status:string)=>persistPurchaseOrders(purchaseOrders.map(po=>po.id===id?{...po,status,updatedAt:new Date().toISOString()}:po));
+ const exportPurchaseOrders=()=>{
+  if(!purchaseOrders.length)return;
+  const headers=['po_reference','supplier','created_at','status','sku','quantity','unit_cost','line_total','lead_time_days','target_service_level','supplier_reliability_assumption','minimum_order_quantity'];
+  const rows=purchaseOrders.flatMap(po=>po.items.map((item:any)=>[po.id,po.supplier,po.createdAt,po.status,item.product,item.quantity,item.unit_cost,item.line_total,item.lead_time_days,item.target_service_level,item.supplier_reliability,item.minimum_order_quantity]));
+  const csv=[headers.join(','),...rows.map((row:any[])=>row.map(v=>JSON.stringify(v??'')).join(','))].join('\\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='inventra-purchase-orders.csv';a.click();URL.revokeObjectURL(url);
  };
  const exportCsv=()=>{
   if(!result?.allocation)return;
@@ -99,6 +130,15 @@ export default function PortfolioLab(){
   <div style={{...panel,marginBottom:14}}>
    <div className="section-head"><h2>03 / Recommended allocation</h2><button className="action-btn" onClick={exportCsv}><Download size={12} style={{display:'inline',marginRight:6}}/>Export CSV</button></div>
    <div style={{overflowX:'auto'}}><table className="table-mini" style={{minWidth:820}}><thead><tr>{['Product','Daily mean','Lead-time demand','Target order','Funded order','Target service','Achieved service','Shortfall','Cash allocated','Expected contribution','Stockout probability'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{result.allocation.map((x:any)=><tr key={x.product}><td style={{color:'#dff2cf',fontWeight:700}}>{x.product}</td><td>{fmt(x.daily_mean)}</td><td>{fmt(x.lead_time_demand_mean)}</td><td>{fmt(x.order_quantity_to_target_service_level)}</td><td style={{color:'#c8f27a',fontWeight:800}}>{fmt(x.recommended_order)}</td><td>{fmt(x.target_service_level*100)}%</td><td>{fmt(x.achieved_modelled_service_level*100)}%</td><td>{fmt(x.service_level_shortfall*100)} pp</td><td>{fmt(x.cash_allocated)}</td><td>{fmt(x.expected_marginal_contribution)}</td><td>{fmt(x.estimated_lead_time_stockout_probability*100)}%</td></tr>)}</tbody></table></div>
+  </div>
+  <div style={{...panel,marginBottom:14}}>
+   <div className="section-head"><div><h2><ClipboardList size={14} style={{display:'inline',marginRight:8}}/>04 / Purchase order workbench</h2><span>LOCAL DRAFTS / HUMAN APPROVAL REQUIRED</span></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="action-btn primary" onClick={createPurchaseOrders}><PackageCheck size={12} style={{display:'inline',marginRight:6}}/>Generate draft POs</button><button className="action-btn" onClick={exportPurchaseOrders} disabled={!purchaseOrders.length}><Download size={12} style={{display:'inline',marginRight:6}}/>Export PO register</button></div></div>
+   <p style={{fontSize:10,color:'#82958a',lineHeight:1.65,marginBottom:12}}>Creates one draft per supplier from positive recommended order quantities. Drafts are stored in this browser only. No supplier is contacted, no purchase is placed, and changing a status here does not update physical inventory or accounting records.</p>
+   {poNotice&&<div style={{fontSize:10,color:'#c8f27a',marginBottom:10}}>{poNotice}</div>}
+   {!purchaseOrders.length?<p style={{fontSize:11,color:'#718579'}}>No purchase orders drafted yet. Run an allocation, then generate draft POs.</p>:purchaseOrders.map((po:any)=><div key={po.id} style={{border:'1px solid #293c2e',borderRadius:10,padding:13,marginTop:10}}>
+    <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'center'}}><div><div style={{fontSize:12,fontWeight:800,color:'#dff2cf'}}>{po.supplier}</div><div style={{fontSize:9,color:'#82958a',marginTop:4}}>{po.id} · {new Date(po.createdAt).toLocaleString()}</div></div><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><strong style={{fontSize:12}}>₹{fmt(po.total)}</strong><select aria-label={'Status for '+po.id} style={{...field,width:130}} value={po.status} onChange={e=>updatePoStatus(po.id,e.target.value)}>{['Draft','Approved','Placed','Received','Cancelled'].map(s=><option key={s}>{s}</option>)}</select></div></div>
+    <div style={{overflowX:'auto',marginTop:10}}><table className="table-mini"><thead><tr>{['SKU','Quantity','Unit cost','Line total','Lead days','Target service'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{po.items.map((item:any)=><tr key={item.product}><td>{item.product}</td><td>{fmt(item.quantity)}</td><td>₹{fmt(item.unit_cost)}</td><td>₹{fmt(item.line_total)}</td><td>{fmt(item.lead_time_days)}</td><td>{fmt(item.target_service_level*100)}%</td></tr>)}</tbody></table></div>
+   </div>)}
   </div>
   {result.capital_frontier?.length>0&&<div style={{...panel,marginBottom:14}}>
    <div className="section-head"><h2>04 / Capital sensitivity frontier</h2><span>50% TO 150% OF BASE BUDGET</span></div>
