@@ -433,7 +433,9 @@ async def analyze_multiple(
     # SKU selection is based only on each series' initial training window.
     selected = sorted(profiles, key=lambda x: (-x["training_units"], x["sku"]))[:max_products]
     estimated_forecast_rows = sum(
-        (len(profile["daily"]) - profile["initial_window"]) * len(FORECAST_METHODS)
+        max(0, max(profile["initial_window"] + 5, int(len(profile["daily"]) * 0.8)) - profile["initial_window"]) * len(FORECAST_METHODS)
+        + (len(profile["daily"]) - max(profile["initial_window"] + 5, int(len(profile["daily"]) * 0.8))
+           if len(profile["daily"]) - max(profile["initial_window"] + 5, int(len(profile["daily"]) * 0.8)) >= 5 else 0)
         for profile in selected
     )
     forecast_row_budget = 100_000
@@ -445,21 +447,78 @@ async def analyze_multiple(
     all_scores, all_predictions, sku_summary = [], [], []
     for profile in selected:
         daily = profile["daily"]
-        scores, predictions = rolling_origin_backtest(
-            daily.to_numpy(), initial_window=profile["initial_window"], step=1
+        validation_end = min(
+            len(daily),
+            max(profile["initial_window"] + 5, int(len(daily) * 0.8)),
+        )
+        scores, validation_predictions = rolling_origin_backtest(
+            daily.iloc[:validation_end].to_numpy(),
+            initial_window=profile["initial_window"],
+            step=1,
         )
         scores = scores.copy()
         scores["SKU"] = profile["sku"]
         scores["Rank within SKU"] = np.arange(1, len(scores) + 1)
-        predictions = predictions.copy()
-        predictions["SKU"] = profile["sku"]
-        predictions["Date"] = [
+        validation_predictions = validation_predictions.copy()
+        validation_predictions["SKU"] = profile["sku"]
+        validation_predictions["Date"] = [
             daily.index[int(origin)].strftime("%Y-%m-%d")
-            for origin in predictions["Origin"]
+            for origin in validation_predictions["Origin"]
         ]
-        all_scores.append(scores)
-        all_predictions.append(predictions)
+        validation_predictions["split"] = "validation"
         best = scores.iloc[0]
+        holdout_rows = []
+        holdout_metrics = None
+        holdout_count = len(daily) - validation_end
+        if holdout_count >= 5:
+            selected_method = str(best["Method"])
+            selected_validation = validation_predictions[
+                validation_predictions["Method"] == selected_method
+            ]
+            calibration_errors = list(
+                selected_validation["Actual"].to_numpy(dtype=float)
+                - selected_validation["Forecast"].to_numpy(dtype=float)
+            )
+            for origin in range(validation_end, len(daily)):
+                forecast_value = float(forecast_demand(
+                    daily.iloc[:origin].to_numpy(dtype=float), selected_method
+                ))
+                actual_value = float(daily.iloc[origin])
+                row = {
+                    "SKU": profile["sku"],
+                    "Date": daily.index[origin].strftime("%Y-%m-%d"),
+                    "Origin": int(origin),
+                    "Method": selected_method,
+                    "Actual": actual_value,
+                    "Forecast": forecast_value,
+                    "Training observations": int(origin),
+                    "Lower 80": None, "Upper 80": None,
+                    "Lower 95": None, "Upper 95": None,
+                    "split": "holdout",
+                }
+                if len(calibration_errors) >= 5:
+                    q10, q90 = np.quantile(calibration_errors, [0.10, 0.90])
+                    q025, q975 = np.quantile(calibration_errors, [0.025, 0.975])
+                    row["Lower 80"] = max(0.0, forecast_value + float(q10))
+                    row["Upper 80"] = max(0.0, forecast_value + float(q90))
+                    row["Lower 95"] = max(0.0, forecast_value + float(q025))
+                    row["Upper 95"] = max(0.0, forecast_value + float(q975))
+                holdout_rows.append(row)
+                calibration_errors.append(actual_value - forecast_value)
+            holdout_frame = pd.DataFrame(holdout_rows)
+            holdout_errors = holdout_frame["Actual"].to_numpy() - holdout_frame["Forecast"].to_numpy()
+            valid_interval = holdout_frame["Lower 80"].notna()
+            holdout_metrics = {
+                "MAE": float(np.mean(np.abs(holdout_errors))),
+                "WAPE (%)": float(100 * np.sum(np.abs(holdout_errors)) / max(np.sum(holdout_frame["Actual"]), 1.0)),
+                "80% interval coverage (%)": float(100 * ((holdout_frame.loc[valid_interval, "Actual"] >= holdout_frame.loc[valid_interval, "Lower 80"]) & (holdout_frame.loc[valid_interval, "Actual"] <= holdout_frame.loc[valid_interval, "Upper 80"])).mean()) if valid_interval.any() else None,
+            }
+        all_scores.append(scores)
+        combined_predictions = pd.concat(
+            [validation_predictions, pd.DataFrame(holdout_rows)],
+            ignore_index=True,
+        )
+        all_predictions.append(combined_predictions)
         sku_summary.append({
             "SKU": profile["sku"], "Observations": profile["observations"],
             "Training window observations": profile["initial_window"],
@@ -470,6 +529,10 @@ async def analyze_multiple(
             "Best method": str(best["Method"]), "Best MAE": float(best["MAE"]),
             "Best WAPE (%)": float(best["WAPE (%)"]),
             "Validation origins": int(best["Origins"]),
+            "Holdout observations": int(len(holdout_rows)),
+            "Holdout MAE": holdout_metrics["MAE"] if holdout_metrics else None,
+            "Holdout WAPE (%)": holdout_metrics["WAPE (%)"] if holdout_metrics else None,
+            "Holdout 80% coverage (%)": holdout_metrics["80% interval coverage (%)"] if holdout_metrics else None,
             "Start date": daily.index.min().strftime("%Y-%m-%d"),
             "End date": daily.index.max().strftime("%Y-%m-%d"),
         })
@@ -538,13 +601,13 @@ async def analyze_multiple(
     prediction_columns = [
         "SKU", "Date", "Origin", "Method", "Actual", "Forecast",
         "Lower 80", "Upper 80", "Lower 95", "Upper 95",
-        "Training observations",
+        "Training observations", "split",
     ]
     predictions_export = json.loads(
         prediction_frame[prediction_columns].to_json(orient="records")
     )
     return {
-        "selection_rule": "Top SKUs by units in their own initial 60% training window; validation observations are excluded from SKU selection.",
+        "selection_rule": "Top SKUs by units in their own initial training window. Methods are ranked on a chronological validation window, then the selected method is tested on a final holdout of at least five observations where available.",
         "data_quality": {
             "input_rows": input_rows,
             "valid_rows": valid_rows,
