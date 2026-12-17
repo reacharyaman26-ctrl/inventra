@@ -1386,7 +1386,7 @@ def research_package(ledger_json: str = Form(...)):
     def make_csv(rows):
         output = io.StringIO(newline="")
         if not rows:
-            output.write("no_rows\\n")
+            output.write("no_rows\n")
         else:
             columns = list(dict.fromkeys(key for row in rows for key in row))
             writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore")
@@ -1400,13 +1400,13 @@ def research_package(ledger_json: str = Form(...)):
         "replication_results.csv": make_csv(replication_rows),
         "paired_policy_differences.csv": make_csv(paired_rows),
         "README.txt": (
-            "INVENTRA RESEARCH PACKAGE\\n"
-            "========================\\n\\n"
-            "Contents: original browser experiment ledger, experiment index, replication-level rows, and paired differences (information enabled minus no paid information).\\n"
-            "The package preserves recorded configurations and results; it does not independently validate model assumptions.\\n"
-            "Simulated outputs are conditional on the stated simulator and are not observed business outcomes or causal estimates.\\n"
-            "Some experiment types may store aggregate results without replication-level rows.\\n"
-            "Keep this package with the source-code commit, dataset version, and analysis notes used for the study.\\n"
+            "INVENTRA RESEARCH PACKAGE\n"
+            "========================\n\n"
+            "Contents: original browser experiment ledger, experiment index, replication-level rows, and paired differences (information enabled minus no paid information).\n"
+            "The package preserves recorded configurations and results; it does not independently validate model assumptions.\n"
+            "Simulated outputs are conditional on the stated simulator and are not observed business outcomes or causal estimates.\n"
+            "Some experiment types may store aggregate results without replication-level rows.\n"
+            "Keep this package with the source-code commit, dataset version, and analysis notes used for the study.\n"
         ).encode("utf-8"),
     }
     manifest = {
