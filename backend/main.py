@@ -337,6 +337,16 @@ async def analyze_multiple(
         raise HTTPException(status_code=400, detail="At least two SKUs with 25 or more calendar observations are required.")
     # SKU selection is based only on each series' initial training window.
     selected = sorted(profiles, key=lambda x: (-x["training_units"], x["sku"]))[:max_products]
+    estimated_forecast_rows = sum(
+        (len(profile["daily"]) - profile["initial_window"]) * len(FORECAST_METHODS)
+        for profile in selected
+    )
+    forecast_row_budget = 100_000
+    if estimated_forecast_rows > forecast_row_budget:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Selected SKUs would create {estimated_forecast_rows:,} forecast rows, above the {forecast_row_budget:,}-row export limit. Reduce the maximum SKU count or filter the date range.",
+        )
     all_scores, all_predictions, sku_summary = [], [], []
     for profile in selected:
         daily = profile["daily"]
@@ -443,6 +453,8 @@ async def analyze_multiple(
         "max_products": max_products,
         "eligible_skus": len(profiles),
         "selected_skus": len(selected),
+        "estimated_forecast_rows": estimated_forecast_rows,
+        "forecast_row_budget": forecast_row_budget,
         "sku_summary": sku_summary,
         "method_summary": method_summary,
         "statistical_comparison": statistical_comparison,
