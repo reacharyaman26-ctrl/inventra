@@ -93,7 +93,7 @@ export default function DynamicLab() {
   const downloadCalibrationSeries = () => {
     const rows = calibrationResult?.daily_series || [];
     if (!rows.length) return;
-    const csv = ['date,demand,period', ...rows.map((row: any) => [row.date, row.demand, row.period].join(','))].join('\n');
+    const csv = ['date,day_of_week,demand,period', ...rows.map((row: any) => [row.date, row.day_of_week, row.demand, row.period].join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
     a.href = url; a.download = 'inventra-calibrated-daily-demand.csv'; a.click(); URL.revokeObjectURL(url);
@@ -305,6 +305,12 @@ export default function DynamicLab() {
               ['Test mean / day', calibrationResult.test.mean_daily_demand, ''],
               ['Test zero share', calibrationResult.test.zero_demand_share * 100, '%'],
             ].map(([label, value, suffix]: any) => <div key={label} style={{ background: '#0a130d', border: '1px solid #26382b', borderRadius: 9, padding: 11 }}><div style={{ color: '#819487', fontSize: 9 }}>{label}</div><b style={{ display: 'block', marginTop: 6, fontSize: 17 }}>{value == null ? 'n/a' : fmt(value)}{suffix}</b></div>)}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <div style={{ color: '#819487', fontSize: 9, marginBottom: 8 }}>TRAINING DEMAND BY DAY OF WEEK</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6 }}>
+              {Object.entries(calibrationResult.training_day_of_week_mean || {}).map(([day, mean]: any) => <div key={day} style={{ background: '#0a130d', border: '1px solid #26382b', borderRadius: 7, padding: 7, textAlign: 'center' }}><div style={{ color: '#819487', fontSize: 9 }}>{day.slice(0, 3)}</div><b style={{ display: 'block', fontSize: 12, marginTop: 5 }}>{fmt(mean)}</b></div>)}
+            </div>
           </div>
           <div style={{ marginTop: 12, padding: 13, background: '#0a130d', borderRadius: 9, border: '1px solid #26382b' }}>
             <div style={{ color: '#819487', fontSize: 9 }}>EXPLORATORY GAMMA-POISSON MOMENT MATCH</div>
