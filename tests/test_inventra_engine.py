@@ -251,3 +251,46 @@ def test_demand_shift_detector_rejects_invalid_series_and_parameters():
     ):
         with pytest.raises(ValueError):
             detect_demand_shifts(series, window=window, threshold=threshold)
+
+
+
+def test_bayesian_reorder_point_rejects_invalid_parameters():
+    import pytest
+    from advanced_models import bayesian_poisson_reorder_point
+    invalid = [
+        {"lead_protection_days": float("inf")},
+        {"lead_protection_days": 1.5},
+        {"lead_protection_days": True},
+        {"service_level": float("nan")},
+        {"service_level": 1.0},
+        {"prior_shape": float("inf")},
+        {"prior_rate": float("nan")},
+    ]
+    for kwargs in invalid:
+        with pytest.raises(ValueError):
+            bayesian_poisson_reorder_point(
+                [1, 2, 0, 3], lead_protection_days=3,
+                service_level=0.9, **kwargs
+            )
+
+
+def test_value_of_information_rejects_invalid_numeric_controls():
+    import pytest
+    from advanced_models import value_of_information_gamma_poisson
+    invalid = [
+        {"prior_shape": float("nan")},
+        {"prior_rate": float("inf")},
+        {"sample_days": float("inf")},
+        {"sample_days": 1.5},
+        {"protection_days": True},
+        {"simulations": float("nan")},
+        {"simulations": 99},
+        {"underage_cost": float("inf")},
+        {"overage_cost": float("nan")},
+        {"information_cost": float("inf")},
+        {"seed": -1},
+        {"seed": 1.5},
+    ]
+    for kwargs in invalid:
+        with pytest.raises(ValueError):
+            value_of_information_gamma_poisson(**kwargs)
