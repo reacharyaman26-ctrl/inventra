@@ -991,6 +991,7 @@ def dynamic_sensitivity(
     regime_persistence: float = Form(0.90),
     regime_high_multiplier: float = Form(2.0),
     initial_high_probability: float = Form(0.25),
+    posterior_discount: float = Form(1.0),
 ) -> dict[str, Any]:
     """One-factor-at-a-time paired sensitivity analysis around a fixed baseline."""
     allowed = {
@@ -1004,6 +1005,8 @@ def dynamic_sensitivity(
         raise HTTPException(status_code=400, detail="Demand process must be gamma_poisson or markov_regime_switching.")
     if not np.all(np.isfinite([regime_persistence, regime_high_multiplier, initial_high_probability])) or not 0 <= regime_persistence <= 1 or regime_high_multiplier <= 1 or not 0 <= initial_high_probability <= 1:
         raise HTTPException(status_code=400, detail="Invalid Markov regime parameters.")
+    if not np.isfinite(posterior_discount) or not 0 < posterior_discount <= 1:
+        raise HTTPException(status_code=400, detail="Posterior discount must be in (0, 1].")
     if replications < 2 or replications > 200 or horizon < 2 or horizon > 365:
         raise HTTPException(status_code=400, detail="Use 2-200 replications and a 2-365 day horizon.")
     try:
@@ -1027,7 +1030,7 @@ def dynamic_sensitivity(
         "sample_days": sample_days, "information_cost": information_cost,
         "recovery_rate": recovery_rate,
         "minimum_cash_reserve": minimum_cash_reserve,
-        "posterior_discount": 1.0,
+        "posterior_discount": posterior_discount,
         "demand_process": demand_process,
         "regime_persistence": regime_persistence,
         "regime_high_multiplier": regime_high_multiplier,
