@@ -58,7 +58,7 @@ export default function SupplierIntelligence(){
   const csv=[heads.join(','),...rows.map((r:any)=>heads.map(h=>JSON.stringify(r[h]??'')).join(','))].join('\n');
   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.href=url;a.download='inventra-supplier-performance.csv';a.click();URL.revokeObjectURL(url);
  };
- return <div className="inventra-app"><div className="inventra-main" style={{maxWidth:1450}}>
+ return <div className="inventra-app supplier-app"><div className="inventra-main" style={{maxWidth:1450}}>
   <div className="topbar"><div><div className="topbar-title">INVENTRA / SUPPLIER INTELLIGENCE / SYSTEM 03</div><div style={{fontSize:10,color:'#617469',marginTop:6}}>Purchase-order performance analytics</div></div><Link href="/portfolio-lab" className="action-btn" style={{textDecoration:'none',display:'inline-flex',alignItems:'center',gap:7}}><ArrowLeft size={13}/> Portfolio Lab</Link></div>
   <div style={{margin:'25px 0 22px'}}><div className="eyebrow2">PROCUREMENT INTELLIGENCE / OBSERVED DELIVERY RECORDS</div><h1 style={{fontSize:'clamp(27px,4vw,42px)',fontWeight:850,letterSpacing:'-1.8px',marginTop:9}}>Measure the <span style={{color:'#c8f27a'}}>supplier reality.</span></h1><p style={{color:'#82958a',fontSize:12,lineHeight:1.7,maxWidth:790,marginTop:9}}>Estimate on-time delivery reliability and lead-time variability from completed purchase orders. Export or save estimates for use in Portfolio Lab.</p></div>
   <div style={{...panel,marginBottom:14}}>
