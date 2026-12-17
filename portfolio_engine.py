@@ -77,10 +77,18 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     First purchase for a SKU must satisfy its MOQ. Later units are allocated
     one at a time. Capacity is a per-planning-cycle order cap.
     """
-    if not np.isfinite(opening_cash) or opening_cash < 0:
+    if isinstance(opening_cash, (bool, np.bool_)) or not np.isfinite(opening_cash) or opening_cash < 0:
         raise ValueError("Opening cash must be finite and non-negative.")
-    if isinstance(max_total_units, bool) or int(max_total_units) != max_total_units or not 1 <= max_total_units <= 5000:
-        raise ValueError("Allocation search limit must be from 1 to 5000 units.")
+    if (isinstance(max_total_units, (bool, np.bool_))
+            or not np.isfinite(max_total_units)
+            or int(max_total_units) != max_total_units
+            or not 1 <= max_total_units <= 5000):
+        raise ValueError("Allocation search limit must be a whole number from 1 to 5000 units.")
+    if (isinstance(max_units_per_product, (bool, np.bool_))
+            or not np.isfinite(max_units_per_product)
+            or int(max_units_per_product) != max_units_per_product
+            or not 1 <= max_units_per_product <= 1000000):
+        raise ValueError("Per-product allocation limit must be a whole number from 1 to 1000000 units.")
     if not products:
         raise ValueError("Provide at least one product.")
     prepared, seen = [], set()
