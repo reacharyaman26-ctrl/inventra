@@ -84,3 +84,41 @@ def test_supplier_prior_rejects_boolean_values():
                 promised_date_column="Promised", received_date_column="Received",
                 prior_on_time_rate=rate, prior_strength=strength,
             )
+
+
+def test_supplier_reliability_extreme_samples_match_beta_binomial_benchmarks():
+    data = pd.DataFrame({
+        "Vendor": ["Perfect"] * 20 + ["Unreliable"] * 20,
+        "Ordered": ["2026-01-01"] * 40,
+        "Promised": ["2026-01-03"] * 40,
+        "Received": (["2026-01-03"] * 20) + (["2026-01-04"] * 20),
+    })
+    result = analyse_supplier_history(
+        data, supplier_column="Vendor", order_date_column="Ordered",
+        promised_date_column="Promised", received_date_column="Received",
+    )
+    rows = {row["supplier"]: row for row in result["suppliers"]}
+    assert rows["Perfect"]["observed_on_time_rate"] == pytest.approx(1.0)
+    assert rows["Perfect"]["posterior_on_time_reliability"] == pytest.approx(29 / 30)
+    assert rows["Unreliable"]["observed_on_time_rate"] == pytest.approx(0.0)
+    assert rows["Unreliable"]["posterior_on_time_reliability"] == pytest.approx(9 / 30)
+    assert rows["Perfect"]["sample_warning"] is None
+    assert rows["Unreliable"]["sample_warning"] is None
+
+
+def test_supplier_reliability_small_sample_is_prior_sensitive():
+    data = pd.DataFrame({
+        "Vendor": ["A"], "Ordered": ["2026-01-01"],
+        "Promised": ["2026-01-03"], "Received": ["2026-01-03"],
+    })
+    common = dict(frame=data, supplier_column="Vendor", order_date_column="Ordered",
+                  promised_date_column="Promised", received_date_column="Received")
+    conservative = analyse_supplier_history(
+        **common, prior_on_time_rate=0.70, prior_strength=10
+    )["suppliers"][0]
+    optimistic = analyse_supplier_history(
+        **common, prior_on_time_rate=0.98, prior_strength=10
+    )["suppliers"][0]
+    assert conservative["posterior_on_time_reliability"] == pytest.approx(8 / 11)
+    assert optimistic["posterior_on_time_reliability"] == pytest.approx(10.8 / 11)
+    assert conservative["sample_warning"] is not None

@@ -919,3 +919,31 @@ def test_gamma_poisson_value_of_information_matches_exact_small_benchmark():
     assert simulated["gross_value_of_information"] == pytest.approx(
         exact_gross_voi, abs=0.25
     )
+
+
+def test_forecast_backtest_exactly_scores_repeating_weekly_seasonality():
+    from advanced_models import rolling_origin_backtest
+
+    week = np.array([3, 7, 2, 9, 4, 8, 1], dtype=float)
+    series = np.tile(week, 12)
+    scores, predictions = rolling_origin_backtest(series, initial_window=28)
+    seasonal = scores.set_index("Method").loc["Seasonal naive (7-day)"]
+    seasonal_predictions = predictions[
+        predictions["Method"] == "Seasonal naive (7-day)"
+    ]
+    assert seasonal["MAE"] == pytest.approx(0.0)
+    assert seasonal["RMSE"] == pytest.approx(0.0)
+    assert np.allclose(
+        seasonal_predictions["Forecast"].to_numpy(),
+        seasonal_predictions["Actual"].to_numpy(),
+    )
+
+
+def test_forecast_backtest_exposes_bias_after_a_level_shift():
+    from advanced_models import rolling_origin_backtest
+
+    series = np.concatenate([np.full(30, 5.0), np.full(20, 20.0)])
+    scores, _ = rolling_origin_backtest(series, initial_window=30)
+    historical = scores.set_index("Method").loc["Historical average"]
+    assert historical["Bias (forecast - actual)"] < 0
+    assert historical["MAE"] > 0
