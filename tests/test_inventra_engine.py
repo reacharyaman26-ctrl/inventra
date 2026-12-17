@@ -324,3 +324,16 @@ def test_bayesian_reorder_rejects_boolean_prior_and_service_level():
             bayesian_poisson_reorder_point(
                 [1, 2, 3], lead_protection_days=2, **params
             )
+
+
+
+def test_value_of_information_rejects_boolean_priors_and_costs():
+    import pytest
+    from advanced_models import value_of_information_gamma_poisson
+    for kwargs in (
+        {"prior_shape": True}, {"prior_rate": False},
+        {"underage_cost": True}, {"overage_cost": False},
+        {"information_cost": True},
+    ):
+        with pytest.raises(ValueError):
+            value_of_information_gamma_poisson(**kwargs)
