@@ -408,6 +408,76 @@ def dynamic_experiment(
 
 
 
+
+@app.post("/api/dynamic-regime-experiment")
+def dynamic_regime_experiment(
+    replications: int = Form(60),
+    seed: int = Form(1200),
+    horizon: int = Form(90),
+    opening_cash: float = Form(10000),
+    opening_inventory: int = Form(0),
+    unit_cost: float = Form(4),
+    selling_price: float = Form(9),
+    holding_cost: float = Form(0.02),
+    lead_time: int = Form(3),
+    service_level: float = Form(0.90),
+    prior_shape: float = Form(4),
+    prior_rate: float = Form(1),
+    sample_days: int = Form(3),
+    information_cost: float = Form(5),
+    recovery_rate: float = Form(0.75),
+    regime_persistence: float = Form(0.90),
+    regime_high_multiplier: float = Form(2.0),
+    initial_high_probability: float = Form(0.25),
+) -> dict[str, Any]:
+    """Paired policy experiment under persistent two-state Markov demand regimes."""
+    if isinstance(replications, bool) or replications < 2 or replications > 200:
+        raise HTTPException(status_code=400, detail="Use between 2 and 200 replications.")
+    if isinstance(horizon, bool) or horizon < 2 or horizon > 365:
+        raise HTTPException(status_code=400, detail="Use a horizon between 2 and 365 days.")
+    if not np.all(np.isfinite([regime_persistence, regime_high_multiplier, initial_high_probability])):
+        raise HTTPException(status_code=400, detail="Regime parameters must be finite.")
+    if not 0 <= regime_persistence <= 1 or regime_high_multiplier <= 1 or not 0 <= initial_high_probability <= 1:
+        raise HTTPException(status_code=400, detail="Persistence and initial high probability must be in [0,1]; high-regime multiplier must exceed 1.")
+    config = {
+        "horizon": horizon, "opening_cash": opening_cash,
+        "opening_inventory": opening_inventory, "unit_cost": unit_cost,
+        "selling_price": selling_price, "holding_cost": holding_cost,
+        "lead_time": lead_time, "service_level": service_level,
+        "prior_shape": prior_shape, "prior_rate": prior_rate,
+        "sample_days": sample_days, "information_cost": information_cost,
+        "recovery_rate": recovery_rate, "demand_process": "markov_regime_switching",
+        "regime_persistence": regime_persistence,
+        "regime_high_multiplier": regime_high_multiplier,
+        "initial_high_probability": initial_high_probability,
+    }
+    try:
+        detail, summary = compare_information_policies(
+            replications=replications, seed=seed, **config
+        )
+        effects = paired_bootstrap_effects(detail, seed=seed + 991)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Regime experiment failed: {exc}") from exc
+    return {
+        "configuration": config,
+        "seed": seed,
+        "replications_per_policy": replications,
+        "policy_summary": [
+            {
+                "policy": str(policy),
+                **{f"{metric}_mean": float(group[metric].mean()) for metric in (
+                    "terminal_wealth", "fill_rate", "lost_sales",
+                    "information_cost", "cash_constraint_days"
+                )}
+            }
+            for policy, group in detail.groupby("policy", sort=False)
+        ],
+        "paired_effects": effects,
+        "replication_results": json.loads(detail.to_json(orient="records")),
+        "interpretation": "Demand switches between a low state and a high state. Each state persists with the configured probability; a switch changes the multiplier. The Bayesian inventory policy continues to use a stationary Gamma-Poisson belief, so this experiment measures performance under regime misspecification, not an optimally adapted hidden-Markov policy.",
+    }
+
+
 @app.post("/api/dynamic-model-robustness")
 def dynamic_model_robustness(
     replications: int = Form(40),
