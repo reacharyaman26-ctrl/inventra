@@ -14,6 +14,17 @@ from scipy.stats import nbinom
 from advanced_models import value_of_information_gamma_poisson
 
 
+def _lead_protection_days(lead_time: int) -> int:
+    """Demand days exposed before an order placed now becomes available.
+
+    Orders are placed before today's demand and arrive at the start of
+    day+lead_time. Thus a positive L-day lead exposes L demand days; a
+    zero-day order arrives immediately but still uses a one-day demand
+    target for today's demand decision.
+    """
+    return max(int(lead_time), 1)
+
+
 @dataclass
 class DynamicEpisode:
     terminal_wealth: float
@@ -130,7 +141,7 @@ def simulate_dynamic_episode(
     totals = dict(demand=0.0, sold=0.0, lost=0.0, procurement=0.0,
                   holding=0.0, info_cost=0.0)
     info_days = constraint_days = 0
-    protection = int(lead_time) + 1
+    protection = _lead_protection_days(lead_time)
     high_regime = bool(regime_rng.random() < initial_high_probability) if demand_process == "markov_regime_switching" else False
     regime_days = {"low": 0, "high": 0}
 
