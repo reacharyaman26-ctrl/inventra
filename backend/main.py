@@ -1017,6 +1017,7 @@ def dynamic_stress_test(
     sample_days: int = Form(3),
     information_cost: float = Form(5),
     recovery_rate: float = Form(0.75),
+    minimum_cash_reserve: float = Form(0.0),
 ) -> dict[str, Any]:
     """Run paired policy comparisons under baseline, demand shock and liquidity stress."""
     if replications < 2 or replications > 200 or horizon < 4 or horizon > 365:
@@ -1038,6 +1039,7 @@ def dynamic_stress_test(
                 service_level=service_level, prior_shape=prior_shape,
                 prior_rate=prior_rate, sample_days=sample_days,
                 information_cost=information_cost, recovery_rate=recovery_rate,
+                minimum_cash_reserve=minimum_cash_reserve,
                 demand_shock_multiplier=multiplier, demand_shock_day=shock_day,
             )
         except Exception as exc:
