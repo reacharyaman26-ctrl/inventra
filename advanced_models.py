@@ -24,14 +24,17 @@ FORECAST_METHODS = [
 
 def forecast_demand(history, method: str, *, alpha: float = 0.2, beta: float = 0.1) -> float:
     """Return a non-negative one-step point forecast."""
+    if method not in FORECAST_METHODS:
+        raise ValueError(f"Unknown forecasting method: {method}")
+    if (isinstance(alpha, (bool, np.bool_)) or isinstance(beta, (bool, np.bool_))
+            or not np.isfinite(alpha) or not 0 < alpha <= 1
+            or not np.isfinite(beta) or not 0 < beta <= 1):
+        raise ValueError("Smoothing parameters alpha and beta must be finite and in (0, 1].")
     x = np.asarray(list(history), dtype=float)
     if x.size == 0:
         return 0.0
     if x.ndim != 1 or not np.all(np.isfinite(x)) or np.any(x < 0):
         raise ValueError("History must be one-dimensional finite, non-negative demand.")
-    if (not np.isfinite(alpha) or not 0 < alpha <= 1
-            or not np.isfinite(beta) or not 0 < beta <= 1):
-        raise ValueError("Smoothing parameters alpha and beta must be finite and in (0, 1].")
 
     if method == "Historical average":
         value = float(np.mean(x))
@@ -214,9 +217,10 @@ def bayesian_poisson_reorder_point(history, *, lead_protection_days: int, servic
             or int(lead_protection_days) != lead_protection_days
             or lead_protection_days < 1):
         raise ValueError("Lead protection period must be a finite positive whole number of days.")
-    if not np.isfinite(service_level) or not 0 < service_level < 1:
+    if isinstance(service_level, (bool, np.bool_)) or not np.isfinite(service_level) or not 0 < service_level < 1:
         raise ValueError("Service level must be finite and between 0 and 1.")
-    if (not np.isfinite(prior_shape) or prior_shape <= 0
+    if (isinstance(prior_shape, (bool, np.bool_)) or isinstance(prior_rate, (bool, np.bool_))
+            or not np.isfinite(prior_shape) or prior_shape <= 0
             or not np.isfinite(prior_rate) or prior_rate <= 0):
         raise ValueError("Gamma prior parameters must be finite and positive.")
     if not np.allclose(x, np.round(x)):
