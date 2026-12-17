@@ -514,8 +514,27 @@ async def portfolio_optimise(
         raise HTTPException(status_code=400, detail="No selected products had at least 14 calendar days of usable sales history.")
     try:
         result = optimise_portfolio(product_inputs, opening_cash=opening_cash)
+        capital_frontier = []
+        for multiplier in (0.5, 0.75, 1.0, 1.25, 1.5):
+            budget = float(opening_cash * multiplier)
+            frontier_run = optimise_portfolio(
+                product_inputs, opening_cash=budget, max_total_units=1000
+            )
+            capital_frontier.append({
+                "budget_multiplier": multiplier,
+                "opening_cash": budget,
+                "cash_allocated": frontier_run["cash_allocated"],
+                "cash_remaining": frontier_run["cash_remaining"],
+                "units_ordered": frontier_run["units_ordered"],
+                "expected_marginal_contribution": frontier_run["portfolio_expected_marginal_contribution"],
+                "products_receiving_orders": sum(
+                    1 for row in frontier_run["allocation"] if row["recommended_order"] > 0
+                ),
+            })
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Portfolio allocation failed: {exc}") from exc
+    result["capital_frontier"] = capital_frontier
+    result["capital_frontier_note"] = "Five budget scenarios; each frontier point uses the same allocation heuristic with a 1,000-unit search cap for comparable runtime."
     result["data_diagnostics"] = diagnostics
     result["data_design"] = {
         "demand_estimator": "Mean and sample variance of daily aggregated positive sales, with zero-sale calendar days filled in.",
