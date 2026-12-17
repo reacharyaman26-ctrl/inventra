@@ -35,6 +35,11 @@ def _forecast(history: list[float], method: str, alpha: float = 0.2) -> float:
     return forecast_demand(history, method, alpha=alpha)
 
 
+def _lead_protection_days(lead_time: int) -> int:
+    """Number of demand days before a newly placed order becomes available."""
+    return max(int(lead_time), 1)
+
+
 def simulate_policy(
     train: Iterable[float],
     test: Iterable[float],
@@ -89,7 +94,7 @@ def simulate_policy(
     units_sold = 0.0
     stockouts = 0.0
     constraint_days = 0
-    protection = lead_time + 1
+    protection = _lead_protection_days(lead_time)
 
     for day, actual_demand in enumerate(test_values):
         inventory += pipeline.pop(day, 0.0)
