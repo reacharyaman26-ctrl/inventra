@@ -272,7 +272,7 @@ def test_rolling_origin_metrics_include_bias_and_median_absolute_error():
         [2, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9],
         initial_window=8,
     )
-    assert {"Bias (forecast - actual)", "Median AE"} <= set(scores.columns)
+    assert {"Bias (forecast - actual)", "Median AE", "Residual ACF(1)"} <= set(scores.columns)
     row = scores.iloc[0]
     method_rows = predictions[predictions["Method"] == row["Method"]]
     expected_bias = (method_rows["Forecast"] - method_rows["Actual"]).mean()
