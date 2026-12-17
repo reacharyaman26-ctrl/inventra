@@ -17,7 +17,7 @@ At the beginning of period t:
 6. Update the posterior from uncensored point-of-sale observations only.
 7. Pay holding costs and move to the next period.
 
-Orders are paid for when placed. Orders that cannot arrive within the horizon are not placed. The baseline excludes backorders, trade credit, multiple SKUs, stochastic lead times, returns, and supplier constraints.
+Orders are paid for when placed. Orders that cannot arrive within the horizon are not placed. The baseline excludes backorders, trade credit, multiple SKUs, stochastic lead times, returns, and supplier constraints. The simulator also includes a separate Markov regime-switching environment for robustness analysis. A two-state chain (low/high) remains in its current state with probability \(r\) each day and switches with probability \(1-r\). The high state multiplies the latent baseline demand rate by \(g>1\); the initial high-state probability is configurable. This symmetric transition design is intentionally simple and should not be mistaken for a fitted regime model.
 
 ## 3. State, actions, and uncertainty
 
@@ -99,7 +99,7 @@ Use paired random seeds for the information-enabled and information-disabled pol
 6. Lost sales rather than backorders
 7. No supplier minimums, capacity limits, or credit terms
 
-The simulator now also supports an overdispersed negative-binomial daily demand process. It retains the same Gamma-distributed latent mean but adds conditional day-to-day variation using a negative-binomial distribution with user-specified dispersion. The information policy continues to use Gamma-Poisson updating in this alternative environment, deliberately creating likelihood misspecification. This is a robustness stress test, not a claim that the negative-binomial process is empirically superior. The next research extension should compare this stationary baseline with regime-switching or time-varying demand and assess robustness under misspecified priors.
+The simulator now also supports an overdispersed negative-binomial daily demand process. It retains the same Gamma-distributed latent mean but adds conditional day-to-day variation using a negative-binomial distribution with user-specified dispersion. The information policy continues to use Gamma-Poisson updating in this alternative environment, deliberately creating likelihood misspecification. This is a robustness stress test, not a claim that the negative-binomial process is empirically superior. The Markov experiment similarly leaves the policy's demand belief stationary while the data-generating process switches regimes. Paid samples reflect the current regime, but the update still treats observations as draws from one stationary rate. The comparison therefore measures the cost or benefit of this specified policy under regime misspecification, not the performance of a hidden-Markov filter. The next research extension should compare this stationary baseline with regime-switching or time-varying demand and assess robustness under misspecified priors.
 
 
 ## 9. Regime-shift robustness extension
