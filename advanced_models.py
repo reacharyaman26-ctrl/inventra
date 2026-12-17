@@ -105,7 +105,9 @@ def rolling_origin_backtest(series, *, initial_window: int = 30, step: int = 1) 
             "Method": method,
             "Origins": len(frame),
             "MAE": float(np.mean(np.abs(errors))),
+            "Median AE": float(np.median(np.abs(errors))),
             "RMSE": float(np.sqrt(np.mean(errors ** 2))),
+            "Bias (forecast - actual)": float(np.mean(frame["Forecast"].to_numpy() - frame["Actual"].to_numpy())),
             "WAPE (%)": float(100 * np.sum(np.abs(errors)) / max(np.sum(np.abs(frame["Actual"])), 1.0)),
             "MASE": float(np.mean(np.abs(errors)) / scale) if scale > 0 else np.nan,
         })
