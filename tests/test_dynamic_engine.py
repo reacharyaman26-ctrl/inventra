@@ -361,3 +361,44 @@ def test_forecast_interval_scores_only_use_origins_with_calibration_history():
     for _, group in predictions.groupby("Method"):
         assert group["Lower 80"].notna().sum() == len(group) - 5
     assert (scores["Interval origins"] == predictions.groupby("Method")["Lower 80"].count().to_numpy()).all()
+
+
+def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictions():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    rows = ["date,sku,quantity"]
+    for day in range(1, 31):
+        rows.append(f"2025-01-{day:02d},SKU-A,{(day * 7) % 19 + 1}")
+        rows.append(f"2025-01-{day:02d},SKU-B,{(day * 3) % 11 + 1}")
+    response = TestClient(app).post(
+        "/api/analyze-multiple",
+        files={"file": ("sales.csv", "\\n".join(rows), "text/csv")},
+        data={
+            "date_column": "date",
+            "product_column": "sku",
+            "quantity_column": "quantity",
+            "max_products": 2,
+        },
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["selected_skus"] == 2
+    assert len(payload["sku_summary"]) == 2
+    assert len(payload["method_summary"]) == 6
+    assert len(payload["forecast_predictions"]) == 2 * 10 * 6
+    assert all(row["SKU"] in {"SKU-A", "SKU-B"} for row in payload["forecast_predictions"])
+    assert all("Training observations" in row for row in payload["forecast_predictions"])
+    assert "initial 60% training window" in payload["selection_rule"]
+
+
+def test_multi_sku_forecast_study_rejects_invalid_product_count():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    response = TestClient(app).post(
+        "/api/analyze-multiple",
+        files={"file": ("sales.csv", "date,sku,quantity\\n2025-01-01,A,1", "text/csv")},
+        data={"date_column": "date", "product_column": "sku", "quantity_column": "quantity", "max_products": 1},
+    )
+    assert response.status_code == 400
