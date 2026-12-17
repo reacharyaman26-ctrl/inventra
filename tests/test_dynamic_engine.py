@@ -588,11 +588,16 @@ def test_research_package_contains_ledger_replications_and_integrity_manifest():
         names = set(archive.namelist())
         assert {
             "experiment_ledger.json", "experiment_index.csv",
-            "replication_results.csv", "manifest.json", "README.txt",
+            "replication_results.csv", "paired_policy_differences.csv",
+            "manifest.json", "README.txt",
         }.issubset(names)
         manifest = json.loads(archive.read("manifest.json"))
         assert manifest["experiment_count"] == 2
         assert manifest["replication_row_count"] == 3
+        assert manifest["paired_policy_difference_row_count"] == 2
+        paired_rows = list(csv.DictReader(io.StringIO(archive.read("paired_policy_differences.csv").decode())))
+        assert len(paired_rows) == 2
+        assert float(paired_rows[0]["terminal_wealth_difference_enabled_minus_control"]) == 10.0
         for name, details in manifest["files"].items():
             data = archive.read(name)
             assert hashlib.sha256(data).hexdigest() == details["sha256"]
