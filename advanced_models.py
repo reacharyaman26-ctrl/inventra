@@ -108,6 +108,8 @@ def rolling_origin_backtest(series, *, initial_window: int = 30, step: int = 1) 
                 "Training observations": origin,
             })
     predictions = pd.DataFrame(rows)
+    for column in ("Lower 80", "Upper 80", "Lower 95", "Upper 95"):
+        predictions[column] = np.nan
     # Prequential residual intervals use only forecast errors from earlier origins.
     # A minimum calibration history avoids presenting unstable bands as precise.
     for method, indices in predictions.groupby("Method", sort=False).groups.items():
