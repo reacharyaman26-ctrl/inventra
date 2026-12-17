@@ -307,6 +307,7 @@ export default function DynamicLab() {
         {calibrationResult && <div style={{ marginTop: 18, borderTop: '1px solid #2a3c30', paddingTop: 16 }}>
           <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>CHRONOLOGICAL HOLDOUT RESULTS</div>
           <p style={{ color: '#91a196', fontSize: 10 }}>{calibrationResult.date_start} to {calibrationResult.date_end} · {calibrationResult.calendar_days} days · train ends {calibrationResult.train_end} · test starts {calibrationResult.test_start}</p>
+          <p style={{ color: '#819487', fontSize: 9 }}>{calibrationResult.transaction_rows_used} transaction rows used · {calibrationResult.negative_rows_excluded} negative rows excluded · {calibrationResult.invalid_rows_excluded} invalid rows excluded</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9 }}>
             {[
               ['Training mean / day', calibrationResult.training.mean_daily_demand, ''],
