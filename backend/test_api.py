@@ -71,6 +71,12 @@ def test_analyze_uses_rolling_origin_models():
     assert len(body["forecast_metrics"]) == 8
     assert body["validation"]["origins"] > 0
     assert body["metrics"]["capital"] is None
+    holdout = body["final_holdout"]
+    assert holdout["available"] is True
+    assert holdout["training_observations"] + holdout["validation_observations"] + holdout["holdout_observations"] == 64
+    assert len(holdout["predictions"]) == holdout["holdout_observations"]
+    assert holdout["selected_method"] in {row["Method"] for row in holdout["validation_method_scores"]}
+    assert all(row["Training observations"] >= 51 for row in holdout["predictions"])
 
 
 def test_optimise_selects_on_validation_and_reports_final_holdout():
