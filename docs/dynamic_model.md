@@ -138,3 +138,12 @@ This is a transparent greedy heuristic. With heterogeneous unit costs it is not 
 The portfolio API evaluates the same product catalogue at five working-capital budgets: 50%, 75%, 100%, 125% and 150% of the supplied base budget. Each frontier point uses the same marginal-value allocation rule with a bounded 1,000-unit search cap to keep response time predictable. The primary allocation uses the larger default search cap.
 
 The frontier reports capital deployed and remaining, units ordered, number of products funded, and modelled expected marginal contribution. It is a conditional sensitivity analysis: it shows how the specified model responds to alternative cash budgets while holding the sales-derived demand moments and user-entered product economics fixed. It is not a causal estimate of the return from adding capital.
+
+
+## 13. Supplier reliability and procurement constraints
+
+The Portfolio Lab extends lead-time demand with a two-point supplier-arrival mixture. A user-specified reliability parameter (r) is interpreted as the probability that an order arrives on the stated lead-time day. With probability (1-r), the order arrives after an additional user-specified delay (d). Conditional demand during each lead-time case is represented with the same moment-matched Poisson or negative-binomial family used in the portfolio baseline. The survival probability used in marginal contribution and stockout calculations is the weighted mixture of the on-time and delayed cases.
+
+The first purchase for each SKU must satisfy its minimum order quantity (MOQ). Subsequent units can be allocated incrementally. A per-cycle supplier capacity cap prevents allocation above the entered quantity. The shared-capital heuristic compares the expected marginal contribution per unit of cash, including the initial MOQ block as one indivisible decision.
+
+Reliability, delay, MOQ and capacity are user-entered procurement assumptions. They are not inferred from sales transactions and should be calibrated from purchase-order and goods-receipt records before operational use. The two-point delay model does not represent a full empirical lead-time distribution, correlated supplier failures, partial deliveries, expediting, or supplier substitution. The algorithm remains a greedy heuristic rather than an exact mixed-integer optimisation solution.
