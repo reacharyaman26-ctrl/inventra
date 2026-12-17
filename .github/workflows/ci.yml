@@ -1,6 +1,7 @@
 name: INVENTRA validation
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, discounted-bayesian-learning]
   pull_request:
