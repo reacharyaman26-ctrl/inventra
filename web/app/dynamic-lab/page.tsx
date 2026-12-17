@@ -157,6 +157,27 @@ export default function DynamicLab() {
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
     a.href = url; a.download = 'inventra-sensitivity-replications.csv'; a.click(); URL.revokeObjectURL(url);
   };
+
+  const downloadResearchPackage = async () => {
+    if (!history.length) return;
+    setBusy(true); setError('');
+    try {
+      const body = new FormData();
+      body.append('ledger_json', JSON.stringify(history));
+      const response = await fetch(API + '/research-package', { method: 'POST', body });
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({}));
+        throw new Error(json.detail || 'Could not create research package');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'inventra-research-package.zip'; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) { setError(e.message || 'Could not create research package.'); }
+    finally { setBusy(false); }
+  };
+
   const downloadHistory = () => {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
@@ -367,7 +388,7 @@ export default function DynamicLab() {
       <section style={{ ...panel, marginTop: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div><div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>RESEARCH OPERATIONS</div><h2 style={{ fontSize: 16, margin: '7px 0' }}>Experiment ledger</h2><p style={{ color: '#819487', fontSize: 10, margin: 0 }}>Recent runs in this browser session. Export the log to preserve and share your experiment record.</p></div>
-          <div style={{ display: 'flex', gap: 7 }}><input ref={historyInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={event => { const selected = event.target.files?.[0]; if (selected) importHistory(selected); event.target.value = ''; }}/><button onClick={() => historyInputRef.current?.click()} style={{ background: 'transparent', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px' }}>Import log ↑</button><button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export log ↓</button><button onClick={() => setHistory([])} disabled={!history.length} style={{ background: 'transparent', color: '#819487', border: '1px solid #314337', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Clear</button></div>
+          <div style={{ display: 'flex', gap: 7 }}><input ref={historyInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={event => { const selected = event.target.files?.[0]; if (selected) importHistory(selected); event.target.value = ''; }}/><button onClick={() => historyInputRef.current?.click()} style={{ background: 'transparent', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px' }}>Import log ↑</button><button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export log ↓</button><button onClick={downloadResearchPackage} disabled={!history.length || busy} style={{ background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '10px 12px', fontWeight: 800, cursor: history.length && !busy ? 'pointer' : 'not-allowed' }}>{busy ? 'Preparing…' : 'Research package ZIP ↓'}</button><button onClick={() => setHistory([])} disabled={!history.length} style={{ background: 'transparent', color: '#819487', border: '1px solid #314337', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Clear</button></div>
         </div>
         {historyImportMessage && <p style={{ color: '#b9e878', fontSize: 10, marginTop: 10 }}>{historyImportMessage}</p>}
         {history.length === 0 ? <p style={{ color: '#718477', fontSize: 11, marginTop: 18 }}>No experiments recorded yet.</p> : history.map((h, i) => <div key={h.timestamp + i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #26382b', padding: '11px 0', marginTop: 8 }}><div><b style={{ fontSize: 11 }}>{h.kind}</b><div style={{ color: '#718477', fontSize: 9, marginTop: 4 }}>{new Date(h.timestamp).toLocaleString()}</div></div><span style={{ color: '#9eb4ff', fontSize: 10 }}>{h.result?.length || 0} result rows</span></div>)}
