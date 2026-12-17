@@ -154,3 +154,12 @@ Reliability, delay, MOQ and capacity are user-entered procurement assumptions. T
 The Portfolio Lab evaluates the submitted supplier reliability assumptions and two deterministic relative reductions (20% and 40%), holding demand moments, delay days, unit economics, MOQ, capacity and working capital fixed. Each scenario reruns the same bounded allocation heuristic and reports capital deployed, remaining cash, units ordered, modelled expected marginal contribution and the unweighted mean of product-level lead-time stockout probabilities.
 
 This is a local sensitivity experiment, not a forecast that supplier reliability will fall by those amounts. The product-level mean risk is not weighted by sales volume or financial exposure. The results should be interpreted alongside the per-product allocation table, and the assumptions should be calibrated from dated purchase orders and goods-receipt records.
+
+
+## 15. Supplier performance estimation from purchase-order records
+
+The Supplier Intelligence workspace accepts completed purchase-order records with supplier identifier, order date, promised delivery date and actual receipt date. It calculates the observed on-time share, actual calendar-day lead-time mean, median, standard deviation and 90th percentile, plus the mean and 90th percentile of delay among late orders.
+
+To reduce extreme estimates from very small samples, the displayed reliability estimate uses a Beta-Binomial update with a Beta prior whose mean is 90% and whose strength is 10 completed orders. For supplier (j), with (s_j) on-time orders among (n_j) completed orders, the posterior mean is ((s_j+9)/(n_j+10)). The prior is visible in the interface and results; users should test alternative priors when samples are small.
+
+Saved estimates are stored in the user's browser local storage and can be selected by supplier in Portfolio Lab. When selected, the posterior reliability and the ceiling of mean delay among late orders populate the supplier reliability and delay assumptions sent to the allocation engine. Product promised lead time, costs, MOQ, capacity and inventory remain separately specified. The import currently assumes one row per completed PO; it does not handle partial receipts, open orders, quantity-weighted service levels, or product-specific supplier relationships without a correct supplier-to-SKU mapping. Local browser storage is not a shared supplier database.
