@@ -258,3 +258,16 @@ def test_portfolio_rejects_non_object_product_and_fractional_inventory_units():
     }
     with pytest.raises(ValueError):
         optimise_portfolio([product], opening_cash=100)
+
+
+
+def test_portfolio_rejects_unparseable_global_controls_and_inconsistent_demand_moments():
+    product = {"product": "A", "daily_mean": 4, "daily_variance": 4,
+               "unit_cost": 2, "selling_price": 8}
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash="not-cash")
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash=100, max_total_units="many")
+    inconsistent = {**product, "daily_mean": 0, "daily_variance": 2}
+    with pytest.raises(ValueError):
+        optimise_portfolio([inconsistent], opening_cash=100)
