@@ -13,6 +13,12 @@ const scenarios: Scenario[] = [
 ];
 const money = (n: number) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.round(n));
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+const normalZByServiceLevel: Record<number, number> = {
+  80: 0.8416, 81: 0.8779, 82: 0.9154, 83: 0.9542, 84: 0.9945,
+  85: 1.0364, 86: 1.0803, 87: 1.1264, 88: 1.1749, 89: 1.2265,
+  90: 1.2816, 91: 1.3408, 92: 1.4051, 93: 1.4758, 94: 1.5548,
+  95: 1.6449, 96: 1.7507, 97: 1.8808, 98: 2.0537, 99: 2.3263,
+};
 
 export default function ScenarioLab() {
   const [dailyDemand, setDailyDemand] = useState(95);
@@ -28,7 +34,7 @@ export default function ScenarioLab() {
   const results = useMemo(() => scenarios.map(scenario => {
     const mean = dailyDemand * scenario.multiplier;
     const sigma = mean * volatility / 100;
-    const z = service >= 97 ? 1.88 : service >= 95 ? 1.645 : service >= 90 ? 1.282 : service >= 85 ? 1.036 : 0.842;
+    const z = normalZByServiceLevel[service] ?? normalZByServiceLevel[90];
     const protectionDays = leadTime;
     const expectedLeadDemand = mean * protectionDays;
     const safetyBuffer = z * sigma * Math.sqrt(protectionDays);
