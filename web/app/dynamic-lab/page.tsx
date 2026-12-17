@@ -30,6 +30,8 @@ export default function DynamicLab() {
   const [error, setError] = useState('');
   const [stress, setStress] = useState<any>(null);
   const [sensitivity, setSensitivity] = useState<any>(null);
+  const [robustness, setRobustness] = useState<any>(null);
+  const [demandDispersion, setDemandDispersion] = useState(2);
   const [sensitivityParameter, setSensitivityParameter] = useState('opening_cash');
   const [sensitivityValues, setSensitivityValues] = useState('[2500, 5000, 10000, 20000]');
   const [history, setHistory] = useState<any[]>([]);
@@ -66,6 +68,20 @@ export default function DynamicLab() {
       setStress(json);
       setHistory(old => [{ kind: 'Stress suite', timestamp: new Date().toISOString(), configuration: json.design, result: json.results }, ...old].slice(0, 20));
     } catch (e: any) { setError(e.message || 'Could not run stress tests.'); }
+    finally { setBusy(false); }
+  };
+  const runRobustness = async () => {
+    setBusy(true); setError(''); setRobustness(null);
+    try {
+      const body = new FormData();
+      Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
+      body.append('demand_dispersion', String(demandDispersion));
+      const response = await fetch(API + '/dynamic-model-robustness', { method: 'POST', body });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.detail || 'Demand-model robustness test failed');
+      setRobustness(json);
+      setHistory(old => [{ kind: 'Demand-model robustness', timestamp: new Date().toISOString(), configuration: { baseline: json.baseline_configuration, demand_dispersion: json.demand_dispersion, replications: json.replications_per_policy_per_process, seed: json.seed }, result: json.results }, ...old].slice(0, 20));
+    } catch (e: any) { setError(e.message || 'Could not run demand-model robustness test.'); }
     finally { setBusy(false); }
   };
   const runSensitivity = async () => {
@@ -155,6 +171,14 @@ export default function DynamicLab() {
           </div>
           <button onClick={runSensitivity} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running sensitivity…' : 'Run one-factor sensitivity'}</button>
         </div>
+        <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #26382b' }}>
+          <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 10 }}>DEMAND-MODEL ROBUSTNESS</div>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>Compare the baseline Gamma-Poisson process with a more variable negative-binomial process. The Bayesian updating rule remains unchanged, deliberately testing likelihood misspecification.</p>
+          <label style={{ color: '#91a196', fontSize: 10 }}>NEGATIVE-BINOMIAL DISPERSION (LOWER = MORE OVERDISPERSION)
+            <input type="number" min="0.1" step="0.5" value={demandDispersion} onChange={e => setDemandDispersion(Number(e.target.value))} style={{ display: 'block', width: 180, marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+          </label>
+          <button onClick={runRobustness} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running robustness test…' : 'Compare demand processes'}</button>
+        </div>
         {error && <p role="alert" style={{ color: '#f0a36d', fontSize: 12, marginTop: 14 }}>{error}</p>}
       </section>
       {policies.length > 0 && <section style={{ marginTop: 18 }}>
@@ -199,6 +223,19 @@ export default function DynamicLab() {
             <tbody>{stress.results.map((r: any) => <tr key={r.scenario + r.policy}>{[r.scenario,r.policy,'₹' + fmt(r.mean_terminal_wealth),fmt(r.mean_fill_rate) + '%',fmt(r.mean_lost_sales),fmt(r.mean_cash_constraint_days)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
           </table>
           {stress.limitations?.map((x: string)=><p key={x} style={{ color: '#718477', fontSize: 10, lineHeight: 1.6 }}>• {x}</p>)}
+        </div>
+      </section>}
+      {robustness?.results?.length > 0 && <section style={{ marginTop: 20 }}>
+        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>DEMAND-PROCESS ROBUSTNESS RESULTS</div>
+        <div style={{ ...panel, overflowX: 'auto' }}>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>{robustness.interpretation}</p>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
+            <thead><tr>{['Demand process','Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Paired wealth effect'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <tbody>{robustness.results.flatMap((process: any) => Object.entries(process.mean_outcomes_by_policy).map(([policy, metrics]: [string, any]) => {
+              const effect = process.paired_effects.find((x: any) => x.metric === 'terminal_wealth');
+              return <tr key={process.demand_process + policy}>{[process.demand_process, policy, '₹' + fmt(metrics.terminal_wealth), fmt(metrics.fill_rate) + '%', fmt(metrics.lost_sales), policy === 'Information enabled' ? '₹' + fmt(effect.difference_mean) : ''].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>;
+            }))}</tbody>
+          </table>
         </div>
       </section>}
       {sensitivity?.results?.length > 0 && <section style={{ marginTop: 20 }}>
