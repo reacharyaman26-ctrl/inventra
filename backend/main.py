@@ -25,6 +25,7 @@ from advanced_models import (FORECAST_METHODS, rolling_origin_backtest, detect_d
 from inventra_engine import evaluate_policies, simulate_policy
 from dynamic_engine import compare_information_policies, paired_bootstrap_effects
 from portfolio_engine import optimise_portfolio
+from supplier_engine import analyse_supplier_history
 
 app = FastAPI(title="INVENTRA API", version="0.1.0", description="Inventory intelligence and research API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 origins = os.getenv("INVENTRA_CORS_ORIGINS", "http://localhost:3000").split(",")
@@ -457,6 +458,29 @@ def dynamic_stress_test(
             "All results are simulated under supplied assumptions, not observed business outcomes.",
         ],
     }
+
+
+
+@app.post("/api/supplier-performance")
+async def supplier_performance(
+    file: UploadFile = File(...),
+    supplier_column: str = Form(...),
+    order_date_column: str = Form(...),
+    promised_date_column: str = Form(...),
+    received_date_column: str = Form(...),
+) -> dict[str, Any]:
+    """Estimate supplier delivery performance from completed PO records."""
+    frame = await read_table(file)
+    try:
+        result = analyse_supplier_history(
+            frame, supplier_column=supplier_column,
+            order_date_column=order_date_column,
+            promised_date_column=promised_date_column,
+            received_date_column=received_date_column,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return result
 
 
 @app.post("/api/portfolio-optimise")
