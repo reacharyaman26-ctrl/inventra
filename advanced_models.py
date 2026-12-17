@@ -209,12 +209,16 @@ def bayesian_poisson_reorder_point(history, *, lead_protection_days: int, servic
     x = np.asarray(list(history), dtype=float)
     if x.size == 0 or not np.all(np.isfinite(x)) or np.any(x < 0):
         raise ValueError("History must contain finite, non-negative observations.")
-    if lead_protection_days < 1:
-        raise ValueError("Lead protection period must be at least one day.")
-    if not 0 < service_level < 1:
-        raise ValueError("Service level must be between 0 and 1.")
-    if prior_shape <= 0 or prior_rate <= 0:
-        raise ValueError("Gamma prior parameters must be positive.")
+    if (isinstance(lead_protection_days, (bool, np.bool_))
+            or not np.isfinite(lead_protection_days)
+            or int(lead_protection_days) != lead_protection_days
+            or lead_protection_days < 1):
+        raise ValueError("Lead protection period must be a finite positive whole number of days.")
+    if not np.isfinite(service_level) or not 0 < service_level < 1:
+        raise ValueError("Service level must be finite and between 0 and 1.")
+    if (not np.isfinite(prior_shape) or prior_shape <= 0
+            or not np.isfinite(prior_rate) or prior_rate <= 0):
+        raise ValueError("Gamma prior parameters must be finite and positive.")
     if not np.allclose(x, np.round(x)):
         raise ValueError("Gamma-Poisson count model requires integer daily demand.")
 
@@ -251,12 +255,28 @@ def value_of_information_gamma_poisson(*, prior_shape=1.0, prior_rate=1.0,
     decision. Baseline and informed newsvendor decisions are evaluated on
     common simulated latent rates and future demand.
     """
-    if prior_shape <= 0 or prior_rate <= 0:
-        raise ValueError("Gamma prior parameters must be positive.")
-    if sample_days < 1 or protection_days < 1 or simulations < 100:
-        raise ValueError("Sample days, protection days and simulations are too small.")
-    if underage_cost <= 0 or overage_cost <= 0 or information_cost < 0:
-        raise ValueError("Underage/overage costs must be positive and information cost non-negative.")
+    if (not np.isfinite(prior_shape) or prior_shape <= 0
+            or not np.isfinite(prior_rate) or prior_rate <= 0):
+        raise ValueError("Gamma prior parameters must be finite and positive.")
+    integer_inputs = (
+        ("Sample days", sample_days, 1),
+        ("Protection days", protection_days, 1),
+        ("Simulation count", simulations, 100),
+    )
+    for label, value, minimum in integer_inputs:
+        if (isinstance(value, (bool, np.bool_))
+                or not np.isfinite(value)
+                or int(value) != value
+                or value < minimum):
+            raise ValueError(f"{label} must be a finite whole number of at least {minimum}.")
+    if (not np.isfinite(underage_cost) or underage_cost <= 0
+            or not np.isfinite(overage_cost) or overage_cost <= 0
+            or not np.isfinite(information_cost) or information_cost < 0):
+        raise ValueError("Underage and overage costs must be finite and positive; information cost must be finite and non-negative.")
+    if (isinstance(seed, (bool, np.bool_))
+            or not isinstance(seed, (int, np.integer))
+            or seed < 0):
+        raise ValueError("Seed must be a non-negative whole number.")
 
     fractile = underage_cost / (underage_cost + overage_cost)
     baseline_p = prior_rate / (prior_rate + protection_days)
