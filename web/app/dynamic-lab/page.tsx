@@ -29,6 +29,9 @@ export default function DynamicLab() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [stress, setStress] = useState<any>(null);
+  const [sensitivity, setSensitivity] = useState<any>(null);
+  const [sensitivityParameter, setSensitivityParameter] = useState('opening_cash');
+  const [sensitivityValues, setSensitivityValues] = useState('[2500, 5000, 10000, 20000]');
   const [history, setHistory] = useState<any[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
   useEffect(() => {
@@ -63,6 +66,21 @@ export default function DynamicLab() {
       setStress(json);
       setHistory(old => [{ kind: 'Stress suite', timestamp: new Date().toISOString(), configuration: json.design, result: json.results }, ...old].slice(0, 20));
     } catch (e: any) { setError(e.message || 'Could not run stress tests.'); }
+    finally { setBusy(false); }
+  };
+  const runSensitivity = async () => {
+    setBusy(true); setError(''); setSensitivity(null);
+    try {
+      const body = new FormData();
+      Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
+      body.append('parameter', sensitivityParameter);
+      body.append('values_json', sensitivityValues);
+      const response = await fetch(API + '/dynamic-sensitivity', { method: 'POST', body });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.detail || 'Sensitivity analysis failed');
+      setSensitivity(json);
+      setHistory(old => [{ kind: 'One-factor sensitivity', timestamp: new Date().toISOString(), configuration: { parameter: json.parameter, baseline: json.baseline_configuration, values: json.results.map((x: any) => x.parameter_value), replications: json.replications_per_policy_per_value, seed: json.seed }, result: json.results }, ...old].slice(0, 20));
+    } catch (e: any) { setError(e.message || 'Could not run sensitivity analysis.'); }
     finally { setBusy(false); }
   };
   const downloadHistory = () => {
@@ -106,6 +124,21 @@ export default function DynamicLab() {
         </div>
         <button onClick={run} disabled={busy} style={{ marginTop: 20, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '12px 16px', fontWeight: 800, cursor: busy ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Play size={14}/>{busy ? 'Running paired experiment…' : 'Run dynamic experiment'}</button>
         <button onClick={runStress} disabled={busy} style={{ marginTop: 20, marginLeft: 10, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '12px 16px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Testing scenarios…' : 'Run 4-scenario stress suite'}</button>
+        <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #26382b' }}>
+          <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 10 }}>ONE-FACTOR SENSITIVITY</div>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>Change one assumption at a time while holding the others fixed. Enter 2 to 12 numeric values as a JSON array.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
+            <label style={{ color: '#91a196', fontSize: 10 }}>PARAMETER
+              <select value={sensitivityParameter} onChange={e => setSensitivityParameter(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}>
+                <option value="opening_cash">Opening cash</option><option value="information_cost">Information cost</option><option value="sample_days">Information sample days</option><option value="lead_time">Supplier lead time</option><option value="service_level">Target service level</option><option value="prior_shape">Gamma prior shape</option><option value="prior_rate">Gamma prior rate</option><option value="recovery_rate">Inventory recovery rate</option>
+              </select>
+            </label>
+            <label style={{ color: '#91a196', fontSize: 10 }}>TEST VALUES (JSON ARRAY)
+              <input value={sensitivityValues} onChange={e => setSensitivityValues(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+            </label>
+          </div>
+          <button onClick={runSensitivity} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running sensitivity…' : 'Run one-factor sensitivity'}</button>
+        </div>
         {error && <p role="alert" style={{ color: '#f0a36d', fontSize: 12, marginTop: 14 }}>{error}</p>}
       </section>
       {policies.length > 0 && <section style={{ marginTop: 18 }}>
@@ -150,6 +183,16 @@ export default function DynamicLab() {
             <tbody>{stress.results.map((r: any) => <tr key={r.scenario + r.policy}>{[r.scenario,r.policy,'₹' + fmt(r.mean_terminal_wealth),fmt(r.mean_fill_rate) + '%',fmt(r.mean_lost_sales),fmt(r.mean_cash_constraint_days)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
           </table>
           {stress.limitations?.map((x: string)=><p key={x} style={{ color: '#718477', fontSize: 10, lineHeight: 1.6 }}>• {x}</p>)}
+        </div>
+      </section>}
+      {sensitivity?.results?.length > 0 && <section style={{ marginTop: 20 }}>
+        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>ONE-FACTOR SENSITIVITY RESULTS</div>
+        <div style={{ ...panel, overflowX: 'auto' }}>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>Parameter: <b>{sensitivity.parameter}</b>. Each point uses {sensitivity.replications_per_policy_per_value} paired replications. {sensitivity.interpretation}</p>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
+            <thead><tr>{['Parameter value','No information: wealth','Information: wealth','Paired wealth effect','95% interval'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <tbody>{sensitivity.results.map((r: any, i: number) => { const effect = r.paired_effects.find((x: any) => x.metric === 'terminal_wealth'); return <tr key={i}>{[fmt(Number(r.parameter_value)), '₹' + fmt(r.mean_terminal_wealth_by_policy['No paid information']), '₹' + fmt(r.mean_terminal_wealth_by_policy['Information enabled']), '₹' + fmt(effect.difference_mean), '[' + fmt(effect.ci_95_low) + ', ' + fmt(effect.ci_95_high) + ']'].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>; })}</tbody>
+          </table>
         </div>
       </section>}
       <section style={{ ...panel, marginTop: 20 }}>
