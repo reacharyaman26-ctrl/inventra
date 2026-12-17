@@ -499,14 +499,28 @@ def test_posterior_discount_rejects_invalid_values():
             simulate_dynamic_episode(posterior_discount=value)
  
 def test_discount_sensitivity_can_run_under_markov_regime_switching():
-    from backend.main import dynamic_sensitivity
-    result = dynamic_sensitivity(
-        parameter="posterior_discount", values_json="[1.0, 0.8]",
-        replications=3, seed=191, horizon=18,
-        demand_process="markov_regime_switching",
-        regime_persistence=0.95, regime_high_multiplier=2.0,
-        initial_high_probability=0.4,
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    response = TestClient(app).post(
+        "/api/dynamic-sensitivity",
+        data={
+            "parameter": "posterior_discount",
+            "values_json": "[1.0, 0.8]",
+            "replications": "3", "seed": "191", "horizon": "18",
+            "demand_process": "markov_regime_switching",
+            "regime_persistence": "0.95",
+            "regime_high_multiplier": "2.0",
+            "initial_high_probability": "0.4",
+            "opening_cash": "10000", "opening_inventory": "0",
+            "unit_cost": "4", "selling_price": "9", "holding_cost": "0.02",
+            "lead_time": "3", "service_level": "0.9",
+            "prior_shape": "4", "prior_rate": "1",
+            "sample_days": "3", "information_cost": "5",
+            "recovery_rate": "0.75", "minimum_cash_reserve": "0",
+        },
     )
+    assert response.status_code == 200, response.text
+    result = response.json()
     assert result["baseline_configuration"]["demand_process"] == "markov_regime_switching"
     assert result["baseline_configuration"]["regime_persistence"] == 0.95
     assert [row["parameter_value"] for row in result["results"]] == [1.0, 0.8]
@@ -518,14 +532,14 @@ def test_discount_sensitivity_can_run_under_markov_regime_switching():
 
 
 def test_dynamic_sensitivity_rejects_unknown_demand_process():
-    import pytest
-    from fastapi import HTTPException
-    from backend.main import dynamic_sensitivity
-    with pytest.raises(HTTPException, match="Demand process"):
-        dynamic_sensitivity(
-            parameter="posterior_discount", values_json="[1.0, 0.8]",
-            demand_process="unsupported_process",
-        )
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    response = TestClient(app).post(
+        "/api/dynamic-sensitivity",
+        data={"parameter": "posterior_discount", "values_json": "[1.0, 0.8]",
+              "demand_process": "unsupported_process"},
+    )
+    assert response.status_code == 400
 
 
 def test_research_package_contains_ledger_replications_and_integrity_manifest():
