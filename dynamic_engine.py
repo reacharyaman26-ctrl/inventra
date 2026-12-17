@@ -86,6 +86,7 @@ def simulate_dynamic_episode(
     demand_process: str = "gamma_poisson", demand_dispersion: float = 5.0,
     regime_persistence: float = 0.90, regime_high_multiplier: float = 2.0,
     initial_high_probability: float = 0.25,
+    minimum_cash_reserve: float = 0.0,
 ) -> DynamicEpisode:
     """Simulate one episode; all demand and information signals share one latent rate."""
     _validate(
