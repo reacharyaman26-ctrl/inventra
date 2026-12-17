@@ -52,19 +52,19 @@ The holdout is still only one historical period. Repeatedly changing assumptions
 - **Multi-product portfolio allocation:** `portfolio_engine.py` and `POST /api/portfolio-optimise` estimate product-level daily demand moments from uploaded sales history and allocate a shared cash budget using a transparent greedy expected-marginal-contribution-per-cash heuristic. The Portfolio Lab supports per-product unit costs, selling prices, opening inventory, lead times, holding costs and salvage values, plus a five-point capital sensitivity frontier. This is a heuristic, not an exact global integer-programming optimum.
 
 
-- **Rolling-origin evaluation:** expanding-window one-step-ahead backtests with MAE, RMSE, WAPE and MASE where defined.
+- **Rolling-origin evaluation:** expanding-window one-step-ahead backtests with MAE, median absolute error, RMSE, signed bias, residual ACF(1), WAPE, MASE and prequential interval coverage where defined.
 - **Intermittent-demand models:** Croston's Syntetos-Boylan approximation (SBA) and Teunter-Syntetos-Babai (TSB).
 - **Trend benchmark:** Holt linear trend smoothing.
 - **Demand-shift diagnostics:** rolling mean deviations from an initial baseline. These are exploratory flags, not formal proof of a structural break.
 - **Bayesian replenishment benchmark:** Gamma-Poisson demand-rate learning with a negative-binomial posterior predictive reorder quantile. Assumes conditionally iid Poisson demand with a constant unknown rate.
 - **Endogenous information acquisition experiment:** Monte Carlo Bayesian value-of-sample-information calculation. A hypothetical demand sample updates the Gamma-Poisson posterior before a newsvendor decision; the result is compared with an information-acquisition cost.
-- **Dynamic Bayesian inventory baseline:** `dynamic_engine.py` simulates latent Gamma-Poisson demand, posterior-predictive replenishment, fixed-lead-time pipeline orders, cash constraints, lost sales and optional paid information samples. `compare_information_policies` performs paired-seed Monte Carlo comparisons between information-enabled and no-paid-information policies.
+- **Dynamic Bayesian inventory baseline:** `dynamic_engine.py` simulates latent Gamma-Poisson demand, posterior-predictive replenishment, fixed-lead-time pipeline orders, an explicit minimum cash reserve, lost sales and optional paid information samples. `compare_information_policies` performs paired-seed Monte Carlo comparisons between information-enabled and no-paid-information policies.
 - **Dynamic experiment API:** `POST /api/dynamic-experiment` exposes the paired policy experiment for the web application.
 - **Robustness stress suite:** `POST /api/dynamic-stress-test` compares both policies under baseline demand, a 50% midpoint demand shock, a 50% opening-cash squeeze, and a combined shock. The Dynamic Lab includes a stress matrix and an exportable experiment ledger.
 - **Capital and lead-time stress testing:** freeze a validation-selected policy and examine simulated fill rate and terminal wealth under alternative cash budgets and lead times.
 - **Research exports:** dataset profile, model comparison, forecast-level CSVs, regime diagnostics and a Markdown research-run snapshot.
 
-These are research baselines and controlled experiments. They are not all interchangeable and should not be described as universally optimal. In particular, the Gamma-Poisson models are unsuitable when integer count, conditional independence and stable-rate assumptions are implausible.
+These are research baselines and controlled experiments. They are not all interchangeable and should not be described as universally optimal. Sales transactions do not reveal inventory availability or unconstrained demand; inventory, costs, prices, lead times and reserves must be supplied or explicitly treated as assumptions. In particular, the Gamma-Poisson models are unsuitable when integer count, conditional independence and stable-rate assumptions are implausible.
 
 ## Model outline
 
