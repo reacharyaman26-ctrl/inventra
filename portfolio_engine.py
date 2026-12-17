@@ -85,7 +85,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
         raise ValueError("Provide at least one product.")
     prepared, seen = [], set()
     defaults = {"daily_mean": 0, "daily_variance": 0, "unit_cost": 0,
-                "selling_price": 0, "on_hand": 0, "holding_cost": 0,
+                "selling_price": 0, "on_hand": 0, "inbound_units": 0, "inbound_due_days": 0, "holding_cost": 0,
                 "salvage_value": 0, "lead_time": 1, "supplier_reliability": 1.0,
                 "delay_days": 0, "moq": 1, "capacity": max_units_per_product,
                 "target_service_level": 0.95}
@@ -99,7 +99,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             raise ValueError(f"All assumptions for {sku} must be finite.")
         if x["daily_mean"] < 0 or x["daily_variance"] < 0 or x["unit_cost"] <= 0:
             raise ValueError(f"Demand and variance must be non-negative and unit cost positive for {sku}.")
-        if any(x[k] < 0 for k in ("selling_price", "on_hand", "holding_cost", "salvage_value")):
+        if any(x[k] < 0 for k in ("selling_price", "on_hand", "inbound_units", "holding_cost", "salvage_value")):
             raise ValueError(f"Prices, stock and costs cannot be negative for {sku}.")
         if x["lead_time"] < 1 or int(x["lead_time"]) != x["lead_time"]:
             raise ValueError(f"Lead time must be a positive whole number for {sku}.")
@@ -107,12 +107,17 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             raise ValueError(f"Supplier reliability must be between 0 and 1 for {sku}.")
         if not 0 < x["target_service_level"] < 1:
             raise ValueError(f"Target service level must be strictly between 0 and 1 for {sku}.")
-        for key, minimum in (("delay_days", 0), ("moq", 1), ("capacity", 0)):
+        for key, minimum in (("delay_days", 0), ("moq", 1), ("capacity", 0), ("inbound_due_days", 0)):
             if int(x[key]) != x[key] or x[key] < minimum:
                 raise ValueError(f"{key} must be a whole number of at least {minimum} for {sku}.")
         for key in ("lead_time", "delay_days", "moq", "capacity"):
             x[key] = int(x[key])
         x["supplier_name"] = str(raw.get("supplier_name", "")).strip()
+        x["eligible_inbound_units"] = (
+            x["inbound_units"] if x["inbound_units"] > 0
+            and x["inbound_due_days"] <= x["lead_time"] else 0.0
+        )
+        x["available_inventory"] = x["on_hand"] + x["eligible_inbound_units"]
         x["dist"] = _supplier_demand_distribution(x)
         prepared.append({"product": sku, **x})
 
@@ -123,7 +128,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     def marginal_values(x, start: int, count: int):
         values = []
         for offset in range(count):
-            threshold = int(np.floor(x["on_hand"])) + start + offset + 1
+            threshold = int(np.floor(x["available_inventory"])) + start + offset + 1
             p_sell = _survival(x["dist"], threshold)
             values.append(x["selling_price"] * p_sell
                           + x["salvage_value"] * (1 - p_sell)
@@ -157,9 +162,9 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     rows = []
     for x in prepared:
         sku = x["product"]
-        position = x["on_hand"] + orders[sku]
+        position = x["available_inventory"] + orders[sku]
         target_position = _mixture_quantile(x["dist"], x["target_service_level"])
-        target_order = max(0, target_position - int(np.floor(x["on_hand"])))
+        target_order = max(0, target_position - int(np.floor(x["available_inventory"])))
         achieved_service = 1.0 - _survival(x["dist"], int(np.floor(position)) + 1)
         rows.append({
             "product": sku, "supplier_name": x["supplier_name"], "daily_mean": x["daily_mean"],
@@ -167,6 +172,10 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "lead_time_demand_mean": x["daily_mean"] * (
                 x["lead_time"] + (1 - x["supplier_reliability"]) * x["delay_days"]),
             "opening_inventory": x["on_hand"],
+            "inbound_units": x["inbound_units"],
+            "inbound_due_days": x["inbound_due_days"],
+            "eligible_inbound_units": x["eligible_inbound_units"],
+            "available_inventory_for_replenishment": x["available_inventory"],
             "recommended_order": int(orders[sku]),
             "ending_inventory_position": position,
             "target_service_level": x["target_service_level"],
@@ -198,7 +207,8 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "The service-level quantile is conditional on the moment-matched Poisson/negative-binomial mixture and the user-specified supplier reliability assumptions.",
             "Historical sales are a demand proxy and do not reveal censored demand during stockouts.",
             "Daily demand increments are assumed independent; supplier lateness is represented by a two-point on-time/delayed mixture.",
-            "Supplier reliability, delay days, MOQ, capacity, costs, prices, opening stock and salvage values are user-supplied assumptions, not inferred from sales.",
+            "Supplier reliability, delay days, MOQ, capacity, costs, prices, opening stock, inbound purchase-order quantities and due dates, and salvage values are user-supplied assumptions, not inferred from sales.",
+            "Inbound quantities due after the new supplier's baseline lead time are excluded from the inventory position. Eligible inbound units are treated as an offset to aggregate lead-time demand; intra-period stockout timing before their receipt is not simulated, so the reported risk may understate exposure when receipts arrive partway through the lead-time window.",
             "Expected contribution and stockout probabilities are modelled, not observed profit or guaranteed savings.",
             "The first order for each product must meet its MOQ; supplier capacity is a per-planning-cycle cap.",
             "Allocation search is capped by the configured incremental-unit limit (maximum 5,000 units per run)."
