@@ -1,7 +1,7 @@
 # INVENTRA Research Protocol and Runbook
 
 **Protocol status:** version 1.0, written before the main confirmatory experiment. Record any later changes with a dated amendment.  
-**Research question:** How should a firm allocate limited working capital between inventory procurement, demand-information acquisition and liquidity reserves when demand is uncertain and may shift?
+**Research question:** How should a firm allocate limited working capital between inventory procurement and demand-information acquisition while respecting an exogenous minimum liquidity reserve when demand is uncertain and may shift?
 
 ## 1. Research claims and hypotheses
 
@@ -11,6 +11,7 @@ The study evaluates a transparent simulation policy, not a real firm's realised 
 - **H2:** The effect of information acquisition on fill rate and lost sales varies with demand uncertainty, lead time and opening liquidity.
 - **H3:** A positive demand regime shift combined with a liquidity squeeze is more adverse than either shock alone for the tested replenishment policy.
 - **H4 (portfolio extension):** Under a shared cash budget, the greedy marginal-contribution allocation changes as product economics, lead times and supplier reliability change. It is a heuristic benchmark, not a globally optimal allocation.
+- **H5 (liquidity sensitivity):** Increasing the exogenous decision-time reserve floor reduces the cash available for procurement and paid information; the resulting effects on terminal wealth, fill rate and lost sales are conditional on demand, cost and lead-time assumptions. The reserve itself is not optimised in the current model.
 
 ## 2. Evidence layers
 
