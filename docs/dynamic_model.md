@@ -131,3 +131,10 @@ The Portfolio Lab estimates each selected product's daily demand mean and sample
 For each product, the marginal expected contribution of the next unit is estimated from its probability of being sold before the lead-time demand threshold, its selling price, salvage value, holding cost, and procurement cost. One shared cash pool is allocated iteratively to the currently highest positive expected marginal contribution per unit of cash. Marginal values are recalculated after every unit as the stock position increases.
 
 This is a transparent greedy heuristic. With heterogeneous unit costs it is not guaranteed to find the exact global integer-programming optimum. It also assumes independent daily demand increments and stable product-level mean and variance over the lead-time window. The data cannot reveal latent demand during historical stockouts. User-entered costs, prices, stock, lead times and salvage assumptions materially affect the output. The estimated contribution and stockout probabilities are model outputs, not observed profit or validated savings.
+
+
+## 12. Portfolio capital sensitivity frontier
+
+The portfolio API evaluates the same product catalogue at five working-capital budgets: 50%, 75%, 100%, 125% and 150% of the supplied base budget. Each frontier point uses the same marginal-value allocation rule with a bounded 1,000-unit search cap to keep response time predictable. The primary allocation uses the larger default search cap.
+
+The frontier reports capital deployed and remaining, units ordered, number of products funded, and modelled expected marginal contribution. It is a conditional sensitivity analysis: it shows how the specified model responds to alternative cash budgets while holding the sales-derived demand moments and user-entered product economics fixed. It is not a causal estimate of the return from adding capital.
