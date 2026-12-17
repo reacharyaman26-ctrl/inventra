@@ -40,6 +40,13 @@ export default function DynamicLab() {
   const [demandDispersion, setDemandDispersion] = useState(2);
   const [sensitivityParameter, setSensitivityParameter] = useState('opening_cash');
   const [sensitivityDemandProcess, setSensitivityDemandProcess] = useState('gamma_poisson');
+  const [calibrationFile, setCalibrationFile] = useState<File | null>(null);
+  const [calibrationDateColumn, setCalibrationDateColumn] = useState('InvoiceDate');
+  const [calibrationDemandColumn, setCalibrationDemandColumn] = useState('Quantity');
+  const [calibrationSkuColumn, setCalibrationSkuColumn] = useState('');
+  const [calibrationSkuValue, setCalibrationSkuValue] = useState('');
+  const [calibrationResult, setCalibrationResult] = useState<any>(null);
+  const [calibrationBusy, setCalibrationBusy] = useState(false);
   const [sensitivityValues, setSensitivityValues] = useState('[2500, 5000, 10000, 20000]');
   const [history, setHistory] = useState<any[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
@@ -53,6 +60,45 @@ export default function DynamicLab() {
   useEffect(() => {
     if (historyReady) localStorage.setItem('inventra-experiment-ledger', JSON.stringify(history.slice(0, 50)));
   }, [history, historyReady]);
+
+  const runDemandCalibration = async () => {
+    if (!calibrationFile) { setError('Choose a sales CSV or Excel file first.'); return; }
+    setCalibrationBusy(true); setError(''); setCalibrationResult(null);
+    try {
+      const body = new FormData();
+      body.append('file', calibrationFile);
+      body.append('date_column', calibrationDateColumn);
+      body.append('demand_column', calibrationDemandColumn);
+      body.append('sku_column', calibrationSkuColumn);
+      body.append('sku_value', calibrationSkuValue);
+      body.append('train_fraction', '0.8');
+      const response = await fetch(API + '/demand-calibration', { method: 'POST', body });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.detail || 'Demand calibration failed');
+      setCalibrationResult(json);
+      setHistory(old => [{
+        kind: 'Empirical demand calibration',
+        timestamp: new Date().toISOString(),
+        configuration: { date_column: calibrationDateColumn, demand_column: calibrationDemandColumn, sku_column: calibrationSkuColumn, sku_value: calibrationSkuValue, train_fraction: 0.8, date_start: json.date_start, date_end: json.date_end },
+        result: { training: json.training, test: json.test, full_series: json.full_series, gamma_poisson_moment_match: json.gamma_poisson_moment_match, invalid_rows_excluded: json.invalid_rows_excluded, negative_rows_excluded: json.negative_rows_excluded },
+      }, ...old].slice(0, 20));
+    } catch (e: any) { setError(e.message || 'Could not calibrate demand.'); }
+    finally { setCalibrationBusy(false); }
+  };
+  const applyCalibrationPrior = () => {
+    const prior = calibrationResult?.gamma_poisson_moment_match;
+    if (!prior?.identified) return;
+    setValues(old => ({ ...old, prior_shape: prior.prior_shape, prior_rate: prior.prior_rate }));
+  };
+  const downloadCalibrationSeries = () => {
+    const rows = calibrationResult?.daily_series || [];
+    if (!rows.length) return;
+    const csv = ['date,demand,period', ...rows.map((row: any) => [row.date, row.demand, row.period].join(','))].join('\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-calibrated-daily-demand.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
   const run = async () => {
     setBusy(true); setError(''); setResult(null);
     try {
