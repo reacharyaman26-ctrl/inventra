@@ -13,6 +13,8 @@ from scipy.stats import nbinom
 FORECAST_METHODS = [
     "Historical average",
     "7-day moving average",
+    "Seasonal naive (7-day)",
+    "Seasonal average (4-week)",
     "Exponential smoothing",
     "Croston SBA",
     "TSB intermittent",
@@ -32,6 +34,15 @@ def forecast_demand(history, method: str, *, alpha: float = 0.2, beta: float = 0
         value = float(np.mean(x))
     elif method == "7-day moving average":
         value = float(np.mean(x[-7:]))
+    elif method == "Seasonal naive (7-day)":
+        value = float(x[-7]) if len(x) >= 7 else float(np.mean(x))
+    elif method == "Seasonal average (4-week)":
+        if len(x) >= 28:
+            value = float(np.mean([x[-7], x[-14], x[-21], x[-28]]))
+        elif len(x) >= 7:
+            value = float(np.mean(x[-7:]))
+        else:
+            value = float(np.mean(x))
     elif method == "Exponential smoothing":
         level = float(x[0])
         for obs in x[1:]:
