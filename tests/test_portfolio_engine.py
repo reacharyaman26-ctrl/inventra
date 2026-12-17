@@ -34,3 +34,13 @@ def test_portfolio_rejects_invalid_financial_assumptions():
         optimise_portfolio([{"product": "A", "unit_cost": 0}], opening_cash=100)
     with pytest.raises(ValueError):
         optimise_portfolio([], opening_cash=100)
+
+
+
+def test_portfolio_search_respects_total_unit_limit():
+    product = {"product": "A", "daily_mean": 100, "daily_variance": 100,
+               "unit_cost": 1, "selling_price": 10, "lead_time": 2}
+    result = optimise_portfolio([product], opening_cash=100, max_total_units=3)
+    assert result["units_ordered"] <= 3
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash=100, max_total_units=5001)
