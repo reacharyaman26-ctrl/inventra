@@ -282,6 +282,41 @@ export default function DynamicLab() {
       <h1 style={{ fontSize: 'clamp(32px,5vw,52px)', letterSpacing: '-.05em', margin: '12px 0' }}>Dynamic Bayesian lab<span style={{ color: '#b9e878' }}>.</span></h1>
       <p style={{ maxWidth: 760, color: '#91a196', lineHeight: 1.7, fontSize: 14 }}>Run paired Monte Carlo experiments comparing a capital-constrained replenishment policy with and without paid demand information. Both policies face the same simulated latent demand path in each replication.</p>
       <section style={{ ...panel, marginTop: 24 }}>
+        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.18em', fontWeight: 800 }}>EMPIRICAL INPUT / CALIBRATION</div>
+        <h2 style={{ fontSize: 19, margin: '8px 0' }}>Calibrate the simulator from observed sales</h2>
+        <p style={{ color: '#91a196', lineHeight: 1.65, fontSize: 12 }}>Upload transaction-level or daily sales data. INVENTRA aggregates a continuous daily series, keeps a chronological 80/20 split, measures dispersion and autocorrelation, and estimates an exploratory Gamma-Poisson prior from training data only.</p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(185px,1fr))', gap: 12 }}>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>SALES FILE<input type="file" accept=".csv,.xlsx,.xls" onChange={e => setCalibrationFile(e.target.files?.[0] || null)} style={{ display: 'block', marginTop: 7, color: '#dce8dd', fontSize: 11 }}/></label>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>DATE COLUMN<input value={calibrationDateColumn} onChange={e => setCalibrationDateColumn(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>DEMAND / QUANTITY COLUMN<input value={calibrationDemandColumn} onChange={e => setCalibrationDemandColumn(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>OPTIONAL SKU COLUMN<input value={calibrationSkuColumn} onChange={e => setCalibrationSkuColumn(e.target.value)} placeholder="StockCode (optional)" style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>SKU VALUE FILTER<input value={calibrationSkuValue} onChange={e => setCalibrationSkuValue(e.target.value)} placeholder="Optional exact SKU" style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
+        </div>
+        <button onClick={runDemandCalibration} disabled={calibrationBusy || !calibrationFile} style={{ marginTop: 16, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '11px 15px', fontWeight: 800, cursor: calibrationBusy || !calibrationFile ? 'not-allowed' : 'pointer' }}>{calibrationBusy ? 'Calibrating…' : 'Run empirical calibration'}</button>
+        {calibrationResult && <div style={{ marginTop: 18, borderTop: '1px solid #2a3c30', paddingTop: 16 }}>
+          <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>CHRONOLOGICAL HOLDOUT RESULTS</div>
+          <p style={{ color: '#91a196', fontSize: 10 }}>{calibrationResult.date_start} to {calibrationResult.date_end} · {calibrationResult.calendar_days} days · train ends {calibrationResult.train_end} · test starts {calibrationResult.test_start}</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9 }}>
+            {[
+              ['Training mean / day', calibrationResult.training.mean_daily_demand, ''],
+              ['Training variance', calibrationResult.training.variance_daily_demand, ''],
+              ['Zero-demand share', calibrationResult.training.zero_demand_share * 100, '%'],
+              ['Lag-1 autocorrelation', calibrationResult.training.lag_1_autocorrelation, ''],
+              ['Test mean / day', calibrationResult.test.mean_daily_demand, ''],
+              ['Test zero share', calibrationResult.test.zero_demand_share * 100, '%'],
+            ].map(([label, value, suffix]: any) => <div key={label} style={{ background: '#0a130d', border: '1px solid #26382b', borderRadius: 9, padding: 11 }}><div style={{ color: '#819487', fontSize: 9 }}>{label}</div><b style={{ display: 'block', marginTop: 6, fontSize: 17 }}>{value == null ? 'n/a' : fmt(value)}{suffix}</b></div>)}
+          </div>
+          <div style={{ marginTop: 12, padding: 13, background: '#0a130d', borderRadius: 9, border: '1px solid #26382b' }}>
+            <div style={{ color: '#819487', fontSize: 9 }}>EXPLORATORY GAMMA-POISSON MOMENT MATCH</div>
+            {calibrationResult.gamma_poisson_moment_match.identified
+              ? <><b style={{ display: 'block', marginTop: 7 }}>Prior shape {fmt(calibrationResult.gamma_poisson_moment_match.prior_shape)} · Prior rate {fmt(calibrationResult.gamma_poisson_moment_match.prior_rate)}</b><button onClick={applyCalibrationPrior} style={{ marginTop: 10, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 7, padding: '9px 12px', fontWeight: 800, cursor: 'pointer' }}>Apply prior parameters to simulator</button></>
+              : <p style={{ color: '#d4c58a', fontSize: 11 }}>Training variance does not exceed its mean, so a Gamma-Poisson overdispersion match is not identified.</p>}
+            <button onClick={downloadCalibrationSeries} style={{ display: 'block', marginTop: 10, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 7, padding: '8px 11px', cursor: 'pointer' }}>Export daily series CSV</button>
+          </div>
+          <p style={{ color: '#d4c58a', fontSize: 10, lineHeight: 1.6, marginTop: 12 }}>Sales are not necessarily unconstrained demand. This moment match assumes exchangeable daily observations and can be distorted by trends, seasonality, autocorrelation, promotions or stockouts. It does not calibrate inventory, lead time, unit economics or liquidity.</p>
+        </div>}
+      </section>
+      <section style={{ ...panel, marginTop: 24 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 18 }}><FlaskConical size={17} color="#b9e878"/><h2 style={{ fontSize: 16, margin: 0 }}>Model assumptions</h2></div><p style={{color:'#819487',fontSize:10,lineHeight:1.6,margin:'-6px 0 16px'}}>The minimum liquidity reserve is an exogenous decision-time spending buffer, not an optimised action. Procurement and paid information must leave at least this amount available, although later holding charges can still push cash below it. Vary the reserve in sensitivity experiments to measure the trade-off.</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 16 }}>
           {Object.entries(values).map(([key, value]) => <label key={key} style={{ display: 'grid', gap: 7, color: '#aab9ad', fontSize: 11 }}>
