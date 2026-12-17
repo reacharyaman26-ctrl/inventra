@@ -37,6 +37,9 @@ The holdout is still only one historical period. Repeatedly changing assumptions
 
 ## Advanced research modules
 
+- **Multi-product portfolio allocation:** `portfolio_engine.py` and `POST /api/portfolio-optimise` estimate product-level daily demand moments from uploaded sales history and allocate a shared cash budget using a transparent greedy expected-marginal-contribution-per-cash heuristic. The Portfolio Lab supports per-product unit costs, selling prices, opening inventory, lead times, holding costs and salvage values. This is a heuristic, not an exact global integer-programming optimum.
+
+
 - **Rolling-origin evaluation:** expanding-window one-step-ahead backtests with MAE, RMSE, WAPE and MASE where defined.
 - **Intermittent-demand models:** Croston's Syntetos-Boylan approximation (SBA) and Teunter-Syntetos-Babai (TSB).
 - **Trend benchmark:** Holt linear trend smoothing.
