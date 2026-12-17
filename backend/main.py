@@ -5,16 +5,20 @@ Observed sales are not treated as observed inventory or stockout data.
 """
 from __future__ import annotations
 
+import csv
 import gzip
+import hashlib
 import io
 import json
 import os
 import sys
+import zipfile
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -457,6 +461,12 @@ async def analyze_multiple(
             step=1,
         )
         scores = scores.copy()
+        # Select the model using chronological validation performance, not the
+        # registry's display order. MASE is scale-free within SKU; MAE is the
+        # deterministic fallback when the training scale is zero.
+        scores = scores.sort_values(
+            ["MASE", "MAE"], ascending=[True, True], na_position="last"
+        ).reset_index(drop=True)
         scores["SKU"] = profile["sku"]
         scores["Rank within SKU"] = np.arange(1, len(scores) + 1)
         validation_predictions = validation_predictions.copy()
@@ -528,6 +538,15 @@ async def analyze_multiple(
             "Demand pattern": profile["demand_pattern"],
             "Best method": str(best["Method"]), "Best MAE": float(best["MAE"]),
             "Best WAPE (%)": float(best["WAPE (%)"]),
+            "validation_methods": [
+                {
+                    "method": str(row["Method"]),
+                    "rank": int(row["Rank within SKU"]),
+                    "mae": float(row["MAE"]),
+                    "mase": float(row["MASE"]) if pd.notna(row["MASE"]) else None,
+                }
+                for _, row in scores.iterrows()
+            ],
             "Validation origins": int(best["Origins"]),
             "Holdout observations": int(len(holdout_rows)),
             "Holdout MAE": holdout_metrics["MAE"] if holdout_metrics else None,
@@ -546,12 +565,15 @@ async def analyze_multiple(
             "Mean MAE": float(group["MAE"].mean()),
             "Median MAE": float(group["MAE"].median()),
             "Median WAPE (%)": float(group["WAPE (%)"].median()),
+            "Median MASE": float(group["MASE"].median()) if group["MASE"].notna().any() else None,
             "Mean rank": float(group["Rank within SKU"].mean()),
             "Best-SKU count": int((group["Rank within SKU"] == 1).sum()),
             "Mean 80% coverage (%)": float(interval_coverage.mean()) if len(interval_coverage) else None,
         })
-    method_summary.sort(key=lambda row: (row["Mean rank"], row["Median MAE"]))
-    comparison_matrix = score_frame.pivot(index="SKU", columns="Method", values="MAE")
+    method_summary.sort(key=lambda row: (row["Mean rank"], row["Median MASE"] if row["Median MASE"] is not None else float("inf")))
+    # Compare scale-free errors across SKUs. Raw MAE differences can be dominated
+    # by high-volume products even when the test is paired by SKU.
+    comparison_matrix = score_frame.pivot(index="SKU", columns="Method", values="MASE").dropna(axis=0, how="any")
     statistical_comparison: dict[str, Any]
     if len(comparison_matrix) >= 3 and comparison_matrix.shape[1] >= 3:
         from itertools import combinations
@@ -569,7 +591,7 @@ async def analyze_multiple(
                 p_value = 1.0
             raw_tests.append({
                 "method_a": method_a, "method_b": method_b,
-                "median_mae_difference_a_minus_b": float(difference.median()),
+                "median_mase_difference_a_minus_b": float(difference.median()),
                 "p_value_raw": p_value,
             })
         order = np.argsort([item["p_value_raw"] for item in raw_tests])
@@ -585,7 +607,8 @@ async def analyze_multiple(
         statistical_comparison = {
             "available": True,
             "number_of_skus": int(len(comparison_matrix)),
-            "test": "Friedman test across SKU blocks; paired Wilcoxon signed-rank post-hoc tests with Holm correction",
+            "comparison_metric": "MASE (mean absolute scaled error), calculated and scaled within each SKU",
+            "test": "Friedman test across complete SKU blocks; paired Wilcoxon signed-rank post-hoc tests with Holm correction",
             "friedman_statistic": float(friedman.statistic) if np.isfinite(friedman.statistic) else None,
             "friedman_p_value": float(friedman.pvalue) if np.isfinite(friedman.pvalue) else None,
             "pairwise_tests": raw_tests,
@@ -630,7 +653,7 @@ async def analyze_multiple(
         "statistical_comparison": statistical_comparison,
         "forecast_predictions": predictions_export,
         "limitations": [
-            "Cross-SKU metrics are descriptive and SKU demand scales differ; use within-SKU ranks alongside absolute errors.",
+            "Cross-SKU comparisons use within-SKU MASE for scale-normalised inference; absolute MAE and WAPE remain descriptive because SKU demand scales differ.",
             "SKU selection uses only each SKU's initial training window, but eligibility requires at least 25 observations over its full available series.",
             "The training window targets 60% but enforces a 20-observation minimum and at least five validation origins; actual proportions therefore differ for short series.",
             "A final holdout is computed only when at least five observations remain after validation; shorter tails are not reported as a holdout.",
@@ -841,6 +864,7 @@ def dynamic_regime_experiment(
     regime_high_multiplier: float = Form(2.0),
     initial_high_probability: float = Form(0.25),
     minimum_cash_reserve: float = Form(0.0),
+    posterior_discount: float = Form(1.0),
 ) -> dict[str, Any]:
     """Paired policy experiment under persistent two-state Markov demand regimes."""
     if isinstance(replications, bool) or replications < 2 or replications > 200:
@@ -851,6 +875,8 @@ def dynamic_regime_experiment(
         raise HTTPException(status_code=400, detail="Regime parameters must be finite.")
     if not 0 <= regime_persistence <= 1 or regime_high_multiplier <= 1 or not 0 <= initial_high_probability <= 1:
         raise HTTPException(status_code=400, detail="Persistence and initial high probability must be in [0,1]; high-regime multiplier must exceed 1.")
+    if not np.isfinite(posterior_discount) or not 0 < posterior_discount <= 1:
+        raise HTTPException(status_code=400, detail="Posterior discount must be in (0,1].")
     config = {
         "horizon": horizon, "opening_cash": opening_cash,
         "opening_inventory": opening_inventory, "unit_cost": unit_cost,
@@ -863,6 +889,7 @@ def dynamic_regime_experiment(
         "regime_high_multiplier": regime_high_multiplier,
         "initial_high_probability": initial_high_probability,
         "minimum_cash_reserve": minimum_cash_reserve,
+        "posterior_discount": posterior_discount,
     }
     try:
         detail, summary = compare_information_policies(
@@ -888,7 +915,7 @@ def dynamic_regime_experiment(
         ],
         "paired_effects": effects,
         "replication_results": json.loads(detail.to_json(orient="records")),
-        "interpretation": "Demand switches between a low state and a high state. Each state persists with the configured probability; a switch changes the multiplier. The Bayesian inventory policy continues to use a stationary Gamma-Poisson belief, so this experiment measures performance under regime misspecification, not an optimally adapted hidden-Markov policy.",
+        "interpretation": "Demand switches between a low state and a high state. Each state persists with the configured probability; a switch changes the multiplier. Demand learning uses exponentially discounted Gamma-Poisson evidence. A discount of 1 is stationary conjugate updating; lower values place less weight on older observations. This is a simple adaptive heuristic, not an optimally filtered hidden-Markov policy.",
     }
 
 
@@ -979,15 +1006,26 @@ def dynamic_sensitivity(
     information_cost: float = Form(5),
     recovery_rate: float = Form(0.75),
     minimum_cash_reserve: float = Form(0.0),
+    demand_process: str = Form("gamma_poisson"),
+    regime_persistence: float = Form(0.90),
+    regime_high_multiplier: float = Form(2.0),
+    initial_high_probability: float = Form(0.25),
+    posterior_discount: float = Form(1.0),
 ) -> dict[str, Any]:
     """One-factor-at-a-time paired sensitivity analysis around a fixed baseline."""
     allowed = {
         "opening_cash", "information_cost", "sample_days", "lead_time",
         "service_level", "prior_shape", "prior_rate", "recovery_rate",
-        "minimum_cash_reserve",
+        "minimum_cash_reserve", "posterior_discount",
     }
     if parameter not in allowed:
         raise HTTPException(status_code=400, detail=f"Parameter must be one of: {', '.join(sorted(allowed))}.")
+    if demand_process not in {"gamma_poisson", "markov_regime_switching"}:
+        raise HTTPException(status_code=400, detail="Demand process must be gamma_poisson or markov_regime_switching.")
+    if not np.all(np.isfinite([regime_persistence, regime_high_multiplier, initial_high_probability])) or not 0 <= regime_persistence <= 1 or regime_high_multiplier <= 1 or not 0 <= initial_high_probability <= 1:
+        raise HTTPException(status_code=400, detail="Invalid Markov regime parameters.")
+    if not np.isfinite(posterior_discount) or not 0 < posterior_discount <= 1:
+        raise HTTPException(status_code=400, detail="Posterior discount must be in (0, 1].")
     if replications < 2 or replications > 200 or horizon < 2 or horizon > 365:
         raise HTTPException(status_code=400, detail="Use 2-200 replications and a 2-365 day horizon.")
     try:
@@ -1011,6 +1049,11 @@ def dynamic_sensitivity(
         "sample_days": sample_days, "information_cost": information_cost,
         "recovery_rate": recovery_rate,
         "minimum_cash_reserve": minimum_cash_reserve,
+        "posterior_discount": posterior_discount,
+        "demand_process": demand_process,
+        "regime_persistence": regime_persistence,
+        "regime_high_multiplier": regime_high_multiplier,
+        "initial_high_probability": initial_high_probability,
     }
     bounds = {
         "opening_cash": lambda x: x >= 0,
@@ -1022,6 +1065,7 @@ def dynamic_sensitivity(
         "prior_shape": lambda x: x > 0,
         "prior_rate": lambda x: x > 0,
         "recovery_rate": lambda x: 0 <= x <= 1,
+        "posterior_discount": lambda x: 0 < x <= 1,
     }
     if not all(bounds[parameter](value) for value in numeric_values):
         raise HTTPException(status_code=400, detail=f"Values are outside the valid domain for {parameter}.")
@@ -1281,3 +1325,272 @@ async def portfolio_optimise(
         "historical_observations_are_not_stockout_adjusted": True,
     }
     return result
+
+
+@app.post("/api/research-package")
+def research_package(ledger_json: str = Form(...)):
+    """Package a browser experiment ledger with summaries, replications and integrity hashes."""
+    if len(ledger_json.encode("utf-8")) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Experiment ledger exceeds the 8 MB package limit.")
+    try:
+        ledger = json.loads(ledger_json)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="ledger_json must contain valid JSON.") from exc
+    if not isinstance(ledger, list) or len(ledger) > 100:
+        raise HTTPException(status_code=400, detail="Provide a JSON array containing no more than 100 experiment records.")
+    if not all(isinstance(item, dict) for item in ledger):
+        raise HTTPException(status_code=400, detail="Every experiment record must be a JSON object.")
+
+    replication_rows = []
+    daily_series_rows = []
+    forecast_prediction_rows = []
+    summary_rows = []
+    for index, item in enumerate(ledger, start=1):
+        summary_rows.append({
+            "experiment_id": index,
+            "kind": item.get("kind", ""),
+            "timestamp": item.get("timestamp", ""),
+            "configuration_json": json.dumps(item.get("configuration", {}), sort_keys=True, default=str),
+            "result_json": json.dumps(item.get("result", {}), sort_keys=True, default=str),
+            "reproducibility_json": json.dumps(item.get("reproducibility", {}), sort_keys=True, default=str),
+        })
+
+        def collect(value, path=""):
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    child_path = f"{path}.{key}" if path else key
+                    if key in {"replication_results", "daily_series", "forecast_predictions"} and isinstance(child, list):
+                        destination = {"replication_results": replication_rows, "daily_series": daily_series_rows, "forecast_predictions": forecast_prediction_rows}[key]
+                        for row in child:
+                            if isinstance(row, dict):
+                                destination.append({
+                                    "experiment_id": index,
+                                    "experiment_kind": item.get("kind", ""),
+                                    "experiment_timestamp": item.get("timestamp", ""),
+                                    "result_path": child_path,
+                                    **{k: (json.dumps(v, sort_keys=True, default=str) if isinstance(v, (dict, list)) else v)
+                                       for k, v in row.items()},
+                                })
+                    else:
+                        collect(child, child_path)
+            elif isinstance(value, list):
+                for child_index, child in enumerate(value):
+                    collect(child, f"{path}[{child_index}]")
+
+        collect(item)
+
+    paired_rows = []
+    pair_groups = {}
+    for row in replication_rows:
+        if "replication" not in row or "policy" not in row:
+            continue
+        key = (row["experiment_id"], row["result_path"], row["replication"])
+        pair_groups.setdefault(key, {})[row["policy"]] = row
+    for (experiment_id, result_path, replication), policies in pair_groups.items():
+        enabled = policies.get("Information enabled")
+        control = policies.get("No paid information")
+        if enabled is None or control is None:
+            continue
+        paired = {
+            "experiment_id": experiment_id,
+            "result_path": result_path,
+            "replication": replication,
+        }
+        for metric, value in enabled.items():
+            control_value = control.get(metric)
+            if metric in {"experiment_id", "experiment_kind", "experiment_timestamp",
+                          "result_path", "replication", "policy"}:
+                continue
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and isinstance(control_value, (int, float)) and not isinstance(control_value, bool):
+                paired[f"{metric}_difference_enabled_minus_control"] = value - control_value
+        paired_rows.append(paired)
+
+    def make_csv(rows):
+        output = io.StringIO(newline="")
+        if not rows:
+            output.write("no_rows\n")
+        else:
+            columns = list(dict.fromkeys(key for row in rows for key in row))
+            writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        return output.getvalue().encode("utf-8")
+
+    files = {
+        "experiment_ledger.json": json.dumps(ledger, indent=2, sort_keys=True, default=str).encode("utf-8"),
+        "experiment_index.csv": make_csv(summary_rows),
+        "replication_results.csv": make_csv(replication_rows),
+        "calibrated_daily_series.csv": make_csv(daily_series_rows),
+        "forecast_predictions.csv": make_csv(forecast_prediction_rows),
+        "paired_policy_differences.csv": make_csv(paired_rows),
+        "README.txt": (
+            "INVENTRA RESEARCH PACKAGE\n"
+            "========================\n\n"
+            "Contents: original browser experiment ledger, experiment index, replication-level rows, and paired differences (information enabled minus no paid information).\n"
+            "The package preserves recorded configurations and results; it does not independently validate model assumptions.\n"
+            "Simulated outputs are conditional on the stated simulator and are not observed business outcomes or causal estimates.\n"
+            "Some experiment types may store aggregate results without replication-level rows.\n"
+            "Keep this package with the source-code commit, dataset version, and analysis notes used for the study.\n"
+        ).encode("utf-8"),
+    }
+    manifest = {
+        "package_format": "INVENTRA-research-package-v1",
+        "source_commit": os.getenv("VERCEL_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "not-available",
+        "source_ref": os.getenv("VERCEL_GIT_COMMIT_REF") or os.getenv("GIT_BRANCH") or "not-available",
+        "experiment_count": len(ledger),
+        "replication_row_count": len(replication_rows),
+        "daily_series_row_count": len(daily_series_rows),
+        "forecast_prediction_row_count": len(forecast_prediction_rows),
+        "paired_policy_difference_row_count": len(paired_rows),
+        "files": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                  for name, data in files.items()},
+    }
+    files["manifest.json"] = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for name, data in files.items():
+            bundle.writestr(name, data)
+    archive.seek(0)
+    return StreamingResponse(
+        archive,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="inventra-research-package.zip"'},
+    )
+
+
+@app.post("/api/demand-calibration")
+async def demand_calibration(
+    file: UploadFile = File(...),
+    date_column: str = Form(...),
+    demand_column: str = Form(...),
+    sku_column: str = Form(""),
+    sku_value: str = Form(""),
+    train_fraction: float = Form(0.80),
+) -> dict[str, Any]:
+    """Create an exploratory daily-demand profile and Gamma-Poisson moment match."""
+    if not np.isfinite(train_fraction) or not 0.60 <= train_fraction <= 0.90:
+        raise HTTPException(status_code=400, detail="Chronological training fraction must be between 0.60 and 0.90.")
+    frame = await read_table(file)
+    required = [date_column, demand_column]
+    if sku_value and not sku_column:
+        raise HTTPException(status_code=400, detail="Choose a SKU column when filtering by SKU value.")
+    if sku_column:
+        required.append(sku_column)
+    missing = [column for column in required if column not in frame.columns]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Column(s) not found: {', '.join(missing)}.")
+    if sku_value:
+        frame = frame.loc[frame[sku_column].astype(str) == sku_value].copy()
+    if frame.empty:
+        raise HTTPException(status_code=400, detail="No rows remain after applying the SKU filter.")
+
+    dates = pd.to_datetime(frame[date_column], errors="coerce", utc=True).dt.tz_convert(None).dt.normalize()
+    demand = pd.to_numeric(frame[demand_column], errors="coerce")
+    valid = dates.notna() & demand.notna() & np.isfinite(demand)
+    invalid_rows = int((~valid).sum())
+    negative_rows = int((valid & (demand < 0)).sum())
+    valid &= demand >= 0
+    clean = pd.DataFrame({"date": dates[valid], "demand": demand[valid].astype(float)})
+    if clean.empty:
+        raise HTTPException(status_code=400, detail="No valid non-negative demand observations remain.")
+    daily = clean.groupby("date")["demand"].sum().sort_index()
+    calendar = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
+    if len(calendar) < 10:
+        raise HTTPException(status_code=400, detail="At least 10 calendar days are required for a chronological calibration split.")
+    if len(calendar) > 3650:
+        raise HTTPException(status_code=400, detail="Calibration range exceeds 10 years; filter the input to a shorter period.")
+    daily = daily.reindex(calendar, fill_value=0.0).astype(float)
+    split = int(np.floor(len(daily) * train_fraction))
+    split = min(max(split, 2), len(daily) - 1)
+    train = daily.iloc[:split]
+    test = daily.iloc[split:]
+
+    def describe(values: pd.Series) -> dict[str, Any]:
+        array = values.to_numpy(dtype=float)
+        mean = float(np.mean(array))
+        variance = float(np.var(array, ddof=1)) if len(array) > 1 else 0.0
+        standard_deviation = float(np.std(array, ddof=1)) if len(array) > 1 else 0.0
+        autocorrelation = None
+        if len(array) > 2 and standard_deviation > 0:
+            autocorrelation = float(pd.Series(array).autocorr(lag=1))
+            if not np.isfinite(autocorrelation):
+                autocorrelation = None
+        trend_slope = float(np.polyfit(np.arange(len(array)), array, 1)[0]) if len(array) > 1 else 0.0
+        return {
+            "days": int(len(array)),
+            "mean_daily_demand": mean,
+            "median_daily_demand": float(np.median(array)),
+            "variance_daily_demand": variance,
+            "standard_deviation": standard_deviation,
+            "coefficient_of_variation": float(standard_deviation / mean) if mean > 0 else None,
+            "zero_demand_share": float(np.mean(array == 0)),
+            "poisson_dispersion_ratio": float(variance / mean) if mean > 0 else None,
+            "lag_1_autocorrelation": autocorrelation,
+            "linear_trend_units_per_day": trend_slope,
+        }
+
+    train_stats = describe(train)
+    test_stats = describe(test)
+    weekday_means = train.groupby(train.index.day_of_week).mean().reindex(range(7), fill_value=0.0)
+    weekday_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    weekday_profile = {weekday_names[index]: float(weekday_means.iloc[index]) for index in range(7)}
+    positive_weekday_means = [value for value in weekday_profile.values() if value > 0]
+    train_stats["weekly_seasonality_ratio"] = (
+        float(max(positive_weekday_means) / min(positive_weekday_means))
+        if len(positive_weekday_means) == 7 else None
+    )
+    weekday_mean = float(weekday_means.iloc[:5].mean())
+    weekend_mean = float(weekday_means.iloc[5:].mean())
+    train_stats["weekend_to_weekday_mean_ratio"] = weekend_mean / weekday_mean if weekday_mean > 0 else None
+    mean, variance = train_stats["mean_daily_demand"], train_stats["variance_daily_demand"]
+    gamma_shape = gamma_rate = None
+    if mean > 0 and variance > mean:
+        gamma_shape = float((mean * mean) / (variance - mean))
+        gamma_rate = float(gamma_shape / mean)
+    daily_rows = [
+        {"date": date.strftime("%Y-%m-%d"), "day_of_week": date.day_name(), "demand": float(value),
+         "period": "train" if index < split else "test"}
+        for index, (date, value) in enumerate(daily.items())
+    ]
+    forecast_metrics, forecast_predictions = rolling_origin_backtest(
+        daily.to_numpy(dtype=float), initial_window=split, step=1
+    )
+    prediction_rows = json.loads(forecast_predictions.to_json(orient="records"))
+    for row in prediction_rows:
+        origin = int(row["Origin"])
+        row["Date"] = daily.index[origin].strftime("%Y-%m-%d")
+    return {
+        "selected_sku": sku_value or None,
+        "date_column": date_column,
+        "demand_column": demand_column,
+        "sku_column": sku_column or None,
+        "rows_after_sku_filter": int(len(frame)),
+        "transaction_rows_used": int(len(clean)),
+        "invalid_rows_excluded": invalid_rows,
+        "negative_rows_excluded": negative_rows,
+        "calendar_days": int(len(daily)),
+        "date_start": daily.index.min().strftime("%Y-%m-%d"),
+        "date_end": daily.index.max().strftime("%Y-%m-%d"),
+        "train_fraction": float(train_fraction),
+        "train_end": train.index.max().strftime("%Y-%m-%d"),
+        "test_start": test.index.min().strftime("%Y-%m-%d"),
+        "training": train_stats,
+        "test": test_stats,
+        "full_series": describe(daily),
+        "training_day_of_week_mean": weekday_profile,
+        "forecast_metrics": json.loads(forecast_metrics.to_json(orient="records")),
+        "forecast_predictions": prediction_rows,
+        "gamma_poisson_moment_match": {
+            "prior_shape": gamma_shape,
+            "prior_rate": gamma_rate,
+            "identified": gamma_shape is not None,
+            "method": "Method-of-moments match to marginal daily mean and variance on the training segment; exploratory only.",
+        },
+        "daily_series": daily_rows,
+        "limitations": [
+            "Sales are not necessarily unconstrained demand: stockouts and lost sales are not observed in ordinary transaction exports.",
+            "The Gamma-Poisson moment match assumes exchangeable daily observations and can be distorted by trend, seasonality, autocorrelation and promotions.",
+            "This endpoint does not estimate inventory, lead time, procurement cost, holding cost or cash constraints.",
+            "The chronological test segment is reported separately and is not used to estimate the training prior.",
+        ],
+    }

@@ -130,6 +130,9 @@ def test_dynamic_sensitivity_endpoint_varies_one_factor_and_returns_paired_effec
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
         information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
+        demand_process="gamma_poisson", regime_persistence=0.9,
+        regime_high_multiplier=2.0, initial_high_probability=0.25,
+        posterior_discount=1.0,
     )
     assert result["parameter"] == "information_cost"
     assert [row["parameter_value"] for row in result["results"]] == [0, 2]
@@ -180,6 +183,9 @@ def test_dynamic_sensitivity_exports_replication_level_rows():
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
         information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
+        demand_process="gamma_poisson", regime_persistence=0.9,
+        regime_high_multiplier=2.0, initial_high_probability=0.25,
+        posterior_discount=1.0,
     )
     for point in result["results"]:
         rows = point["replication_results"]
@@ -331,6 +337,7 @@ def test_markov_regime_experiment_returns_paired_policy_rows():
         information_cost=1, recovery_rate=0.75,
         regime_persistence=0.9, regime_high_multiplier=2.5,
         initial_high_probability=0.3, minimum_cash_reserve=0,
+        posterior_discount=1.0,
     )
     rows = result["replication_results"]
     assert len(rows) == 6
@@ -402,10 +409,18 @@ def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictio
     assert payload["data_quality"]["excluded_rows"] == 0
     assert len(payload["sku_summary"]) == 3
     assert len(payload["method_summary"]) == 8
+    for sku in payload["sku_summary"]:
+        ranked = sku["validation_methods"]
+        assert len(ranked) == 8
+        assert [row["rank"] for row in ranked] == list(range(1, 9))
+        assert sku["Best method"] == ranked[0]["method"]
+        assert sku["Best MAE"] == pytest.approx(ranked[0]["mae"])
     assert len(payload["forecast_predictions"]) == 3 * (5 * 8 + 5)
     assert all(row["SKU"] in {"SKU-A", "SKU-B", "SKU-C"} for row in payload["forecast_predictions"])
     assert payload["statistical_comparison"]["available"] is True
+    assert payload["statistical_comparison"]["comparison_metric"].startswith("MASE")
     assert len(payload["statistical_comparison"]["pairwise_tests"]) == 28
+    assert all("median_mase_difference_a_minus_b" in row for row in payload["statistical_comparison"]["pairwise_tests"])
     assert all("Training observations" in row for row in payload["forecast_predictions"])
     assert {row["split"] for row in payload["forecast_predictions"]} == {"validation", "holdout"}
     assert sum(row["split"] == "validation" for row in payload["forecast_predictions"]) == 3 * 5 * 8
@@ -474,7 +489,208 @@ def test_minimum_cash_reserve_is_a_valid_sensitivity_parameter():
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
         information_cost=1, recovery_rate=0.75,
-        minimum_cash_reserve=0,
+        minimum_cash_reserve=0, demand_process="gamma_poisson",
+        regime_persistence=0.9, regime_high_multiplier=2.0,
+        initial_high_probability=0.25, posterior_discount=1.0,
     )
     assert result["parameter"] == "minimum_cash_reserve"
     assert [x["parameter_value"] for x in result["results"]] == [0, 100]
+
+
+def test_posterior_discount_one_matches_stationary_baseline_and_lower_discount_is_valid():
+    baseline = simulate_dynamic_episode(seed=812, horizon=35, posterior_discount=1.0)
+    explicit = simulate_dynamic_episode(seed=812, horizon=35)
+    assert baseline == explicit
+    adaptive = simulate_dynamic_episode(
+        seed=812, horizon=35, demand_process="markov_regime_switching",
+        regime_persistence=0.95, regime_high_multiplier=2.5,
+        posterior_discount=0.85,
+    )
+    assert np.isfinite(adaptive.posterior_mean_daily)
+    assert adaptive.posterior_mean_daily >= 0
+
+def test_posterior_discount_rejects_invalid_values():
+    import pytest
+    for value in (0, -0.1, 1.01, float("nan")):
+        with pytest.raises(ValueError, match="Posterior discount"):
+            simulate_dynamic_episode(posterior_discount=value)
+ 
+def test_discount_sensitivity_can_run_under_markov_regime_switching():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    response = TestClient(app).post(
+        "/api/dynamic-sensitivity",
+        data={
+            "parameter": "posterior_discount",
+            "values_json": "[1.0, 0.8]",
+            "replications": "3", "seed": "191", "horizon": "18",
+            "demand_process": "markov_regime_switching",
+            "regime_persistence": "0.95",
+            "regime_high_multiplier": "2.0",
+            "initial_high_probability": "0.4", "posterior_discount": "0.85",
+            "opening_cash": "10000", "opening_inventory": "0",
+            "unit_cost": "4", "selling_price": "9", "holding_cost": "0.02",
+            "lead_time": "3", "service_level": "0.9",
+            "prior_shape": "4", "prior_rate": "1",
+            "sample_days": "3", "information_cost": "5",
+            "recovery_rate": "0.75", "minimum_cash_reserve": "0",
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["baseline_configuration"]["demand_process"] == "markov_regime_switching"
+    assert result["baseline_configuration"]["regime_persistence"] == 0.95
+    assert result["baseline_configuration"]["posterior_discount"] == 0.85
+    assert [row["parameter_value"] for row in result["results"]] == [1.0, 0.8]
+    for row in result["results"]:
+        assert len(row["replication_results"]) == 6
+        assert {item["policy"] for item in row["replication_results"]} == {
+            "Information enabled", "No paid information"
+        }
+        paired = {}
+        for item in row["replication_results"]:
+            paired.setdefault(item["replication"], []).append(item)
+        assert all(len(pair) == 2 for pair in paired.values())
+        assert all(pair[0]["total_demand"] == pair[1]["total_demand"] for pair in paired.values())
+
+
+def test_dynamic_sensitivity_rejects_unknown_demand_process():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    response = TestClient(app).post(
+        "/api/dynamic-sensitivity",
+        data={"parameter": "posterior_discount", "values_json": "[1.0, 0.8]",
+              "demand_process": "unsupported_process"},
+    )
+    assert response.status_code == 400
+
+
+def test_research_package_contains_ledger_replications_and_integrity_manifest():
+    import csv
+    import hashlib
+    import io
+    import json
+    import zipfile
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    ledger = [
+        {
+            "kind": "Policy comparison",
+            "timestamp": "2026-12-17T10:00:00Z",
+            "configuration": {"seed": 17, "horizon": 10},
+            "result": {"terminal_wealth": 120.0},
+            "replication_results": [
+                {"replication": 0, "policy": "Information enabled", "terminal_wealth": 120.0},
+                {"replication": 0, "policy": "No paid information", "terminal_wealth": 110.0},
+            ],
+            "daily_series": [{"date": "2026-01-01", "demand": 4.0, "period": "train"}],
+            "forecast_predictions": [{"Origin": 1, "Method": "Historical average", "Actual": 5.0, "Forecast": 4.0}],
+        },
+        {
+            "kind": "Sensitivity",
+            "timestamp": "2026-12-17T10:05:00Z",
+            "result": {"results": [
+                {"parameter_value": 0.8, "replication_results": [
+                    {"replication": 0, "policy": "Information enabled"},
+                ]},
+            ]},
+        },
+    ]
+    response = TestClient(app).post(
+        "/api/research-package",
+        data={"ledger_json": json.dumps(ledger)},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/zip")
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        names = set(archive.namelist())
+        assert {
+            "experiment_ledger.json", "experiment_index.csv",
+            "replication_results.csv", "calibrated_daily_series.csv", "forecast_predictions.csv", "paired_policy_differences.csv",
+            "manifest.json", "README.txt",
+        }.issubset(names)
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["package_format"] == "INVENTRA-research-package-v1"
+        assert "source_commit" in manifest and "source_ref" in manifest
+        assert manifest["experiment_count"] == 2
+        assert manifest["replication_row_count"] == 3
+        assert manifest["daily_series_row_count"] == 1
+        assert manifest["forecast_prediction_row_count"] == 1
+        assert manifest["paired_policy_difference_row_count"] == 1
+        daily_rows = list(csv.DictReader(io.StringIO(archive.read("calibrated_daily_series.csv").decode())))
+        assert len(daily_rows) == 1 and daily_rows[0]["demand"] == "4.0"
+        forecast_rows = list(csv.DictReader(io.StringIO(archive.read("forecast_predictions.csv").decode())))
+        assert len(forecast_rows) == 1 and forecast_rows[0]["Method"] == "Historical average"
+        paired_rows = list(csv.DictReader(io.StringIO(archive.read("paired_policy_differences.csv").decode())))
+        assert len(paired_rows) == 1
+        assert float(paired_rows[0]["terminal_wealth_difference_enabled_minus_control"]) == 10.0
+        for name, details in manifest["files"].items():
+            data = archive.read(name)
+            assert hashlib.sha256(data).hexdigest() == details["sha256"]
+        rows = list(csv.DictReader(io.StringIO(archive.read("replication_results.csv").decode())))
+        assert len(rows) == 3
+        assert {row["experiment_kind"] for row in rows} == {"Policy comparison", "Sensitivity"}
+
+
+def test_research_package_rejects_invalid_ledger_shapes():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    client = TestClient(app)
+    assert client.post("/api/research-package", data={"ledger_json": "{}"}).status_code == 400
+    assert client.post("/api/research-package", data={"ledger_json": "[1,2]"}).status_code == 400
+
+
+def test_demand_calibration_aggregates_daily_series_and_uses_chronological_holdout():
+    from datetime import date, timedelta
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    rows = ["OrderDate,Units,SKU"]
+    start = date(2026, 1, 1)
+    for index in range(20):
+        rows.append(f"{start + timedelta(days=2 * index)},{index % 7 + 1},SKU-A")
+    response = TestClient(app).post(
+        "/api/demand-calibration",
+        files={"file": ("sales.csv", "\n".join(rows), "text/csv")},
+        data={
+            "date_column": "OrderDate", "demand_column": "Units",
+            "sku_column": "SKU", "sku_value": "SKU-A",
+            "train_fraction": "0.8",
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["transaction_rows_used"] == 20
+    assert result["calendar_days"] == 39
+    assert result["training"]["days"] == 31
+    assert result["test"]["days"] == 8
+    assert result["training"]["zero_demand_share"] > 0
+    assert len(result["training_day_of_week_mean"]) == 7
+    assert result["gamma_poisson_moment_match"]["identified"] is True
+    assert len(result["forecast_metrics"]) == 8
+    assert len(result["forecast_predictions"]) == 8 * 8
+    assert min(row["Origin"] for row in result["forecast_predictions"]) == 31
+    assert all(row["Training observations"] == row["Origin"] for row in result["forecast_predictions"])
+    assert result["daily_series"][0]["period"] == "train"
+    assert result["daily_series"][-1]["period"] == "test"
+    assert result["limitations"]
+
+
+def test_demand_calibration_rejects_too_short_or_invalid_inputs():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    client = TestClient(app)
+    short = "Date,Units\n2026-01-01,3\n2026-01-02,2"
+    response = client.post(
+        "/api/demand-calibration",
+        files={"file": ("short.csv", short, "text/csv")},
+        data={"date_column": "Date", "demand_column": "Units"},
+    )
+    assert response.status_code == 400
+    invalid = client.post(
+        "/api/demand-calibration",
+        files={"file": ("short.csv", short, "text/csv")},
+        data={"date_column": "Missing", "demand_column": "Units"},
+    )
+    assert invalid.status_code == 400

@@ -1,0 +1,47 @@
+name: INVENTRA validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, discounted-bayesian-learning]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend and test dependencies
+        run: python -m pip install -r backend/requirements.txt pytest httpx
+      - name: Compile application and tests
+        run: python -m compileall -q advanced_models.py dynamic_engine.py inventra_engine.py portfolio_engine.py supplier_engine.py backend tests
+      - name: Run test suite
+        run: pytest -q
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package.json
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Build Next.js application
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"

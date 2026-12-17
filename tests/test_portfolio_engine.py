@@ -79,3 +79,42 @@ def test_supplier_assumptions_are_validated():
     product["moq"] = 0
     with pytest.raises(ValueError):
         optimise_portfolio([product], opening_cash=100)
+
+
+def test_service_level_target_is_mixture_quantile_and_reports_funding_gap():
+    product = {
+        "product": "A", "daily_mean": 5, "daily_variance": 8,
+        "unit_cost": 2, "selling_price": 100, "lead_time": 3,
+        "on_hand": 2, "target_service_level": 0.95,
+    }
+    funded = optimise_portfolio([product], opening_cash=1000)
+    row = funded["allocation"][0]
+    assert row["target_inventory_position"] >= row["opening_inventory"]
+    assert row["order_quantity_to_target_service_level"] == (
+        row["target_inventory_position"] - int(row["opening_inventory"])
+    )
+    assert row["achieved_modelled_service_level"] >= 0.95 - 1e-9
+    assert row["service_level_shortfall"] == pytest.approx(0.0)
+
+    constrained = optimise_portfolio([product], opening_cash=2)
+    limited = constrained["allocation"][0]
+    assert limited["recommended_order"] <= limited["order_quantity_to_target_service_level"]
+    assert limited["service_level_shortfall"] > 0
+
+
+def test_service_level_quantile_accounts_for_supplier_delay_mixture():
+    base = {
+        "product": "A", "daily_mean": 4, "daily_variance": 7,
+        "unit_cost": 2, "selling_price": 10, "lead_time": 2,
+        "target_service_level": 0.95, "delay_days": 4,
+    }
+    on_time = optimise_portfolio([{**base, "supplier_reliability": 1.0}], opening_cash=0)
+    uncertain = optimise_portfolio([{**base, "supplier_reliability": 0.5}], opening_cash=0)
+    assert (uncertain["allocation"][0]["target_inventory_position"]
+            > on_time["allocation"][0]["target_inventory_position"])
+
+
+def test_service_level_domain_is_validated():
+    with pytest.raises(ValueError):
+        optimise_portfolio([{"product": "A", "unit_cost": 2,
+                             "target_service_level": 1.0}], opening_cash=100)

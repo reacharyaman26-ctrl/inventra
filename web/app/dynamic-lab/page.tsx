@@ -36,8 +36,17 @@ export default function DynamicLab() {
   const [regimePersistence, setRegimePersistence] = useState(0.9);
   const [regimeMultiplier, setRegimeMultiplier] = useState(2.5);
   const [initialHighProbability, setInitialHighProbability] = useState(0.25);
+  const [posteriorDiscount, setPosteriorDiscount] = useState(0.9);
   const [demandDispersion, setDemandDispersion] = useState(2);
   const [sensitivityParameter, setSensitivityParameter] = useState('opening_cash');
+  const [sensitivityDemandProcess, setSensitivityDemandProcess] = useState('gamma_poisson');
+  const [calibrationFile, setCalibrationFile] = useState<File | null>(null);
+  const [calibrationDateColumn, setCalibrationDateColumn] = useState('InvoiceDate');
+  const [calibrationDemandColumn, setCalibrationDemandColumn] = useState('Quantity');
+  const [calibrationSkuColumn, setCalibrationSkuColumn] = useState('');
+  const [calibrationSkuValue, setCalibrationSkuValue] = useState('');
+  const [calibrationResult, setCalibrationResult] = useState<any>(null);
+  const [calibrationBusy, setCalibrationBusy] = useState(false);
   const [sensitivityValues, setSensitivityValues] = useState('[2500, 5000, 10000, 20000]');
   const [history, setHistory] = useState<any[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
@@ -51,6 +60,56 @@ export default function DynamicLab() {
   useEffect(() => {
     if (historyReady) localStorage.setItem('inventra-experiment-ledger', JSON.stringify(history.slice(0, 50)));
   }, [history, historyReady]);
+
+  const runDemandCalibration = async () => {
+    if (!calibrationFile) { setError('Choose a sales CSV or Excel file first.'); return; }
+    setCalibrationBusy(true); setError(''); setCalibrationResult(null);
+    try {
+      const body = new FormData();
+      body.append('file', calibrationFile);
+      body.append('date_column', calibrationDateColumn);
+      body.append('demand_column', calibrationDemandColumn);
+      body.append('sku_column', calibrationSkuColumn);
+      body.append('sku_value', calibrationSkuValue);
+      body.append('train_fraction', '0.8');
+      const response = await fetch(API + '/demand-calibration', { method: 'POST', body });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.detail || 'Demand calibration failed');
+      setCalibrationResult(json);
+      setHistory(old => [{
+        kind: 'Empirical demand calibration',
+        timestamp: new Date().toISOString(),
+        configuration: { date_column: calibrationDateColumn, demand_column: calibrationDemandColumn, sku_column: calibrationSkuColumn, sku_value: calibrationSkuValue, train_fraction: 0.8, date_start: json.date_start, date_end: json.date_end },
+        result: { training: json.training, test: json.test, full_series: json.full_series, gamma_poisson_moment_match: json.gamma_poisson_moment_match, invalid_rows_excluded: json.invalid_rows_excluded, negative_rows_excluded: json.negative_rows_excluded, daily_series: json.daily_series, forecast_metrics: json.forecast_metrics, forecast_predictions: json.forecast_predictions },
+      }, ...old].slice(0, 20));
+    } catch (e: any) { setError(e.message || 'Could not calibrate demand.'); }
+    finally { setCalibrationBusy(false); }
+  };
+  const applyCalibrationPrior = () => {
+    const prior = calibrationResult?.gamma_poisson_moment_match;
+    if (!prior?.identified) return;
+    setValues(old => ({ ...old, prior_shape: prior.prior_shape, prior_rate: prior.prior_rate }));
+  };
+  const downloadCalibrationForecasts = () => {
+    const rows = calibrationResult?.forecast_predictions || [];
+    if (!rows.length) return;
+    const columns = Object.keys(rows[0]);
+    const quote = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(key => quote(row[key])).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-empirical-forecast-predictions.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
+  const downloadCalibrationSeries = () => {
+    const rows = calibrationResult?.daily_series || [];
+    if (!rows.length) return;
+    const csv = ['date,day_of_week,demand,period', ...rows.map((row: any) => [row.date, row.day_of_week, row.demand, row.period].join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-calibrated-daily-demand.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
   const run = async () => {
     setBusy(true); setError(''); setResult(null);
     try {
@@ -85,6 +144,7 @@ export default function DynamicLab() {
       body.append('regime_persistence', String(regimePersistence));
       body.append('regime_high_multiplier', String(regimeMultiplier));
       body.append('initial_high_probability', String(initialHighProbability));
+      body.append('posterior_discount', String(posteriorDiscount));
       const response = await fetch(API + '/dynamic-regime-experiment', { method: 'POST', body });
       const json = await response.json();
       if (!response.ok) throw new Error(json.detail || 'Regime-switching experiment failed');
@@ -113,6 +173,11 @@ export default function DynamicLab() {
       const body = new FormData();
       Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
       body.append('parameter', sensitivityParameter);
+      body.append('demand_process', sensitivityDemandProcess);
+      body.append('regime_persistence', String(regimePersistence));
+      body.append('regime_high_multiplier', String(regimeMultiplier));
+      body.append('initial_high_probability', String(initialHighProbability));
+      body.append('posterior_discount', String(posteriorDiscount));
       body.append('values_json', sensitivityValues);
       const response = await fetch(API + '/dynamic-sensitivity', { method: 'POST', body });
       const json = await response.json();
@@ -150,6 +215,27 @@ export default function DynamicLab() {
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
     a.href = url; a.download = 'inventra-sensitivity-replications.csv'; a.click(); URL.revokeObjectURL(url);
   };
+
+  const downloadResearchPackage = async () => {
+    if (!history.length) return;
+    setBusy(true); setError('');
+    try {
+      const body = new FormData();
+      body.append('ledger_json', JSON.stringify(history));
+      const response = await fetch(API + '/research-package', { method: 'POST', body });
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({}));
+        throw new Error(json.detail || 'Could not create research package');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'inventra-research-package.zip'; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) { setError(e.message || 'Could not create research package.'); }
+    finally { setBusy(false); }
+  };
+
   const downloadHistory = () => {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
@@ -207,6 +293,59 @@ export default function DynamicLab() {
       <h1 style={{ fontSize: 'clamp(32px,5vw,52px)', letterSpacing: '-.05em', margin: '12px 0' }}>Dynamic Bayesian lab<span style={{ color: '#b9e878' }}>.</span></h1>
       <p style={{ maxWidth: 760, color: '#91a196', lineHeight: 1.7, fontSize: 14 }}>Run paired Monte Carlo experiments comparing a capital-constrained replenishment policy with and without paid demand information. Both policies face the same simulated latent demand path in each replication.</p>
       <section style={{ ...panel, marginTop: 24 }}>
+        <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.18em', fontWeight: 800 }}>EMPIRICAL INPUT / CALIBRATION</div>
+        <h2 style={{ fontSize: 19, margin: '8px 0' }}>Calibrate the simulator from observed sales</h2>
+        <p style={{ color: '#91a196', lineHeight: 1.65, fontSize: 12 }}>Upload transaction-level or daily sales data. INVENTRA aggregates a continuous daily series, keeps a chronological 80/20 split, measures dispersion and autocorrelation, and estimates an exploratory Gamma-Poisson prior from training data only.</p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(185px,1fr))', gap: 12 }}>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>SALES FILE<input type="file" accept=".csv,.xlsx,.xls" onChange={e => setCalibrationFile(e.target.files?.[0] || null)} style={{ display: 'block', marginTop: 7, color: '#dce8dd', fontSize: 11 }}/></label>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>DATE COLUMN<input value={calibrationDateColumn} onChange={e => setCalibrationDateColumn(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>DEMAND / QUANTITY COLUMN<input value={calibrationDemandColumn} onChange={e => setCalibrationDemandColumn(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>OPTIONAL SKU COLUMN<input value={calibrationSkuColumn} onChange={e => setCalibrationSkuColumn(e.target.value)} placeholder="StockCode (optional)" style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
+          <label style={{ color: '#aab9ad', fontSize: 10 }}>SKU VALUE FILTER<input value={calibrationSkuValue} onChange={e => setCalibrationSkuValue(e.target.value)} placeholder="Optional exact SKU" style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 7, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/></label>
+        </div>
+        <button onClick={runDemandCalibration} disabled={calibrationBusy || !calibrationFile} style={{ marginTop: 16, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '11px 15px', fontWeight: 800, cursor: calibrationBusy || !calibrationFile ? 'not-allowed' : 'pointer' }}>{calibrationBusy ? 'Calibrating…' : 'Run empirical calibration'}</button>
+        {calibrationResult && <div style={{ marginTop: 18, borderTop: '1px solid #2a3c30', paddingTop: 16 }}>
+          <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>CHRONOLOGICAL HOLDOUT RESULTS</div>
+          <p style={{ color: '#91a196', fontSize: 10 }}>{calibrationResult.date_start} to {calibrationResult.date_end} · {calibrationResult.calendar_days} days · train ends {calibrationResult.train_end} · test starts {calibrationResult.test_start}</p>
+          <p style={{ color: '#819487', fontSize: 9 }}>{calibrationResult.transaction_rows_used} transaction rows used · {calibrationResult.negative_rows_excluded} negative rows excluded · {calibrationResult.invalid_rows_excluded} invalid rows excluded</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9 }}>
+            {[
+              ['Training mean / day', calibrationResult.training.mean_daily_demand, ''],
+              ['Training variance', calibrationResult.training.variance_daily_demand, ''],
+              ['Zero-demand share', calibrationResult.training.zero_demand_share * 100, '%'],
+              ['Lag-1 autocorrelation', calibrationResult.training.lag_1_autocorrelation, ''],
+              ['Test mean / day', calibrationResult.test.mean_daily_demand, ''],
+              ['Test zero share', calibrationResult.test.zero_demand_share * 100, '%'],
+            ].map(([label, value, suffix]: any) => <div key={label} style={{ background: '#0a130d', border: '1px solid #26382b', borderRadius: 9, padding: 11 }}><div style={{ color: '#819487', fontSize: 9 }}>{label}</div><b style={{ display: 'block', marginTop: 6, fontSize: 17 }}>{value == null ? 'n/a' : fmt(value)}{suffix}</b></div>)}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <div style={{ color: '#819487', fontSize: 9, marginBottom: 8 }}>TRAINING DEMAND BY DAY OF WEEK</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6 }}>
+              {Object.entries(calibrationResult.training_day_of_week_mean || {}).map(([day, mean]: any) => <div key={day} style={{ background: '#0a130d', border: '1px solid #26382b', borderRadius: 7, padding: 7, textAlign: 'center' }}><div style={{ color: '#819487', fontSize: 9 }}>{day.slice(0, 3)}</div><b style={{ display: 'block', fontSize: 12, marginTop: 5 }}>{fmt(mean)}</b></div>)}
+            </div>
+          </div>
+          <div style={{ marginTop: 12, padding: 13, background: '#0a130d', borderRadius: 9, border: '1px solid #26382b' }}>
+            <div style={{ color: '#819487', fontSize: 9 }}>EXPLORATORY GAMMA-POISSON MOMENT MATCH</div>
+            {calibrationResult.gamma_poisson_moment_match.identified
+              ? <><b style={{ display: 'block', marginTop: 7 }}>Prior shape {fmt(calibrationResult.gamma_poisson_moment_match.prior_shape)} · Prior rate {fmt(calibrationResult.gamma_poisson_moment_match.prior_rate)}</b><button onClick={applyCalibrationPrior} style={{ marginTop: 10, background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 7, padding: '9px 12px', fontWeight: 800, cursor: 'pointer' }}>Apply prior parameters to simulator</button></>
+              : <p style={{ color: '#d4c58a', fontSize: 11 }}>Training variance does not exceed its mean, so a Gamma-Poisson overdispersion match is not identified.</p>}
+            <button onClick={downloadCalibrationSeries} style={{ display: 'block', marginTop: 10, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 7, padding: '8px 11px', cursor: 'pointer' }}>Export daily series CSV</button>
+          </div>
+          <div style={{ marginTop: 16, borderTop: '1px solid #26382b', paddingTop: 14 }}>
+            <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>ROLLING-ORIGIN FORECAST BENCHMARK</div>
+            <p style={{ color: '#819487', fontSize: 10, lineHeight: 1.5 }}>Each test-day forecast uses only observations available before that day. The window expands through the holdout, so later forecasts may use earlier test actuals.</p>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
+                <thead><tr>{['Method', 'MAE', 'RMSE', 'WAPE', 'MASE', 'Bias', '80% coverage', '95% coverage'].map(label => <th key={label} style={{ color: '#819487', textAlign: 'right', padding: 8, borderBottom: '1px solid #314337' }}>{label}</th>)}</tr></thead>
+                <tbody>{(calibrationResult.forecast_metrics || []).map((row: any) => <tr key={row.Method}>{[row.Method, fmt(row.MAE), fmt(row.RMSE), fmt(row['WAPE (%)']) + '%', row.MASE == null ? 'n/a' : fmt(row.MASE), fmt(row['Bias (forecast - actual)']), row['80% interval coverage (%)'] == null ? 'n/a' : fmt(row['80% interval coverage (%)']) + '%', row['95% interval coverage (%)'] == null ? 'n/a' : fmt(row['95% interval coverage (%)']) + '%'].map((value: any, index: number) => <td key={index} style={{ color: index === 0 ? '#dce8dd' : '#aab9ad', textAlign: index === 0 ? 'left' : 'right', padding: 8, borderBottom: '1px solid #203126' }}>{value}</td>)}</tr>)}</tbody>
+              </table>
+            </div>
+            <button onClick={downloadCalibrationForecasts} style={{ marginTop: 9, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 7, padding: '8px 11px', cursor: 'pointer' }}>Export rolling-origin predictions CSV</button>
+          </div>
+          <p style={{ color: '#d4c58a', fontSize: 10, lineHeight: 1.6, marginTop: 12 }}>Sales are not necessarily unconstrained demand. This moment match assumes exchangeable daily observations and can be distorted by trends, seasonality, autocorrelation, promotions or stockouts. It does not calibrate inventory, lead time, unit economics or liquidity.</p>
+        </div>}
+      </section>
+      <section style={{ ...panel, marginTop: 24 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 18 }}><FlaskConical size={17} color="#b9e878"/><h2 style={{ fontSize: 16, margin: 0 }}>Model assumptions</h2></div><p style={{color:'#819487',fontSize:10,lineHeight:1.6,margin:'-6px 0 16px'}}>The minimum liquidity reserve is an exogenous decision-time spending buffer, not an optimised action. Procurement and paid information must leave at least this amount available, although later holding charges can still push cash below it. Vary the reserve in sensitivity experiments to measure the trade-off.</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 16 }}>
           {Object.entries(values).map(([key, value]) => <label key={key} style={{ display: 'grid', gap: 7, color: '#aab9ad', fontSize: 11 }}>
@@ -222,18 +361,21 @@ export default function DynamicLab() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
             <label style={{ color: '#91a196', fontSize: 10 }}>PARAMETER
               <select value={sensitivityParameter} onChange={e => setSensitivityParameter(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}>
-                <option value="opening_cash">Opening cash</option><option value="information_cost">Information cost</option><option value="sample_days">Information sample days</option><option value="lead_time">Supplier lead time</option><option value="service_level">Target service level</option><option value="prior_shape">Gamma prior shape</option><option value="prior_rate">Gamma prior rate</option><option value="recovery_rate">Inventory recovery rate</option><option value="minimum_cash_reserve">Minimum liquidity reserve</option>
+                <option value="opening_cash">Opening cash</option><option value="information_cost">Information cost</option><option value="sample_days">Information sample days</option><option value="lead_time">Supplier lead time</option><option value="service_level">Target service level</option><option value="prior_shape">Gamma prior shape</option><option value="prior_rate">Gamma prior rate</option><option value="recovery_rate">Inventory recovery rate</option><option value="minimum_cash_reserve">Minimum liquidity reserve</option><option value="posterior_discount">Posterior discount factor</option>
               </select>
             </label>
             <label style={{ color: '#91a196', fontSize: 10 }}>TEST VALUES (JSON ARRAY)
               <input value={sensitivityValues} onChange={e => setSensitivityValues(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
             </label>
           </div>
+          <label style={{ color: '#91a196', fontSize: 10 }}>DEMAND ENVIRONMENT
+            <select value={sensitivityDemandProcess} onChange={e => setSensitivityDemandProcess(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}><option value="gamma_poisson">Stationary Gamma-Poisson</option><option value="markov_regime_switching">Persistent Markov regime switching</option></select>
+          </label>
           <button onClick={runSensitivity} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running sensitivity…' : 'Run one-factor sensitivity'}</button>
         </div>
         <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #26382b' }}>
           <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 10 }}>MARKOV REGIME-SWITCHING EXPERIMENT</div>
-          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>Demand alternates between persistent low and high states. The inventory policy retains a stationary Gamma-Poisson belief, so this tests resilience to unobserved structural changes rather than a regime-aware optimal policy.</p>
+          <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>Demand alternates between persistent low and high states. Discounted Bayesian learning can reduce the weight of older observations after a regime change. A factor of 1 retains all evidence; lower values forget older evidence faster. This is an adaptive heuristic, not a fully regime-aware optimal filter.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
             <label style={{ color: '#91a196', fontSize: 10 }}>REGIME PERSISTENCE
               <input type="number" min="0" max="1" step="0.05" value={regimePersistence} onChange={e => setRegimePersistence(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
@@ -243,6 +385,13 @@ export default function DynamicLab() {
             </label>
             <label style={{ color: '#91a196', fontSize: 10 }}>INITIAL HIGH-STATE PROBABILITY
               <input type="number" min="0" max="1" step="0.05" value={initialHighProbability} onChange={e => setInitialHighProbability(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+            </label>
+
+            <label style={{ color: '#91a196', fontSize: 10 }}>INITIAL HIGH-STATE PROBABILITY
+              <input type="number" min="0" max="1" step="0.05" value={initialHighProbability} onChange={e => setInitialHighProbability(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
+            </label>
+            <label style={{ color: '#91a196', fontSize: 10 }}>POSTERIOR DISCOUNT FACTOR
+              <input type="number" min="0.01" max="1" step="0.05" value={posteriorDiscount} onChange={e => setPosteriorDiscount(Number(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}/>
             </label>
           </div>
           <button onClick={runRegimeExperiment} disabled={busy} style={{ marginTop: 12, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '11px 14px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{busy ? 'Running regime experiment…' : 'Run regime-switching experiment'}</button>
@@ -350,7 +499,7 @@ export default function DynamicLab() {
       <section style={{ ...panel, marginTop: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div><div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em' }}>RESEARCH OPERATIONS</div><h2 style={{ fontSize: 16, margin: '7px 0' }}>Experiment ledger</h2><p style={{ color: '#819487', fontSize: 10, margin: 0 }}>Recent runs in this browser session. Export the log to preserve and share your experiment record.</p></div>
-          <div style={{ display: 'flex', gap: 7 }}><input ref={historyInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={event => { const selected = event.target.files?.[0]; if (selected) importHistory(selected); event.target.value = ''; }}/><button onClick={() => historyInputRef.current?.click()} style={{ background: 'transparent', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px' }}>Import log ↑</button><button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export log ↓</button><button onClick={() => setHistory([])} disabled={!history.length} style={{ background: 'transparent', color: '#819487', border: '1px solid #314337', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Clear</button></div>
+          <div style={{ display: 'flex', gap: 7 }}><input ref={historyInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={event => { const selected = event.target.files?.[0]; if (selected) importHistory(selected); event.target.value = ''; }}/><button onClick={() => historyInputRef.current?.click()} style={{ background: 'transparent', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px' }}>Import log ↑</button><button onClick={downloadHistory} disabled={!history.length} style={{ background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Export log ↓</button><button onClick={downloadResearchPackage} disabled={!history.length || busy} style={{ background: '#c8f27a', color: '#10180e', border: 0, borderRadius: 8, padding: '10px 12px', fontWeight: 800, cursor: history.length && !busy ? 'pointer' : 'not-allowed' }}>{busy ? 'Preparing…' : 'Research package ZIP ↓'}</button><button onClick={() => setHistory([])} disabled={!history.length} style={{ background: 'transparent', color: '#819487', border: '1px solid #314337', borderRadius: 8, padding: '10px 12px', cursor: history.length ? 'pointer' : 'not-allowed' }}>Clear</button></div>
         </div>
         {historyImportMessage && <p style={{ color: '#b9e878', fontSize: 10, marginTop: 10 }}>{historyImportMessage}</p>}
         {history.length === 0 ? <p style={{ color: '#718477', fontSize: 11, marginTop: 18 }}>No experiments recorded yet.</p> : history.map((h, i) => <div key={h.timestamp + i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #26382b', padding: '11px 0', marginTop: 8 }}><div><b style={{ fontSize: 11 }}>{h.kind}</b><div style={{ color: '#718477', fontSize: 9, marginTop: 4 }}>{new Date(h.timestamp).toLocaleString()}</div></div><span style={{ color: '#9eb4ff', fontSize: 10 }}>{h.result?.length || 0} result rows</span></div>)}
