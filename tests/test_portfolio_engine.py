@@ -118,3 +118,84 @@ def test_service_level_domain_is_validated():
     with pytest.raises(ValueError):
         optimise_portfolio([{"product": "A", "unit_cost": 2,
                              "target_service_level": 1.0}], opening_cash=100)
+
+
+def test_portfolio_output_preserves_supplier_name_for_order_drafts():
+    result = optimise_portfolio([{
+        "product": "SKU-1", "supplier_name": "Northwind Supplies",
+        "daily_mean": 4, "daily_variance": 4, "unit_cost": 2,
+        "selling_price": 10, "lead_time": 2,
+    }], opening_cash=20)
+    assert result["allocation"][0]["supplier_name"] == "Northwind Supplies"
+
+
+def test_confirmed_inbound_due_within_lead_time_reduces_order_to_target():
+    base = {
+        "product": "A", "daily_mean": 5, "daily_variance": 7,
+        "unit_cost": 2, "selling_price": 10, "lead_time": 3,
+        "on_hand": 2, "target_service_level": 0.95,
+    }
+    no_pipeline = optimise_portfolio([{**base, "inbound_units": 0}], opening_cash=0)["allocation"][0]
+    eligible = optimise_portfolio([{
+        **base, "inbound_units": 8, "inbound_due_days": 2
+    }], opening_cash=0)["allocation"][0]
+    assert eligible["eligible_inbound_units"] == 8
+    assert eligible["available_inventory_for_replenishment"] == 10
+    assert eligible["order_quantity_to_target_service_level"] == max(
+        0, no_pipeline["order_quantity_to_target_service_level"] - 8
+    )
+    assert eligible["estimated_lead_time_stockout_probability"] < no_pipeline["estimated_lead_time_stockout_probability"]
+
+
+def test_inbound_due_after_baseline_lead_time_is_not_counted():
+    product = {
+        "product": "A", "daily_mean": 5, "daily_variance": 7,
+        "unit_cost": 2, "selling_price": 10, "lead_time": 3,
+        "on_hand": 2, "inbound_units": 8, "inbound_due_days": 4,
+    }
+    result = optimise_portfolio([product], opening_cash=0)["allocation"][0]
+    assert result["eligible_inbound_units"] == 0
+    assert result["available_inventory_for_replenishment"] == 2
+
+
+def test_inbound_pipeline_inputs_are_validated():
+    with pytest.raises(ValueError):
+        optimise_portfolio([{"product": "A", "unit_cost": 2,
+                             "inbound_units": -1}], opening_cash=10)
+    with pytest.raises(ValueError):
+        optimise_portfolio([{"product": "A", "unit_cost": 2,
+                             "inbound_due_days": 1.5}], opening_cash=10)
+
+
+def test_portfolio_api_accepts_inbound_pipeline_and_preserves_supplier_for_po_workbench():
+    import json
+    from datetime import date, timedelta
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    rows = ["date,sku,quantity"]
+    start = date(2026, 1, 1)
+    for day in range(14):
+        rows.append(f"{start + timedelta(days=day)},SKU-1,{day % 4 + 1}")
+    assumptions = [{
+        "product": "SKU-1", "supplier_name": "Northwind Supplies",
+        "unit_cost": 2, "selling_price": 10, "on_hand": 2,
+        "inbound_units": 6, "inbound_due_days": 2, "lead_time": 3,
+        "supplier_reliability": 0.95, "delay_days": 2,
+        "moq": 1, "capacity": 100, "target_service_level": 0.95,
+    }]
+    response = TestClient(app).post(
+        "/api/portfolio-optimise",
+        files={"file": ("sales.csv", "\n".join(rows), "text/csv")},
+        data={
+            "date_column": "date", "product_column": "sku",
+            "quantity_column": "quantity", "opening_cash": "0",
+            "assumptions_json": json.dumps(assumptions),
+        },
+    )
+    assert response.status_code == 200, response.text
+    row = response.json()["allocation"][0]
+    assert row["supplier_name"] == "Northwind Supplies"
+    assert row["eligible_inbound_units"] == 6
+    assert row["available_inventory_for_replenishment"] == 8
+    assert "does not simulate demand timing" in response.json()["inventory_pipeline_note"]
