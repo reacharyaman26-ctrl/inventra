@@ -1411,6 +1411,8 @@ def research_package(ledger_json: str = Form(...)):
     }
     manifest = {
         "package_format": "INVENTRA-research-package-v1",
+        "source_commit": os.getenv("VERCEL_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "not-available",
+        "source_ref": os.getenv("VERCEL_GIT_COMMIT_REF") or os.getenv("GIT_BRANCH") or "not-available",
         "experiment_count": len(ledger),
         "replication_row_count": len(replication_rows),
         "paired_policy_difference_row_count": len(paired_rows),
