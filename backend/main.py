@@ -123,7 +123,11 @@ async def analyze(
         for origin in forecast_export["Origin"]
     ]
     forecast_predictions = json.loads(
-        forecast_export[["Date", "Origin", "Method", "Actual", "Forecast", "Training observations"]]
+        forecast_export[[
+            "Date", "Origin", "Method", "Actual", "Forecast",
+            "Lower 80", "Upper 80", "Lower 95", "Upper 95",
+            "Training observations"
+        ]]
         .to_json(orient="records")
     )
     best_method = str(scores[0]["Method"])
