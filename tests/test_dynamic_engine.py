@@ -86,7 +86,7 @@ def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
         opening_inventory=0, unit_cost=2, selling_price=5,
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
-        information_cost=1, recovery_rate=0.75,
+        information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
     )
     rows = result["replication_results"]
     assert len(rows) == 6
@@ -129,7 +129,7 @@ def test_dynamic_sensitivity_endpoint_varies_one_factor_and_returns_paired_effec
         opening_inventory=0, unit_cost=2, selling_price=5,
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
-        information_cost=1, recovery_rate=0.75,
+        information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
     )
     assert result["parameter"] == "information_cost"
     assert [row["parameter_value"] for row in result["results"]] == [0, 2]
@@ -179,7 +179,7 @@ def test_dynamic_sensitivity_exports_replication_level_rows():
         opening_inventory=0, unit_cost=2, selling_price=5,
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
-        information_cost=1, recovery_rate=0.75,
+        information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
     )
     for point in result["results"]:
         rows = point["replication_results"]
@@ -216,7 +216,7 @@ def test_dynamic_model_robustness_returns_paired_rows_for_both_processes():
         opening_inventory=0, unit_cost=2, selling_price=5,
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
-        information_cost=1, recovery_rate=0.75, demand_dispersion=2,
+        information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0, demand_dispersion=2,
     )
     assert [x["demand_process"] for x in result["results"]] == [
         "gamma_poisson", "overdispersed_negative_binomial"
@@ -330,7 +330,7 @@ def test_markov_regime_experiment_returns_paired_policy_rows():
         prior_shape=4, prior_rate=1, sample_days=2,
         information_cost=1, recovery_rate=0.75,
         regime_persistence=0.9, regime_high_multiplier=2.5,
-        initial_high_probability=0.3,
+        initial_high_probability=0.3, minimum_cash_reserve=0,
     )
     rows = result["replication_results"]
     assert len(rows) == 6
