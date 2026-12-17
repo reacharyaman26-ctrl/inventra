@@ -769,3 +769,46 @@ def test_dynamic_simulation_rejects_invalid_integer_and_seed_inputs(field, value
     kwargs = {field: value}
     with pytest.raises(ValueError):
         simulate_dynamic_episode(**kwargs)
+
+
+
+@pytest.mark.parametrize("replications", [float("nan"), float("inf"), 1.5, True, 1])
+def test_policy_comparison_rejects_invalid_replication_counts(replications):
+    from dynamic_engine import compare_information_policies
+    with pytest.raises(ValueError):
+        compare_information_policies(replications=replications, horizon=4)
+
+
+@pytest.mark.parametrize("seed", [-1, 1.5, True])
+def test_policy_comparison_rejects_invalid_seeds(seed):
+    from dynamic_engine import compare_information_policies
+    with pytest.raises(ValueError):
+        compare_information_policies(replications=2, seed=seed, horizon=4)
+
+
+@pytest.mark.parametrize("samples", [float("nan"), float("inf"), 99.5, True, 0])
+def test_paired_bootstrap_rejects_invalid_sample_count_types(samples):
+    from dynamic_engine import paired_bootstrap_effects
+    detail, _ = compare_information_policies(
+        replications=2, seed=29, horizon=5, opening_cash=100,
+        unit_cost=2, selling_price=5, lead_time=1, information_cost=1,
+    )
+    with pytest.raises(ValueError):
+        paired_bootstrap_effects(
+            detail, metrics=["terminal_wealth"], bootstrap_samples=samples
+        )
+
+
+def test_paired_bootstrap_rejects_invalid_metric_specification_and_seed():
+    from dynamic_engine import paired_bootstrap_effects
+    detail, _ = compare_information_policies(
+        replications=2, seed=31, horizon=5, opening_cash=100,
+        unit_cost=2, selling_price=5, lead_time=1, information_cost=1,
+    )
+    for metrics in ("terminal_wealth", ["terminal_wealth", ""], ["terminal_wealth", 1]):
+        with pytest.raises(ValueError):
+            paired_bootstrap_effects(detail, metrics=metrics, bootstrap_samples=100)
+    with pytest.raises(ValueError):
+        paired_bootstrap_effects(
+            detail, metrics=["terminal_wealth"], bootstrap_samples=100, seed=-1
+        )
