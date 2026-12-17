@@ -402,11 +402,14 @@ def test_multi_sku_forecast_study_selects_on_training_data_and_exports_predictio
     assert payload["data_quality"]["excluded_rows"] == 0
     assert len(payload["sku_summary"]) == 3
     assert len(payload["method_summary"]) == 8
-    assert len(payload["forecast_predictions"]) == 3 * 10 * 8
+    assert len(payload["forecast_predictions"]) == 3 * (5 * 8 + 5)
     assert all(row["SKU"] in {"SKU-A", "SKU-B", "SKU-C"} for row in payload["forecast_predictions"])
     assert payload["statistical_comparison"]["available"] is True
     assert len(payload["statistical_comparison"]["pairwise_tests"]) == 28
     assert all("Training observations" in row for row in payload["forecast_predictions"])
+    assert {row["split"] for row in payload["forecast_predictions"]} == {"validation", "holdout"}
+    assert sum(row["split"] == "validation" for row in payload["forecast_predictions"]) == 3 * 5 * 8
+    assert sum(row["split"] == "holdout" for row in payload["forecast_predictions"]) == 3 * 5
     assert "initial 60% training window" in payload["selection_rule"]
 
 
