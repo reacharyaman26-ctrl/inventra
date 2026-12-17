@@ -1,0 +1,48 @@
+import pandas as pd
+import pytest
+from supplier_engine import analyse_supplier_history
+
+
+def sample():
+    return pd.DataFrame({
+        "Vendor": ["A", "A", "A", "B", "B"],
+        "PO Date": ["2026-01-01", "2026-01-10", "2026-01-20", "2026-01-01", "2026-01-05"],
+        "Promised": ["2026-01-04", "2026-01-13", "2026-01-23", "2026-01-03", "2026-01-08"],
+        "Received": ["2026-01-03", "2026-01-15", "2026-01-22", "2026-01-06", "2026-01-07"],
+    })
+
+
+def test_supplier_metrics_and_shrunk_reliability():
+    result = analyse_supplier_history(
+        sample(), supplier_column="Vendor", order_date_column="PO Date",
+        promised_date_column="Promised", received_date_column="Received")
+    rows = {x["supplier"]: x for x in result["suppliers"]}
+    assert rows["A"]["completed_orders"] == 3
+    assert rows["A"]["on_time_orders"] == 2
+    assert rows["A"]["late_orders"] == 1
+    assert rows["A"]["posterior_on_time_reliability"] == pytest.approx((2 + 9) / 13)
+    assert rows["A"]["mean_delay_if_late_days"] == pytest.approx(2)
+    assert rows["B"]["observed_on_time_rate"] == pytest.approx(0.5)
+    assert result["valid_completed_orders"] == 5
+
+
+def test_invalid_or_missing_po_dates_are_excluded():
+    data = sample()
+    data.loc[0, "Received"] = "not a date"
+    result = analyse_supplier_history(
+        data, supplier_column="Vendor", order_date_column="PO Date",
+        promised_date_column="Promised", received_date_column="Received")
+    assert result["excluded_records"] == 1
+    assert result["valid_completed_orders"] == 4
+
+
+def test_rejects_missing_columns_and_empty_valid_data():
+    with pytest.raises(ValueError):
+        analyse_supplier_history(sample(), supplier_column="Missing",
+            order_date_column="PO Date", promised_date_column="Promised",
+            received_date_column="Received")
+    data = sample().assign(Received="bad")
+    with pytest.raises(ValueError):
+        analyse_supplier_history(data, supplier_column="Vendor",
+            order_date_column="PO Date", promised_date_column="Promised",
+            received_date_column="Received")
