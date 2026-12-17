@@ -510,7 +510,7 @@ def test_discount_sensitivity_can_run_under_markov_regime_switching():
             "demand_process": "markov_regime_switching",
             "regime_persistence": "0.95",
             "regime_high_multiplier": "2.0",
-            "initial_high_probability": "0.4",
+            "initial_high_probability": "0.4", "posterior_discount": "0.85",
             "opening_cash": "10000", "opening_inventory": "0",
             "unit_cost": "4", "selling_price": "9", "holding_cost": "0.02",
             "lead_time": "3", "service_level": "0.9",
@@ -523,6 +523,7 @@ def test_discount_sensitivity_can_run_under_markov_regime_switching():
     result = response.json()
     assert result["baseline_configuration"]["demand_process"] == "markov_regime_switching"
     assert result["baseline_configuration"]["regime_persistence"] == 0.95
+    assert result["baseline_configuration"]["posterior_discount"] == 0.85
     assert [row["parameter_value"] for row in result["results"]] == [1.0, 0.8]
     for row in result["results"]:
         assert len(row["replication_results"]) == 6
