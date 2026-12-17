@@ -221,3 +221,34 @@ def test_dynamic_model_robustness_returns_paired_rows_for_both_processes():
             "No paid information", "Information enabled"
         }
         assert len(process["paired_effects"]) >= 1
+
+
+def test_analysis_api_returns_all_forecast_origin_rows_for_export():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    client = TestClient(app)
+    csv = "date,sku,quantity\\n" + "".join(
+        f"2025-01-{day:02d},A,{(day * 7) % 19}\\n"
+        for day in range(1, 31)
+    )
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("sales.csv", csv, "text/csv")},
+        data={
+            "date_column": "date",
+            "product_column": "sku",
+            "quantity_column": "quantity",
+            "selected_product": "A",
+        },
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    rows = payload["forecast_predictions"]
+    assert len(rows) == payload["validation"]["origins"] * 6
+    assert {row["Method"] for row in rows} == {
+        "Historical average", "7-day moving average",
+        "Simple exponential smoothing", "Croston SBA",
+        "TSB", "Holt linear trend",
+    }
+    assert all({"Date", "Origin", "Actual", "Forecast", "Training observations"} <= row.keys() for row in rows)
