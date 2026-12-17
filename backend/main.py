@@ -42,18 +42,36 @@ app.add_middleware(
 )
 
 
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+MAX_EXPANDED_UPLOAD_BYTES = 32 * 1024 * 1024
+MAX_XLSX_MEMBERS = 1000
+
+
 async def read_table(file: UploadFile) -> pd.DataFrame:
     name = (file.filename or "").lower()
     raw = await file.read()
-    if len(raw) > 4 * 1024 * 1024:
+    if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Upload exceeds the 4 MB transfer limit. CSV files are compressed in your browser before upload; if the compressed file is still too large, filter the data or use a smaller export.")
     try:
         if name.endswith(".csv.gz"):
-            return pd.read_csv(io.BytesIO(gzip.decompress(raw)))
+            with gzip.GzipFile(fileobj=io.BytesIO(raw), mode="rb") as compressed:
+                expanded = compressed.read(MAX_EXPANDED_UPLOAD_BYTES + 1)
+            if len(expanded) > MAX_EXPANDED_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Expanded upload exceeds the 32 MB processing limit. Filter the data or use a smaller export.")
+            return pd.read_csv(io.BytesIO(expanded))
         if name.endswith(".csv"):
             return pd.read_csv(io.BytesIO(raw))
-        if name.endswith((".xlsx", ".xls")):
+        if name.endswith(".xlsx"):
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                members = archive.infolist()
+                expanded_size = sum(member.file_size for member in members)
+                if len(members) > MAX_XLSX_MEMBERS or expanded_size > MAX_EXPANDED_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="Expanded Excel workbook exceeds the processing limits.")
             return pd.read_excel(io.BytesIO(raw))
+        if name.endswith(".xls"):
+            return pd.read_excel(io.BytesIO(raw))
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Could not read the uploaded file: {exc}") from exc
     raise HTTPException(status_code=400, detail="Upload a CSV or Excel file.")
