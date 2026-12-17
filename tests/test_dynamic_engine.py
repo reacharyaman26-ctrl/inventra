@@ -751,3 +751,21 @@ def test_paired_bootstrap_rejects_incomplete_replication_pairs():
         paired_bootstrap_effects(
             unexpected, metrics=["terminal_wealth"], bootstrap_samples=100
         )
+
+
+
+@pytest.mark.parametrize("field,value", [
+    ("horizon", float("inf")), ("horizon", float("nan")),
+    ("horizon", 2.5), ("horizon", True),
+    ("lead_time", float("inf")), ("lead_time", -0.5),
+    ("sample_days", float("nan")), ("sample_days", 0),
+    ("opening_inventory", 1.25), ("opening_inventory", True),
+    ("demand_shock_day", float("inf")), ("demand_shock_day", 1.5),
+    ("demand_shock_day", True), ("seed", -1), ("seed", 1.5),
+    ("seed", True),
+])
+def test_dynamic_simulation_rejects_invalid_integer_and_seed_inputs(field, value):
+    from dynamic_engine import simulate_dynamic_episode
+    kwargs = {field: value}
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(**kwargs)
