@@ -127,3 +127,41 @@ def test_portfolio_output_preserves_supplier_name_for_order_drafts():
         "selling_price": 10, "lead_time": 2,
     }], opening_cash=20)
     assert result["allocation"][0]["supplier_name"] == "Northwind Supplies"
+
+
+def test_confirmed_inbound_due_within_lead_time_reduces_order_to_target():
+    base = {
+        "product": "A", "daily_mean": 5, "daily_variance": 7,
+        "unit_cost": 2, "selling_price": 10, "lead_time": 3,
+        "on_hand": 2, "target_service_level": 0.95,
+    }
+    no_pipeline = optimise_portfolio([{**base, "inbound_units": 0}], opening_cash=0)["allocation"][0]
+    eligible = optimise_portfolio([{
+        **base, "inbound_units": 8, "inbound_due_days": 2
+    }], opening_cash=0)["allocation"][0]
+    assert eligible["eligible_inbound_units"] == 8
+    assert eligible["available_inventory_for_replenishment"] == 10
+    assert eligible["order_quantity_to_target_service_level"] == max(
+        0, no_pipeline["order_quantity_to_target_service_level"] - 8
+    )
+    assert eligible["estimated_lead_time_stockout_probability"] < no_pipeline["estimated_lead_time_stockout_probability"]
+
+
+def test_inbound_due_after_baseline_lead_time_is_not_counted():
+    product = {
+        "product": "A", "daily_mean": 5, "daily_variance": 7,
+        "unit_cost": 2, "selling_price": 10, "lead_time": 3,
+        "on_hand": 2, "inbound_units": 8, "inbound_due_days": 4,
+    }
+    result = optimise_portfolio([product], opening_cash=0)["allocation"][0]
+    assert result["eligible_inbound_units"] == 0
+    assert result["available_inventory_for_replenishment"] == 2
+
+
+def test_inbound_pipeline_inputs_are_validated():
+    with pytest.raises(ValueError):
+        optimise_portfolio([{"product": "A", "unit_cost": 2,
+                             "inbound_units": -1}], opening_cash=10)
+    with pytest.raises(ValueError):
+        optimise_portfolio([{"product": "A", "unit_cost": 2,
+                             "inbound_due_days": 1.5}], opening_cash=10)
