@@ -1352,10 +1352,36 @@ def research_package(ledger_json: str = Form(...)):
                     else:
                         collect(child, child_path)
             elif isinstance(value, list):
-                for child in value:
-                    collect(child, path)
+                for child_index, child in enumerate(value):
+                    collect(child, f"{path}[{child_index}]")
 
         collect(item)
+
+    paired_rows = []
+    pair_groups = {}
+    for row in replication_rows:
+        if "replication" not in row or "policy" not in row:
+            continue
+        key = (row["experiment_id"], row["result_path"], row["replication"])
+        pair_groups.setdefault(key, {})[row["policy"]] = row
+    for (experiment_id, result_path, replication), policies in pair_groups.items():
+        enabled = policies.get("Information enabled")
+        control = policies.get("No paid information")
+        if enabled is None or control is None:
+            continue
+        paired = {
+            "experiment_id": experiment_id,
+            "result_path": result_path,
+            "replication": replication,
+        }
+        for metric, value in enabled.items():
+            control_value = control.get(metric)
+            if metric in {"experiment_id", "experiment_kind", "experiment_timestamp",
+                          "result_path", "replication", "policy"}:
+                continue
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and isinstance(control_value, (int, float)) and not isinstance(control_value, bool):
+                paired[f"{metric}_difference_enabled_minus_control"] = value - control_value
+        paired_rows.append(paired)
 
     def make_csv(rows):
         output = io.StringIO(newline="")
@@ -1372,10 +1398,11 @@ def research_package(ledger_json: str = Form(...)):
         "experiment_ledger.json": json.dumps(ledger, indent=2, sort_keys=True, default=str).encode("utf-8"),
         "experiment_index.csv": make_csv(summary_rows),
         "replication_results.csv": make_csv(replication_rows),
+        "paired_policy_differences.csv": make_csv(paired_rows),
         "README.txt": (
             "INVENTRA RESEARCH PACKAGE\\n"
             "========================\\n\\n"
-            "Contents: original browser experiment ledger, experiment index, and all stored replication-level rows.\\n"
+            "Contents: original browser experiment ledger, experiment index, replication-level rows, and paired differences (information enabled minus no paid information).\\n"
             "The package preserves recorded configurations and results; it does not independently validate model assumptions.\\n"
             "Simulated outputs are conditional on the stated simulator and are not observed business outcomes or causal estimates.\\n"
             "Some experiment types may store aggregate results without replication-level rows.\\n"
@@ -1386,6 +1413,7 @@ def research_package(ledger_json: str = Form(...)):
         "package_format": "INVENTRA-research-package-v1",
         "experiment_count": len(ledger),
         "replication_row_count": len(replication_rows),
+        "paired_policy_difference_row_count": len(paired_rows),
         "files": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
                   for name, data in files.items()},
     }
