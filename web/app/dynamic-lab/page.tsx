@@ -99,6 +99,18 @@ export default function DynamicLab() {
     } catch (e: any) { setError(e.message || 'Could not run sensitivity analysis.'); }
     finally { setBusy(false); }
   };
+  const downloadRobustnessReplications = () => {
+    const rows = (robustness?.results || []).flatMap((process: any) =>
+      (process.replication_results || []).map((row: any) => ({ demand_process: process.demand_process, ...row }))
+    );
+    if (!rows.length) return;
+    const columns = Object.keys(rows[0]);
+    const quote = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    const csv = [columns.map(quote).join(','), ...rows.map((row: any) => columns.map(key => quote(row[key])).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'inventra-demand-model-robustness.csv'; a.click(); URL.revokeObjectURL(url);
+  };
   const downloadSensitivityReplications = () => {
     const rows = (sensitivity?.results || []).flatMap((point: any) =>
       (point.replication_results || []).map((row: any) => ({
@@ -229,6 +241,7 @@ export default function DynamicLab() {
         <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.15em', marginBottom: 12 }}>DEMAND-PROCESS ROBUSTNESS RESULTS</div>
         <div style={{ ...panel, overflowX: 'auto' }}>
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>{robustness.interpretation}</p>
+          <button onClick={downloadRobustnessReplications} style={{ margin: '4px 0 12px', background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export paired robustness replications (CSV)</button>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
             <thead><tr>{['Demand process','Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Paired wealth effect'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
             <tbody>{robustness.results.flatMap((process: any) => Object.entries(process.mean_outcomes_by_policy).map(([policy, metrics]: [string, any]) => {
