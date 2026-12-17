@@ -337,3 +337,10 @@ def test_value_of_information_rejects_boolean_priors_and_costs():
     ):
         with pytest.raises(ValueError):
             value_of_information_gamma_poisson(**kwargs)
+
+
+@pytest.mark.parametrize("lead_time,expected", [(0, 1), (1, 1), (2, 2), (7, 7)])
+def test_policy_lead_time_protection_window_matches_arrival_timing(lead_time, expected):
+    from inventra_engine import _lead_protection_days
+
+    assert _lead_protection_days(lead_time) == expected
