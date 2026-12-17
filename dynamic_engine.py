@@ -34,7 +34,7 @@ class DynamicEpisode:
 def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
               selling_price, holding_cost, lead_time, service_level,
               prior_shape, prior_rate, sample_days, information_cost,
-              recovery_rate):
+              recovery_rate, demand_shock_multiplier, demand_shock_day):
     if isinstance(horizon, bool) or int(horizon) != horizon or horizon < 2:
         raise ValueError("Horizon must be a whole number of at least two days.")
     if isinstance(lead_time, bool) or int(lead_time) != lead_time or lead_time < 0:
@@ -54,6 +54,10 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
         raise ValueError("Service level must be in (0,1) and Gamma prior parameters positive.")
     if not 0 <= recovery_rate <= 1:
         raise ValueError("Recovery rate must be between zero and one.")
+    if not np.isfinite(demand_shock_multiplier) or demand_shock_multiplier <= 0:
+        raise ValueError("Demand shock multiplier must be positive and finite.")
+    if demand_shock_day is not None and (isinstance(demand_shock_day, bool) or int(demand_shock_day) != demand_shock_day or demand_shock_day < 0 or demand_shock_day >= horizon):
+        raise ValueError("Demand shock day must be a whole day within the horizon.")
 
 
 def simulate_dynamic_episode(
@@ -63,6 +67,7 @@ def simulate_dynamic_episode(
     prior_shape: float = 4, prior_rate: float = 1,
     sample_days: int = 3, information_cost: float = 5,
     acquire_information: bool = True, recovery_rate: float = 0.75,
+    demand_shock_multiplier: float = 1.0, demand_shock_day: int | None = None,
 ) -> DynamicEpisode:
     """Simulate one episode; all demand and information signals share one latent rate."""
     _validate(
@@ -70,7 +75,8 @@ def simulate_dynamic_episode(
         unit_cost=unit_cost, selling_price=selling_price, holding_cost=holding_cost,
         lead_time=lead_time, service_level=service_level, prior_shape=prior_shape,
         prior_rate=prior_rate, sample_days=sample_days, information_cost=information_cost,
-        recovery_rate=recovery_rate,
+        recovery_rate=recovery_rate, demand_shock_multiplier=demand_shock_multiplier,
+        demand_shock_day=demand_shock_day,
     )
     latent_rng, demand_rng, signal_rng = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3)]
     latent_rate = float(latent_rng.gamma(prior_shape, 1.0 / prior_rate))
@@ -124,7 +130,8 @@ def simulate_dynamic_episode(
                 else:
                     pipeline[arrival_day] = pipeline.get(arrival_day, 0.0) + order
 
-        demand = int(demand_rng.poisson(latent_rate))
+        demand_rate_today = latent_rate * (demand_shock_multiplier if demand_shock_day is not None and day >= demand_shock_day else 1.0)
+        demand = int(demand_rng.poisson(demand_rate_today))
         available = inventory
         sold = min(available, demand)
         lost = demand - sold
