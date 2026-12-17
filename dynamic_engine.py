@@ -29,6 +29,8 @@ class DynamicEpisode:
     information_days: int
     cash_constraint_days: int
     posterior_mean_daily: float
+    high_regime_days: int
+    low_regime_days: int
 
 
 def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
@@ -61,7 +63,7 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
     if demand_shock_day is not None and (isinstance(demand_shock_day, bool) or int(demand_shock_day) != demand_shock_day or demand_shock_day < 0 or demand_shock_day >= horizon):
         raise ValueError("Demand shock day must be a whole day within the horizon.")
     if demand_process not in {"gamma_poisson", "overdispersed_negative_binomial", "markov_regime_switching"}:
-        raise ValueError("Demand process must be gamma_poisson or overdispersed_negative_binomial.")
+        raise ValueError("Demand process must be gamma_poisson, overdispersed_negative_binomial or markov_regime_switching.")
     if not np.isfinite(demand_dispersion) or demand_dispersion <= 0:
         raise ValueError("Demand dispersion must be positive and finite.")
     if not np.isfinite(regime_persistence) or not 0 <= regime_persistence <= 1:
@@ -192,6 +194,8 @@ def simulate_dynamic_episode(
         holding_cost=float(totals["holding"]), information_cost=float(totals["info_cost"]),
         information_days=int(info_days), cash_constraint_days=int(constraint_days),
         posterior_mean_daily=float(shape / rate),
+        high_regime_days=int(regime_days["high"]),
+        low_regime_days=int(regime_days["low"]),
     )
 
 
