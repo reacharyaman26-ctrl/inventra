@@ -367,6 +367,16 @@ def dynamic_experiment(
     return {
         "policy_summary": policy_summary,
         "paired_effects": paired_effects,
+        # Replication-level observations are retained so the analysis can be
+        # independently recomputed instead of relying only on rounded summaries.
+        "replication_results": json.loads(detail.to_json(orient="records")),
+        "reproducibility": {
+            "code_version": os.getenv("VERCEL_GIT_COMMIT_SHA", os.getenv("GIT_COMMIT_SHA", "unknown")),
+            "bootstrap_seed": seed + 991,
+            "bootstrap_samples": 2000,
+            "bootstrap_interval": "percentile 95%",
+            "pairing_unit": "replication",
+        },
         "configuration": {
             "replications": replications, "seed": seed, "horizon_days": horizon,
             "opening_cash": opening_cash, "opening_inventory": opening_inventory,
