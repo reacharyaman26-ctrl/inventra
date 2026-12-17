@@ -36,6 +36,7 @@ class DynamicEpisode:
     fill_rate: float
     procurement_cost: float
     holding_cost: float
+    unpaid_holding_cost: float
     information_cost: float
     information_days: int
     cash_constraint_days: int
@@ -139,7 +140,7 @@ def simulate_dynamic_episode(
     cash, inventory = float(opening_cash), float(opening_inventory)
     pipeline: dict[int, float] = {}
     totals = dict(demand=0.0, sold=0.0, lost=0.0, procurement=0.0,
-                  holding=0.0, info_cost=0.0)
+                  holding=0.0, unpaid_holding=0.0, info_cost=0.0)
     info_days = constraint_days = 0
     protection = _lead_protection_days(lead_time)
     high_regime = bool(regime_rng.random() < initial_high_probability) if demand_process == "markov_regime_switching" else False
@@ -209,7 +210,11 @@ def simulate_dynamic_episode(
         inventory -= sold
         cash += sold * selling_price
         day_holding = inventory * holding_cost
-        cash -= day_holding
+        # Holding expense is accrued in full, but cannot create fictional
+        # negative cash. Any unpaid amount remains a liability in terminal wealth.
+        paid_holding = min(cash, day_holding)
+        cash -= paid_holding
+        totals["unpaid_holding"] += day_holding - paid_holding
 
         totals["demand"] += demand
         totals["sold"] += sold
@@ -223,13 +228,16 @@ def simulate_dynamic_episode(
             rate += 1.0
 
     fill = 100.0 * totals["sold"] / totals["demand"] if totals["demand"] else 100.0
-    wealth = cash + inventory * unit_cost * recovery_rate
+    wealth = (cash + inventory * unit_cost * recovery_rate
+              - totals["unpaid_holding"])
     return DynamicEpisode(
         terminal_wealth=float(wealth), ending_cash=float(cash),
         ending_inventory=float(inventory), total_demand=float(totals["demand"]),
         units_sold=float(totals["sold"]), lost_sales=float(totals["lost"]),
         fill_rate=float(fill), procurement_cost=float(totals["procurement"]),
-        holding_cost=float(totals["holding"]), information_cost=float(totals["info_cost"]),
+        holding_cost=float(totals["holding"]),
+        unpaid_holding_cost=float(totals["unpaid_holding"]),
+        information_cost=float(totals["info_cost"]),
         information_days=int(info_days), cash_constraint_days=int(constraint_days),
         posterior_mean_daily=float(shape / rate),
         high_regime_days=int(regime_days["high"]),
