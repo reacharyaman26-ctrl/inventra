@@ -16,12 +16,12 @@ export function InventoryDecisionDemo(){
     const order=Math.max(0,target-values.onHand);
     const affordable=Math.max(0,Math.floor(values.cash/values.unitCost));
     const funded=Math.min(order,affordable);
-    return {demand,leadDemand,target,order,affordable,funded,spend:funded*values.unitCost,gap:Math.max(0,order-funded)*values.unitCost,cover:values.dailyDemand>0?values.onHand/values.dailyDemand:0};
+    return {demand,leadDemand,target,order,affordable,funded,spend:funded*values.unitCost,gap:Math.max(0,order-funded)*values.unitCost,cover:demand>0?values.onHand/demand:0};
   },[values,stress]);
   const set=(key:keyof typeof initial,value:string)=>{
     const parsed=Number(value);
     const limits:Record<keyof typeof initial,{min:number;max:number}> = {
-      dailyDemand:{min:0,max:500},leadTime:{min:1,max:90},safetyDays:{min:0,max:60},
+      dailyDemand:{min:1,max:500},leadTime:{min:1,max:90},safetyDays:{min:0,max:60},
       onHand:{min:0,max:20000},cash:{min:0,max:1000000},unitCost:{min:0.01,max:100000}
     };
     const safe=Number.isFinite(parsed)?parsed:limits[key].min;
