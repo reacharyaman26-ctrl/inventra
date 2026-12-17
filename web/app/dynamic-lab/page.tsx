@@ -80,7 +80,7 @@ export default function DynamicLab() {
         kind: 'Empirical demand calibration',
         timestamp: new Date().toISOString(),
         configuration: { date_column: calibrationDateColumn, demand_column: calibrationDemandColumn, sku_column: calibrationSkuColumn, sku_value: calibrationSkuValue, train_fraction: 0.8, date_start: json.date_start, date_end: json.date_end },
-        result: { training: json.training, test: json.test, full_series: json.full_series, gamma_poisson_moment_match: json.gamma_poisson_moment_match, invalid_rows_excluded: json.invalid_rows_excluded, negative_rows_excluded: json.negative_rows_excluded },
+        result: { training: json.training, test: json.test, full_series: json.full_series, gamma_poisson_moment_match: json.gamma_poisson_moment_match, invalid_rows_excluded: json.invalid_rows_excluded, negative_rows_excluded: json.negative_rows_excluded, daily_series: json.daily_series },
       }, ...old].slice(0, 20));
     } catch (e: any) { setError(e.message || 'Could not calibrate demand.'); }
     finally { setCalibrationBusy(false); }
