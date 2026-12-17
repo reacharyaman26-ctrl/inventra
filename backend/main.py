@@ -397,6 +397,72 @@ def dynamic_experiment(
 
 
 
+
+@app.post("/api/dynamic-model-robustness")
+def dynamic_model_robustness(
+    replications: int = Form(40),
+    seed: int = Form(900),
+    horizon: int = Form(60),
+    opening_cash: float = Form(10000),
+    opening_inventory: int = Form(0),
+    unit_cost: float = Form(4),
+    selling_price: float = Form(9),
+    holding_cost: float = Form(0.02),
+    lead_time: int = Form(3),
+    service_level: float = Form(0.90),
+    prior_shape: float = Form(4),
+    prior_rate: float = Form(1),
+    sample_days: int = Form(3),
+    information_cost: float = Form(5),
+    recovery_rate: float = Form(0.75),
+    demand_dispersion: float = Form(5),
+) -> dict[str, Any]:
+    """Compare paired information policies under two alternative demand processes."""
+    if replications < 2 or replications > 200 or horizon < 2 or horizon > 365:
+        raise HTTPException(status_code=400, detail="Use 2-200 replications and a 2-365 day horizon.")
+    if not np.isfinite(demand_dispersion) or demand_dispersion <= 0:
+        raise HTTPException(status_code=400, detail="Demand dispersion must be positive and finite.")
+    base = {
+        "horizon": horizon, "opening_cash": opening_cash,
+        "opening_inventory": opening_inventory, "unit_cost": unit_cost,
+        "selling_price": selling_price, "holding_cost": holding_cost,
+        "lead_time": lead_time, "service_level": service_level,
+        "prior_shape": prior_shape, "prior_rate": prior_rate,
+        "sample_days": sample_days, "information_cost": information_cost,
+        "recovery_rate": recovery_rate,
+    }
+    results = []
+    for process in ("gamma_poisson", "overdispersed_negative_binomial"):
+        try:
+            detail, _ = compare_information_policies(
+                replications=replications, seed=seed, demand_process=process,
+                demand_dispersion=demand_dispersion, **base
+            )
+            effects = paired_bootstrap_effects(detail, seed=seed + 991)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"{process} failed: {exc}") from exc
+        results.append({
+            "demand_process": process,
+            "mean_outcomes_by_policy": {
+                str(policy): {
+                    metric: float(group[metric].mean())
+                    for metric in ("terminal_wealth", "fill_rate", "lost_sales", "cash_constraint_days")
+                }
+                for policy, group in detail.groupby("policy", sort=False)
+            },
+            "paired_effects": effects,
+            "replication_results": json.loads(detail.to_json(orient="records")),
+        })
+    return {
+        "baseline_configuration": base,
+        "demand_dispersion": demand_dispersion,
+        "replications_per_policy_per_process": replications,
+        "seed": seed,
+        "results": results,
+        "interpretation": "The overdispersed negative-binomial process adds day-level variance at the same conditional mean. Bayesian updating remains Gamma-Poisson, so this is a deliberate likelihood-misspecification robustness test, not a fitted model comparison.",
+    }
+
+
 @app.post("/api/dynamic-sensitivity")
 def dynamic_sensitivity(
     parameter: str = Form(...),
