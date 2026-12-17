@@ -1312,6 +1312,12 @@ async def portfolio_optimise(
     result["capital_frontier"] = capital_frontier
     result["supplier_sensitivity"] = supplier_sensitivity
     result["supplier_sensitivity_note"] = "Reliability stress scenarios multiply each entered supplier reliability by 1.0, 0.8 and 0.6. They are deterministic assumption shocks, not probability forecasts."
+    result["inventory_pipeline_note"] = (
+        "Eligible inbound units are counted in the inventory position only when their entered due day "
+        "is within the baseline supplier lead time. The model does not simulate demand timing before "
+        "a mid-window receipt, partial receipts, cancellations or quality holds; estimated stockout "
+        "risk may therefore understate exposure when receipts arrive partway through the lead-time window."
+    )
     result["capital_frontier_note"] = "Five budget scenarios; each frontier point uses the same allocation heuristic with a 1,000-unit search cap for comparable runtime."
     result["data_diagnostics"] = diagnostics
     result["supplier_assumptions"] = {
