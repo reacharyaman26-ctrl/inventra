@@ -199,13 +199,14 @@ async def analyze(
             "RMSE": float(np.sqrt(np.mean(holdout_errors ** 2))),
             "Bias (forecast - actual)": float(np.mean(-holdout_errors)),
             "WAPE (%)": float(100 * np.sum(np.abs(holdout_errors)) / max(np.sum(holdout_frame["Actual"]), 1.0)),
+            "MASE": float(np.mean(np.abs(holdout_errors)) / np.mean(np.abs(np.diff(daily.iloc[:training_end].to_numpy(dtype=float))))) if training_end > 1 and np.mean(np.abs(np.diff(daily.iloc[:training_end].to_numpy(dtype=float)))) > 0 else None,
             "80% interval coverage (%)": float(100 * ((holdout_frame.loc[valid80, "Actual"] >= holdout_frame.loc[valid80, "Lower 80"]) & (holdout_frame.loc[valid80, "Actual"] <= holdout_frame.loc[valid80, "Upper 80"])).mean()) if valid80.any() else None,
             "95% interval coverage (%)": float(100 * ((holdout_frame.loc[valid95, "Actual"] >= holdout_frame.loc[valid95, "Lower 95"]) & (holdout_frame.loc[valid95, "Actual"] <= holdout_frame.loc[valid95, "Upper 95"])).mean()) if valid95.any() else None,
             "Interval origins": int(valid80.sum()),
         }
         final_holdout = {
             "available": True,
-            "design": "Chronological 60% training / 20% validation / 20% untouched holdout (minimum five holdout observations).",
+            "design": "Chronological training and validation windows followed by an untouched final holdout; target proportions are 60% / 20% / 20%, with minimum training and holdout windows of 20 and five observations.",
             "training_observations": int(training_end),
             "validation_observations": int(validation_end - training_end),
             "holdout_observations": int(n_observations - validation_end),
