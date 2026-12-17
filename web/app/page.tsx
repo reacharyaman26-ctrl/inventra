@@ -95,7 +95,7 @@ export default function Home(){
  const exportFinalHoldout=()=>{
   const rows=analysis?.final_holdout?.predictions||[];if(!rows.length)return;
   const columns=Object.keys(rows[0]);const quote=(v:any)=>'"'+String(v??'').replaceAll('"','""')+'"';
-  const csv=[columns.map(quote).join(','),...rows.map((row:any)=>columns.map(k=>quote(row[k])).join('\n'))].join('\n');
+  const csv=[columns.map(quote).join(','),...rows.map((row:any)=>columns.map(k=>quote(row[k])).join(','))].join('\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='inventra-final-holdout-predictions.csv';a.click();URL.revokeObjectURL(url);
  };
