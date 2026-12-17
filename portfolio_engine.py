@@ -103,7 +103,9 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             current = orders[sku]
             block = x["moq"] if current == 0 else 1
             if (x["capacity"] - current < block or block > max_units_per_product
-                    or current + block > max_units_per_product or cost * block > cash + 1e-9):
+                    or current + block > max_units_per_product
+                    or sum(orders.values()) + block > max_total_units
+                    or cost * block > cash + 1e-9):
                 continue
             total_value = float(sum(marginal_values(x, current, block)))
             if total_value <= 1e-12:
