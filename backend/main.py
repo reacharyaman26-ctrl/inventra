@@ -1324,6 +1324,7 @@ def research_package(ledger_json: str = Form(...)):
 
     replication_rows = []
     daily_series_rows = []
+    forecast_prediction_rows = []
     summary_rows = []
     for index, item in enumerate(ledger, start=1):
         summary_rows.append({
@@ -1339,8 +1340,8 @@ def research_package(ledger_json: str = Form(...)):
             if isinstance(value, dict):
                 for key, child in value.items():
                     child_path = f"{path}.{key}" if path else key
-                    if key in {"replication_results", "daily_series"} and isinstance(child, list):
-                        destination = replication_rows if key == "replication_results" else daily_series_rows
+                    if key in {"replication_results", "daily_series", "forecast_predictions"} and isinstance(child, list):
+                        destination = {"replication_results": replication_rows, "daily_series": daily_series_rows, "forecast_predictions": forecast_prediction_rows}[key]
                         for row in child:
                             if isinstance(row, dict):
                                 destination.append({
@@ -1401,6 +1402,7 @@ def research_package(ledger_json: str = Form(...)):
         "experiment_index.csv": make_csv(summary_rows),
         "replication_results.csv": make_csv(replication_rows),
         "calibrated_daily_series.csv": make_csv(daily_series_rows),
+        "forecast_predictions.csv": make_csv(forecast_prediction_rows),
         "paired_policy_differences.csv": make_csv(paired_rows),
         "README.txt": (
             "INVENTRA RESEARCH PACKAGE\n"
@@ -1419,6 +1421,7 @@ def research_package(ledger_json: str = Form(...)):
         "experiment_count": len(ledger),
         "replication_row_count": len(replication_rows),
         "daily_series_row_count": len(daily_series_rows),
+        "forecast_prediction_row_count": len(forecast_prediction_rows),
         "paired_policy_difference_row_count": len(paired_rows),
         "files": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
                   for name, data in files.items()},
