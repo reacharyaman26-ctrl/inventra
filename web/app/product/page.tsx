@@ -8,6 +8,7 @@ const modules = [
   ['Portfolio Lab', 'Allocate a shared capital budget across SKUs using estimated marginal contribution, lead-time demand and supplier assumptions.', '/portfolio-lab', 'Open Portfolio Lab'],
   ['Supplier Intelligence', 'Estimate supplier on-time reliability and lead-time distributions from completed purchase-order records.', '/supplier-intelligence', 'Open Supplier Intelligence'],
   ['Dynamic Lab', 'Run paired Monte Carlo experiments, stress tests, sensitivity analysis and alternative demand-process robustness checks.', '/dynamic-lab', 'Open Dynamic Lab'],
+  ['Scenario Laboratory', 'Compare lower-demand, base and demand-shock cases to understand protection-stock requirements and cash-funding gaps.', '/scenario-lab', 'Open Scenario Lab'],
   ['Purchase Order Workbench', 'Create local draft purchase orders by supplier, track workflow status and include eligible inbound inventory in planning.', '/workspace', 'Open workspace'],
   ['Inventory Risk Intelligence', 'Screen SKU-level stockout exposure, days of cover and potential excess positions under stated model assumptions.', '/workspace', 'Open workspace'],
 ];
