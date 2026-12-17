@@ -118,3 +118,12 @@ def test_service_level_domain_is_validated():
     with pytest.raises(ValueError):
         optimise_portfolio([{"product": "A", "unit_cost": 2,
                              "target_service_level": 1.0}], opening_cash=100)
+
+
+def test_portfolio_output_preserves_supplier_name_for_order_drafts():
+    result = optimise_portfolio([{
+        "product": "SKU-1", "supplier_name": "Northwind Supplies",
+        "daily_mean": 4, "daily_variance": 4, "unit_cost": 2,
+        "selling_price": 10, "lead_time": 2,
+    }], opening_cash=20)
+    assert result["allocation"][0]["supplier_name"] == "Northwind Supplies"
