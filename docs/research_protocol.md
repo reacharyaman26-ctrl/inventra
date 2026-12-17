@@ -38,7 +38,7 @@ For the initial UCI case, retain the selected StockCode and the UK / cancellatio
 
 Use expanding-window one-step-ahead evaluation. At each forecast origin, fit or update each method using only observations available before that origin. Compare historical average, seven-day moving average, simple exponential smoothing, Croston SBA, TSB and Holt linear trend.
 
-Report MAE, RMSE, WAPE and MASE where defined. Explain zero-denominator cases. Do not rank methods on a single metric without discussing intermittent zeros and extreme bulk transactions. Preserve the forecast-level export, not just the leaderboard. INVENTRA now returns every method's actual/forecast pair, origin index, date and training-window size through the analysis response, with a CSV export in the Demand workspace. Save this file for replication and residual analysis; the leaderboard alone is not sufficient.
+Report MAE, median absolute error, RMSE, signed forecast bias (forecast minus actual), WAPE and MASE where defined. Positive signed bias indicates systematic over-forecasting; negative bias indicates under-forecasting. Explain zero-denominator cases. Do not rank methods on a single metric without discussing intermittent zeros and extreme bulk transactions. Preserve the forecast-level export, not just the leaderboard. INVENTRA now returns every method's actual/forecast pair, origin index, date and training-window size through the analysis response, with a CSV export in the Demand workspace. Save this file for replication and residual analysis; the leaderboard alone is not sufficient.
 
 ## 5. Dynamic Bayesian experiment
 
