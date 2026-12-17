@@ -86,7 +86,7 @@ def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
         opening_inventory=0, unit_cost=2, selling_price=5,
         holding_cost=0.01, lead_time=1, service_level=0.9,
         prior_shape=4, prior_rate=1, sample_days=2,
-        information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0, posterior_discount=1.0,
+        information_cost=1, recovery_rate=0.75, minimum_cash_reserve=0,
     )
     rows = result["replication_results"]
     assert len(rows) == 6
