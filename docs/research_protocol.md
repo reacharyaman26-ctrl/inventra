@@ -93,7 +93,9 @@ For each run, preserve:
 
 - [ ] Preserve raw data separately from cleaned data.
 - [ ] Save dataset profile and forecast-level CSV exports.
-- [ ] Save the exact parameter configuration and all experiment-ledger JSON exports.
+- [ ] Save the exact parameter configuration, experiment-ledger JSON export and replication-level CSV export.
+- [ ] Verify the exported replication rows contain both policies for every replication ID; preserve the code version, primary seed and bootstrap seed.
+- [ ] Recompute the paired differences from the replication-level file and check they match the reported means before interpreting the bootstrap intervals.
 - [ ] Save the Git commit SHA and application version for every run.
 - [ ] Repeat key runs with a larger replication count and alternative seeds.
 - [ ] Report null, failed and unfavourable runs; do not cherry-pick.
