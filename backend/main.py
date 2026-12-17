@@ -396,6 +396,97 @@ def dynamic_experiment(
     }
 
 
+
+@app.post("/api/dynamic-sensitivity")
+def dynamic_sensitivity(
+    parameter: str = Form(...),
+    values_json: str = Form(...),
+    replications: int = Form(40),
+    seed: int = Form(700),
+    horizon: int = Form(60),
+    opening_cash: float = Form(10000),
+    opening_inventory: int = Form(0),
+    unit_cost: float = Form(4),
+    selling_price: float = Form(9),
+    holding_cost: float = Form(0.02),
+    lead_time: int = Form(3),
+    service_level: float = Form(0.90),
+    prior_shape: float = Form(4),
+    prior_rate: float = Form(1),
+    sample_days: int = Form(3),
+    information_cost: float = Form(5),
+    recovery_rate: float = Form(0.75),
+) -> dict[str, Any]:
+    """One-factor-at-a-time paired sensitivity analysis around a fixed baseline."""
+    allowed = {
+        "opening_cash", "information_cost", "sample_days", "lead_time",
+        "service_level", "prior_shape", "prior_rate", "recovery_rate",
+    }
+    if parameter not in allowed:
+        raise HTTPException(status_code=400, detail=f"Parameter must be one of: {', '.join(sorted(allowed))}.")
+    if replications < 2 or replications > 200 or horizon < 2 or horizon > 365:
+        raise HTTPException(status_code=400, detail="Use 2-200 replications and a 2-365 day horizon.")
+    try:
+        values = json.loads(values_json)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="values_json must be a JSON array of numeric values.") from exc
+    if not isinstance(values, list) or not 2 <= len(values) <= 12:
+        raise HTTPException(status_code=400, detail="Provide between 2 and 12 sensitivity values.")
+    try:
+        numeric_values = [float(value) for value in values]
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="All sensitivity values must be numeric.") from exc
+    if not np.all(np.isfinite(numeric_values)) or len(set(numeric_values)) != len(numeric_values):
+        raise HTTPException(status_code=400, detail="Sensitivity values must be finite and unique.")
+    base = {
+        "horizon": horizon, "opening_cash": opening_cash,
+        "opening_inventory": opening_inventory, "unit_cost": unit_cost,
+        "selling_price": selling_price, "holding_cost": holding_cost,
+        "lead_time": lead_time, "service_level": service_level,
+        "prior_shape": prior_shape, "prior_rate": prior_rate,
+        "sample_days": sample_days, "information_cost": information_cost,
+        "recovery_rate": recovery_rate,
+    }
+    results = []
+    for index, value in enumerate(numeric_values):
+        config = dict(base)
+        config[parameter] = int(value) if parameter in {"sample_days", "lead_time"} else value
+        try:
+            detail, _ = compare_information_policies(
+                replications=replications, seed=seed, **config
+            )
+            effects = paired_bootstrap_effects(detail, seed=seed + 991 + index)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Sensitivity value {value} failed: {exc}") from exc
+        wealth = next(item for item in effects if item["metric"] == "terminal_wealth")
+        fill = next(item for item in effects if item["metric"] == "fill_rate")
+        lost = next(item for item in effects if item["metric"] == "lost_sales")
+        results.append({
+            "parameter_value": value,
+            "mean_terminal_wealth_by_policy": {
+                str(policy): float(group["terminal_wealth"].mean())
+                for policy, group in detail.groupby("policy", sort=False)
+            },
+            "mean_fill_rate_by_policy": {
+                str(policy): float(group["fill_rate"].mean())
+                for policy, group in detail.groupby("policy", sort=False)
+            },
+            "mean_lost_sales_by_policy": {
+                str(policy): float(group["lost_sales"].mean())
+                for policy, group in detail.groupby("policy", sort=False)
+            },
+            "paired_effects": [wealth, fill, lost],
+        })
+    return {
+        "parameter": parameter,
+        "baseline_configuration": base,
+        "replications_per_policy_per_value": replications,
+        "seed": seed,
+        "results": results,
+        "interpretation": "One factor changes at a time; all other baseline inputs are held fixed. Effects are conditional on the simulated model and are not empirical causal estimates.",
+    }
+
+
 @app.post("/api/dynamic-stress-test")
 def dynamic_stress_test(
     replications: int = Form(40),
