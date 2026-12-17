@@ -139,12 +139,9 @@ def test_policy_evaluation_accepts_generator_inputs():
         inventory_recovery=1,
         safety_stock_grid=(x for x in [0, 2]),
     )
-    assert len(table) == 12
-    assert recommendation["selected"]["method"] in {
-        "Historical average",
-        "7-day moving average",
-        "Exponential smoothing",
-    }
+    assert len(table) == 16
+    from advanced_models import FORECAST_METHODS
+    assert recommendation["selected"]["method"] in set(FORECAST_METHODS)
 
 
 def test_fractional_lead_time_is_rejected():
@@ -170,7 +167,7 @@ def test_advanced_forecasts_are_nonnegative_and_available():
     from advanced_models import FORECAST_METHODS, forecast_demand
 
     history = [0, 0, 4, 0, 0, 6, 0, 0, 5, 0, 3, 0]
-    assert len(FORECAST_METHODS) == 6
+    assert len(FORECAST_METHODS) == 8
     for method in FORECAST_METHODS:
         assert forecast_demand(history, method) >= 0
 
