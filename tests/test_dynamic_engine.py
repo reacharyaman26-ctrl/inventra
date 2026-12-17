@@ -94,4 +94,24 @@ def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
     assert {row["replication"] for row in rows} == {0, 1, 2}
     assert result["reproducibility"]["bootstrap_samples"] == 2000
     assert result["reproducibility"]["bootstrap_seed"] == 1114
+    assert result["reproducibility"]["pairing_unit"] == "replication"
     assert len(result["paired_effects"]) >= 1
+
+    # Independently reconstruct the primary paired effect from the exported rows.
+    by_replication = {}
+    for row in rows:
+        by_replication.setdefault(row["replication"], {})[row["policy"]] = row
+        expected_wealth = row["ending_cash"] + 0.75 * 2 * row["ending_inventory"]
+        assert row["terminal_wealth"] == pytest.approx(expected_wealth)
+    paired_differences = [
+        pair["Information enabled"]["terminal_wealth"]
+        - pair["No paid information"]["terminal_wealth"]
+        for pair in by_replication.values()
+    ]
+    reported = next(
+        item for item in result["paired_effects"]
+        if item["metric"] == "terminal_wealth"
+    )
+    assert reported["difference_mean"] == pytest.approx(
+        sum(paired_differences) / len(paired_differences)
+    )
