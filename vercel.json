@@ -9,18 +9,11 @@
       "root": ".",
       "entrypoint": "backend/main.py",
       "framework": "fastapi",
-      "excludeFiles": [
-        "web/**",
-        "tests/**",
-        ".github/**",
-        "docs/**",
-        ".git/**",
-        "node_modules/**",
-        "**/node_modules/**",
-        "**/.next/**",
-        "app.py",
-        "Dockerfile.vercel"
-      ]
+      "functions": {
+        "backend/main.py": {
+          "excludeFiles": "{web/**,tests/**,.github/**,docs/**,.git/**,node_modules/**,**/node_modules/**,**/.next/**,app.py,Dockerfile.vercel}"
+        }
+      }
     }
   },
   "rewrites": [
