@@ -29,7 +29,7 @@ export default function ScenarioLab() {
     const mean = dailyDemand * scenario.multiplier;
     const sigma = mean * volatility / 100;
     const z = service >= 97 ? 1.88 : service >= 95 ? 1.645 : service >= 90 ? 1.282 : service >= 85 ? 1.036 : 0.842;
-    const protectionDays = leadTime + 1;
+    const protectionDays = leadTime;
     const expectedLeadDemand = mean * protectionDays;
     const safetyBuffer = z * sigma * Math.sqrt(protectionDays);
     const targetStock = Math.ceil(expectedLeadDemand + safetyBuffer);
