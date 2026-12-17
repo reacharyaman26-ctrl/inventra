@@ -694,3 +694,40 @@ def test_demand_calibration_rejects_too_short_or_invalid_inputs():
         data={"date_column": "Missing", "demand_column": "Units"},
     )
     assert invalid.status_code == 400
+
+
+
+def test_paired_bootstrap_rejects_invalid_bootstrap_counts_and_duplicate_rows():
+    from dynamic_engine import paired_bootstrap_effects
+    detail, _ = compare_information_policies(
+        replications=3, seed=17, horizon=8, opening_cash=300,
+        unit_cost=2, selling_price=5, lead_time=1, information_cost=1,
+    )
+    for count in (0, 99, -10, 100.5, True):
+        with pytest.raises(ValueError):
+            paired_bootstrap_effects(
+                detail, metrics=["terminal_wealth"], bootstrap_samples=count
+            )
+    duplicated = pd.concat([detail, detail.iloc[[0]]], ignore_index=True)
+    with pytest.raises(ValueError, match="exactly one row"):
+        paired_bootstrap_effects(
+            duplicated, metrics=["terminal_wealth"], bootstrap_samples=100
+        )
+
+
+def test_paired_bootstrap_rejects_missing_and_non_finite_metrics():
+    from dynamic_engine import paired_bootstrap_effects
+    with pytest.raises(ValueError, match="missing required columns"):
+        paired_bootstrap_effects(
+            pd.DataFrame({"replication": [0, 0], "policy": ["Information enabled", "No paid information"]}),
+            metrics=["terminal_wealth"], bootstrap_samples=100,
+        )
+    detail, _ = compare_information_policies(
+        replications=3, seed=19, horizon=8, opening_cash=300,
+        unit_cost=2, selling_price=5, lead_time=1, information_cost=1,
+    )
+    detail.loc[detail.index[0], "terminal_wealth"] = np.inf
+    with pytest.raises(ValueError, match="finite numeric"):
+        paired_bootstrap_effects(
+            detail, metrics=["terminal_wealth"], bootstrap_samples=100
+        )
