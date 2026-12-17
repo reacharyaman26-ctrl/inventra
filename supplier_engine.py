@@ -19,8 +19,11 @@ def analyse_supplier_history(
     missing = [c for c in required if c not in frame.columns]
     if missing:
         raise ValueError(f"Missing selected columns: {missing}")
-    if not 0 < prior_on_time_rate < 1 or prior_strength <= 0:
-        raise ValueError("Prior rate must be between 0 and 1 and prior strength positive.")
+    if (not np.isfinite(prior_on_time_rate)
+            or not 0 < prior_on_time_rate < 1
+            or not np.isfinite(prior_strength)
+            or prior_strength <= 0):
+        raise ValueError("Prior rate must be finite and between 0 and 1; prior strength must be finite and positive.")
 
     data = frame[required].copy()
     data["_supplier"] = data[supplier_column].astype("string").str.strip()

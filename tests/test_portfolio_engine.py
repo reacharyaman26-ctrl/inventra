@@ -199,3 +199,19 @@ def test_portfolio_api_accepts_inbound_pipeline_and_preserves_supplier_for_po_wo
     assert row["eligible_inbound_units"] == 6
     assert row["available_inventory_for_replenishment"] == 8
     assert "does not simulate demand timing" in response.json()["inventory_pipeline_note"]
+
+
+
+def test_portfolio_rejects_invalid_allocation_search_limits_and_boolean_cash():
+    product = {"product": "A", "unit_cost": 2, "daily_mean": 4,
+               "daily_variance": 4, "selling_price": 8}
+    for limit in (0, -1, 1.5, True, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            optimise_portfolio([product], opening_cash=100,
+                               max_units_per_product=limit)
+    for limit in (0, -1, 1.5, True, float("nan"), float("inf"), 5001):
+        with pytest.raises(ValueError):
+            optimise_portfolio([product], opening_cash=100,
+                               max_total_units=limit)
+    with pytest.raises(ValueError):
+        optimise_portfolio([product], opening_cash=True)

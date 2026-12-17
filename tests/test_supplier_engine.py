@@ -46,3 +46,17 @@ def test_rejects_missing_columns_and_empty_valid_data():
         analyse_supplier_history(data, supplier_column="Vendor",
             order_date_column="PO Date", promised_date_column="Promised",
             received_date_column="Received")
+
+
+
+@pytest.mark.parametrize("rate,strength", [
+    (float("nan"), 10), (float("inf"), 10), (0.9, float("nan")),
+    (0.9, float("inf")), (0.9, 0), (1.0, 10), (0.0, 10),
+])
+def test_supplier_prior_rejects_non_finite_or_out_of_domain_values(rate, strength):
+    with pytest.raises(ValueError):
+        analyse_supplier_history(
+            sample(), supplier_column="Vendor", order_date_column="PO Date",
+            promised_date_column="Promised", received_date_column="Received",
+            prior_on_time_rate=rate, prior_strength=strength,
+        )
