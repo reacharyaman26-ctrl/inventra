@@ -56,7 +56,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     contributions = {x["product"]: 0.0 for x in prepared}
     # Greedy ranking is recalculated after every unit because marginal demand
     # coverage falls as stock is added. All products draw from one cash pool.
-    for _ in range(max_units_per_product * len(prepared)):
+    for _ in range(min(max_units_per_product * len(prepared), 50000)):
         best = None
         for x in prepared:
             sku, cost = x["product"], x["unit_cost"]
