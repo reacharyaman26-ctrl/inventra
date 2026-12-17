@@ -231,8 +231,8 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
     from backend.main import app
 
     client = TestClient(app)
-    csv = "date,sku,quantity\\n" + "".join(
-        f"2025-01-{day:02d},A,{(day * 7) % 19}\\n"
+    csv = "date,sku,quantity\n" + "".join(
+        f"2025-01-{day:02d},A,{(day * 7) % 19}\n"
         for day in range(1, 31)
     )
     response = client.post(
