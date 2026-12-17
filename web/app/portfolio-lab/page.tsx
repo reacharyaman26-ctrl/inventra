@@ -51,9 +51,9 @@ export default function PortfolioLab(){
  };
  const exportCsv=()=>{
   if(!result?.allocation)return;
-  const rows=result.allocation;const headers=Object.keys(rows[0]||{});
+  const rows=riskRows;const headers=Object.keys(rows[0]||{});
   const csv=[headers.join(','),...rows.map((row:any)=>headers.map(h=>JSON.stringify(row[h]??'')).join(','))].join('\n');
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='inventra-portfolio-allocation.csv';a.click();URL.revokeObjectURL(url);
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='inventra-inventory-risk-report.csv';a.click();URL.revokeObjectURL(url);
  };
  return <div className="inventra-app"><div className="inventra-main" style={{maxWidth:1500}}>
   <div className="topbar"><div><div className="topbar-title">INVENTRA / PORTFOLIO LAB / SYSTEM 02</div><div style={{fontSize:10,color:'#617469',marginTop:6}}>Multi-product working-capital allocation</div></div><Link href="/" className="action-btn" style={{textDecoration:'none',display:'inline-flex',alignItems:'center',gap:7}}><ArrowLeft size={13}/> Workspace</Link></div>
