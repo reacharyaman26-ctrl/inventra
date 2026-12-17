@@ -187,3 +187,41 @@ def compare_information_policies(*, replications: int = 100, seed: int = 42, **k
     ]
     summary = detail.groupby("policy")[metrics].agg(["mean", "std"]).round(4)
     return detail, summary
+
+
+
+def paired_bootstrap_effects(detail: pd.DataFrame, *, metrics=None, seed: int = 2026,
+                             bootstrap_samples: int = 2000) -> list[dict]:
+    """Bootstrap paired policy differences (information enabled minus control).
+
+    Resampling is performed over replication IDs, preserving the common-random-
+    number pairing. Percentile intervals describe Monte Carlo uncertainty under
+    the supplied simulation design, not uncertainty about real-world outcomes.
+    """
+    metrics = metrics or [
+        "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
+        "holding_cost", "information_cost", "cash_constraint_days",
+    ]
+    pivoted = detail.pivot(index="replication", columns="policy", values=metrics)
+    enabled_name = "Information enabled"
+    control_name = "No paid information"
+    if enabled_name not in pivoted.columns.get_level_values(1) or control_name not in pivoted.columns.get_level_values(1):
+        raise ValueError("Both paired policies are required for bootstrap effects.")
+    rng = np.random.default_rng(seed)
+    n = len(pivoted)
+    if n < 2:
+        raise ValueError("At least two paired replications are required.")
+    effects = []
+    for metric in metrics:
+        paired = (pivoted[(metric, enabled_name)] - pivoted[(metric, control_name)]).to_numpy(dtype=float)
+        draws = rng.integers(0, n, size=(int(bootstrap_samples), n))
+        boot_means = paired[draws].mean(axis=1)
+        effects.append({
+            "metric": metric,
+            "difference_mean": float(paired.mean()),
+            "ci_95_low": float(np.quantile(boot_means, 0.025)),
+            "ci_95_high": float(np.quantile(boot_means, 0.975)),
+            "replications": int(n),
+            "interpretation": "Information enabled minus no paid information",
+        })
+    return effects
