@@ -530,6 +530,11 @@ def test_discount_sensitivity_can_run_under_markov_regime_switching():
         assert {item["policy"] for item in row["replication_results"]} == {
             "Information enabled", "No paid information"
         }
+        paired = {}
+        for item in row["replication_results"]:
+            paired.setdefault(item["replication"], []).append(item)
+        assert all(len(pair) == 2 for pair in paired.values())
+        assert all(pair[0]["total_demand"] == pair[1]["total_demand"] for pair in paired.values())
 
 
 def test_dynamic_sensitivity_rejects_unknown_demand_process():
