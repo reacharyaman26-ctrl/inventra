@@ -1,4 +1,5 @@
 import pytest
+import pandas as pd
 
 from dynamic_engine import compare_information_policies, simulate_dynamic_episode
 
@@ -270,3 +271,54 @@ def test_rolling_origin_metrics_include_bias_and_median_absolute_error():
     expected_bias = (method_rows["Forecast"] - method_rows["Actual"]).mean()
     assert row["Bias (forecast - actual)"] == pytest.approx(expected_bias)
     assert row["Median AE"] >= 0
+
+
+def test_markov_regime_switching_is_reproducible_and_changes_demand_environment():
+    regime_a = simulate_dynamic_episode(
+        seed=510, horizon=90, opening_cash=10000, unit_cost=2,
+        selling_price=5, lead_time=1, acquire_information=False,
+        demand_process="markov_regime_switching",
+        regime_persistence=1.0, regime_high_multiplier=3.0,
+        initial_high_probability=1.0,
+    )
+    regime_b = simulate_dynamic_episode(
+        seed=510, horizon=90, opening_cash=10000, unit_cost=2,
+        selling_price=5, lead_time=1, acquire_information=False,
+        demand_process="markov_regime_switching",
+        regime_persistence=1.0, regime_high_multiplier=3.0,
+        initial_high_probability=1.0,
+    )
+    stationary = simulate_dynamic_episode(
+        seed=510, horizon=90, opening_cash=10000, unit_cost=2,
+        selling_price=5, lead_time=1, acquire_information=False,
+        demand_process="gamma_poisson",
+    )
+    assert regime_a == regime_b
+    assert regime_a.total_demand > stationary.total_demand
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(regime_persistence=1.1)
+    with pytest.raises(ValueError):
+        simulate_dynamic_episode(regime_high_multiplier=1.0)
+
+
+def test_markov_regime_experiment_returns_paired_policy_rows():
+    from backend.main import dynamic_regime_experiment
+
+    result = dynamic_regime_experiment(
+        replications=3, seed=45, horizon=12, opening_cash=1000,
+        opening_inventory=0, unit_cost=2, selling_price=5,
+        holding_cost=0.01, lead_time=1, service_level=0.9,
+        prior_shape=4, prior_rate=1, sample_days=2,
+        information_cost=1, recovery_rate=0.75,
+        regime_persistence=0.9, regime_high_multiplier=2.5,
+        initial_high_probability=0.3,
+    )
+    rows = result["replication_results"]
+    assert len(rows) == 6
+    assert {row["policy"] for row in rows} == {
+        "No paid information", "Information enabled"
+    }
+    assert {row["replication"] for row in rows} == {0, 1, 2}
+    assert (pd.DataFrame(rows).groupby("replication")["total_demand"].nunique() == 1).all()
+    wealth = next(x for x in result["paired_effects"] if x["metric"] == "terminal_wealth")
+    assert wealth["replications"] == 3
