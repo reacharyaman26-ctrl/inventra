@@ -65,7 +65,7 @@ After sales and holding cost:
 \[
 C_{t+1}=C_t^++pS_t-hI_{t+1}.
 \]
-The order constraint is \(cq_t\le C_t-ku_t\), and orders arriving after the final period are prohibited.
+The order constraint is \(cq_t\le C_t-ku_t\), and orders arriving after the final period are prohibited. Holding charges are deducted even if they exceed remaining cash; negative cash therefore represents an implicit unpaid operating liability/overdraft. The model imposes no interest or borrowing limit on that liability, while procurement and information purchases remain restricted to non-negative available cash. This asymmetric financing assumption is a limitation and must be stress-tested before interpreting liquidity results.
 
 ## 5. Objective
 
@@ -99,7 +99,7 @@ Use paired random seeds for the information-enabled and information-disabled pol
 6. Lost sales rather than backorders
 7. No supplier minimums, capacity limits, or credit terms
 
-The next research extension should compare this stationary baseline with regime-switching or time-varying demand and assess robustness under misspecified priors.
+The simulator now also supports an overdispersed negative-binomial daily demand process. It retains the same Gamma-distributed latent mean but adds conditional day-to-day variation using a negative-binomial distribution with user-specified dispersion. The information policy continues to use Gamma-Poisson updating in this alternative environment, deliberately creating likelihood misspecification. This is a robustness stress test, not a claim that the negative-binomial process is empirically superior. The next research extension should compare this stationary baseline with regime-switching or time-varying demand and assess robustness under misspecified priors.
 
 
 ## 9. Regime-shift robustness extension
