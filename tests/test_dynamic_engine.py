@@ -592,6 +592,8 @@ def test_research_package_contains_ledger_replications_and_integrity_manifest():
             "manifest.json", "README.txt",
         }.issubset(names)
         manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["package_format"] == "INVENTRA-research-package-v1"
+        assert "source_commit" in manifest and "source_ref" in manifest
         assert manifest["experiment_count"] == 2
         assert manifest["replication_row_count"] == 3
         assert manifest["paired_policy_difference_row_count"] == 2
