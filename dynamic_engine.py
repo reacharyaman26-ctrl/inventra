@@ -55,8 +55,9 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
     vals = [opening_cash, unit_cost, selling_price, holding_cost, service_level,
             prior_shape, prior_rate, information_cost, recovery_rate,
             minimum_cash_reserve]
-    if isinstance(opening_cash, (bool, np.bool_)) or not np.all(np.isfinite(vals)):
-        raise ValueError("All financial and distribution inputs must be finite numeric values.")
+    if (any(isinstance(value, (bool, np.bool_)) for value in vals)
+            or not np.all(np.isfinite(vals))):
+        raise ValueError("All financial and distribution inputs must be finite numeric values, not booleans.")
     if opening_cash < 0 or opening_inventory < 0 or unit_cost <= 0 or minimum_cash_reserve < 0:
         raise ValueError("Cash, inventory and minimum cash reserve must be non-negative; unit cost must be positive.")
     if selling_price <= 0 or holding_cost < 0 or information_cost < 0:
@@ -65,7 +66,7 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
         raise ValueError("Service level must be in (0,1) and Gamma prior parameters positive.")
     if not 0 <= recovery_rate <= 1:
         raise ValueError("Recovery rate must be between zero and one.")
-    if not np.isfinite(demand_shock_multiplier) or demand_shock_multiplier <= 0:
+    if isinstance(demand_shock_multiplier, (bool, np.bool_)) or not np.isfinite(demand_shock_multiplier) or demand_shock_multiplier <= 0:
         raise ValueError("Demand shock multiplier must be positive and finite.")
     if demand_shock_day is not None and (
             isinstance(demand_shock_day, (bool, np.bool_))
@@ -76,15 +77,15 @@ def _validate(*, horizon, opening_cash, opening_inventory, unit_cost,
         raise ValueError("Demand shock day must be a finite whole day within the horizon.")
     if demand_process not in {"gamma_poisson", "overdispersed_negative_binomial", "markov_regime_switching"}:
         raise ValueError("Demand process must be gamma_poisson, overdispersed_negative_binomial or markov_regime_switching.")
-    if not np.isfinite(demand_dispersion) or demand_dispersion <= 0:
+    if isinstance(demand_dispersion, (bool, np.bool_)) or not np.isfinite(demand_dispersion) or demand_dispersion <= 0:
         raise ValueError("Demand dispersion must be positive and finite.")
-    if not np.isfinite(regime_persistence) or not 0 <= regime_persistence <= 1:
+    if isinstance(regime_persistence, (bool, np.bool_)) or not np.isfinite(regime_persistence) or not 0 <= regime_persistence <= 1:
         raise ValueError("Regime persistence must be between zero and one.")
-    if not np.isfinite(regime_high_multiplier) or regime_high_multiplier <= 1:
+    if isinstance(regime_high_multiplier, (bool, np.bool_)) or not np.isfinite(regime_high_multiplier) or regime_high_multiplier <= 1:
         raise ValueError("High-regime multiplier must be greater than one.")
-    if not np.isfinite(initial_high_probability) or not 0 <= initial_high_probability <= 1:
+    if isinstance(initial_high_probability, (bool, np.bool_)) or not np.isfinite(initial_high_probability) or not 0 <= initial_high_probability <= 1:
         raise ValueError("Initial high-regime probability must be between zero and one.")
-    if not np.isfinite(posterior_discount) or not 0 < posterior_discount <= 1:
+    if isinstance(posterior_discount, (bool, np.bool_)) or not np.isfinite(posterior_discount) or not 0 < posterior_discount <= 1:
         raise ValueError("Posterior discount must be in (0, 1].")
 
 
@@ -265,10 +266,13 @@ def paired_bootstrap_effects(detail: pd.DataFrame, *, metrics=None, seed: int = 
     number pairing. Percentile intervals describe Monte Carlo uncertainty under
     the supplied simulation design, not uncertainty about real-world outcomes.
     """
-    metrics = metrics or [
-        "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
-        "holding_cost", "information_cost", "cash_constraint_days",
-    ]
+    if metrics is None:
+        metrics = [
+            "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
+            "holding_cost", "information_cost", "cash_constraint_days",
+        ]
+    if not isinstance(detail, pd.DataFrame):
+        raise ValueError("Paired results must be supplied as a pandas DataFrame.")
     if (isinstance(bootstrap_samples, (bool, np.bool_))
             or not np.isfinite(bootstrap_samples)
             or int(bootstrap_samples) != bootstrap_samples
