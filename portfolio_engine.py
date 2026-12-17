@@ -56,7 +56,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
     contributions = {x["product"]: 0.0 for x in prepared}
     # Greedy ranking is recalculated after every unit because marginal demand
     # coverage falls as stock is added. All products draw from one cash pool.
-    for _ in range(min(max_units_per_product * len(prepared), 50000)):
+    for _ in range(min(max_units_per_product * len(prepared), 5000)):
         best = None
         for x in prepared:
             sku, cost = x["product"], x["unit_cost"]
@@ -91,7 +91,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "ending_inventory_position": position,
             "cash_allocated": float(orders[sku] * x["unit_cost"]),
             "expected_marginal_contribution": float(contributions[sku]),
-            "estimated_lead_time_stockout_probability": _survival(x["dist"], int(np.floor(position))),
+            "estimated_lead_time_stockout_probability": _survival(x["dist"], int(np.floor(position)) + 1),
             "unit_cost": x["unit_cost"], "selling_price": x["selling_price"],
             "lead_time_days": int(x["lead_time"])})
     return {
@@ -106,4 +106,5 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "Historical sales are a demand proxy and do not reveal censored demand during stockouts.",
             "Lead-time demand assumes independent daily increments and stable fitted mean and variance.",
             "Costs, prices, opening stock and lead times are user-supplied assumptions.",
-            "Expected contribution is modelled, not observed profit or guaranteed savings."]}
+            "Expected contribution is modelled, not observed profit or guaranteed savings.",
+            "Allocation search is capped at 5,000 incremental units per run."]}
