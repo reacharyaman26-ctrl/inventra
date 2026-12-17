@@ -10,7 +10,7 @@ const defaults = {
   replications: 30, horizon: 45, opening_cash: 10000, opening_inventory: 0,
   unit_cost: 4, selling_price: 9, holding_cost: 0.02, lead_time: 3,
   service_level: 0.9, prior_shape: 4, prior_rate: 1, sample_days: 3,
-  information_cost: 5, recovery_rate: 0.75,
+  information_cost: 5, recovery_rate: 0.75, minimum_cash_reserve: 0,
 };
 const labels: Record<string, string> = {
   replications: 'Monte Carlo replications', horizon: 'Planning horizon (days)',
@@ -20,6 +20,7 @@ const labels: Record<string, string> = {
   service_level: 'Target service level (0 to 1)', prior_shape: 'Gamma prior shape',
   prior_rate: 'Gamma prior rate', sample_days: 'Information sample days',
   information_cost: 'Information sample cost (₹)', recovery_rate: 'Terminal inventory recovery (0 to 1)',
+  minimum_cash_reserve: 'Minimum liquidity reserve (₹)',
 };
 const fmt = (v: number) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(v);
 
@@ -221,7 +222,7 @@ export default function DynamicLab() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
             <label style={{ color: '#91a196', fontSize: 10 }}>PARAMETER
               <select value={sensitivityParameter} onChange={e => setSensitivityParameter(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6, background: '#09110c', color: '#edf4ec', border: '1px solid #314337', borderRadius: 8, padding: 10 }}>
-                <option value="opening_cash">Opening cash</option><option value="information_cost">Information cost</option><option value="sample_days">Information sample days</option><option value="lead_time">Supplier lead time</option><option value="service_level">Target service level</option><option value="prior_shape">Gamma prior shape</option><option value="prior_rate">Gamma prior rate</option><option value="recovery_rate">Inventory recovery rate</option>
+                <option value="opening_cash">Opening cash</option><option value="information_cost">Information cost</option><option value="sample_days">Information sample days</option><option value="lead_time">Supplier lead time</option><option value="service_level">Target service level</option><option value="prior_shape">Gamma prior shape</option><option value="prior_rate">Gamma prior rate</option><option value="recovery_rate">Inventory recovery rate</option><option value="minimum_cash_reserve">Minimum liquidity reserve</option>
               </select>
             </label>
             <label style={{ color: '#91a196', fontSize: 10 }}>TEST VALUES (JSON ARRAY)
