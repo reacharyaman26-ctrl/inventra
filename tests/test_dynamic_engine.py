@@ -248,6 +248,11 @@ def test_analysis_api_returns_all_forecast_origin_rows_for_export():
     )
     assert response.status_code == 200, response.text
     payload = response.json()
+    pattern = payload["demand_pattern"]
+    assert pattern["classification"] in {"smooth", "intermittent", "erratic", "lumpy", "insufficient non-zero observations"}
+    assert pattern["positive_observations"] > 0
+    assert pattern["average_demand_interval"] >= 1
+    assert pattern["positive_demand_cv_squared"] is not None
     rows = payload["forecast_predictions"]
     assert len(rows) == payload["validation"]["origins"] * 6
     assert {row["Method"] for row in rows} == {
