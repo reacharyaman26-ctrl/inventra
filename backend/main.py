@@ -114,6 +114,22 @@ async def analyze(
     daily = daily.reindex(calendar, fill_value=0.0).astype(float)
     if len(daily) < 25:
         raise HTTPException(status_code=400, detail="At least 25 calendar observations are required for model validation.")
+    nonzero_demand = daily[daily > 0]
+    adi = float(len(daily) / len(nonzero_demand)) if len(nonzero_demand) else None
+    positive_cv2 = (
+        float((nonzero_demand.std(ddof=1) / nonzero_demand.mean()) ** 2)
+        if len(nonzero_demand) >= 2 and nonzero_demand.mean() > 0 else None
+    )
+    if adi is None or positive_cv2 is None:
+        demand_class = "insufficient non-zero observations"
+    elif adi < 1.32 and positive_cv2 < 0.49:
+        demand_class = "smooth"
+    elif adi >= 1.32 and positive_cv2 < 0.49:
+        demand_class = "intermittent"
+    elif adi < 1.32 and positive_cv2 >= 0.49:
+        demand_class = "erratic"
+    else:
+        demand_class = "lumpy"
     initial_window = max(20, min(int(len(daily) * 0.6), len(daily) - 5))
     scores, predictions = rolling_origin_backtest(daily.to_numpy(), initial_window=initial_window, step=1)
     scores = json.loads(scores.to_json(orient="records"))
@@ -146,6 +162,13 @@ async def analyze(
     latest_forecasts = {method: forecast_demand(daily.to_numpy(), method) for method in FORECAST_METHODS}
     return {
         "product": str(selected_product),
+        "demand_pattern": {
+            "classification": demand_class,
+            "average_demand_interval": adi,
+            "positive_demand_cv_squared": positive_cv2,
+            "positive_observations": int(len(nonzero_demand)),
+            "classification_method": "ADI/CV² thresholds: 1.32 and 0.49",
+        },
         "metrics": {
             "observations": int(len(daily)),
             "units": float(daily.sum()),
