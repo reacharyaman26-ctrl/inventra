@@ -29,7 +29,9 @@ where C is cash, I is on-hand inventory, \(\mathcal P_t\) is the outstanding-ord
 
 Actions are:
 - \(u_t\in\{0,1\}\): whether to acquire a sample of \(m\) demand observations at information cost k
-- \(q_t\in\mathbb Z_{\geq0}\): replenishment quantity, subject to \(cq_t\leq C_t-ku_t\)
+- \(q_t\in\mathbb Z_{\geq0}\): replenishment quantity, subject to \(cq_t\leq C_t-ku_t-R_{\min}\)
+
+The minimum liquidity reserve \(R_{\min}\) is an exogenous user-specified cash floor, not an optimised action. Information acquisition is permitted only when \(C_t-k\geq R_{\min}\), and procurement is funded only from cash above the reserve. The reserve is varied in one-factor sensitivity experiments to quantify the inventory/information/liquidity trade-off; the current model does not solve for an optimal reserve level.
 
 Conditional on the latent rate, daily demand is Poisson:
 \[
@@ -65,7 +67,7 @@ After sales and holding cost:
 \[
 C_{t+1}=C_t^++pS_t-hI_{t+1}.
 \]
-The order constraint is \(cq_t\le C_t-ku_t\), and orders arriving after the final period are prohibited. Holding charges are deducted even if they exceed remaining cash; negative cash therefore represents an implicit unpaid operating liability/overdraft. The model imposes no interest or borrowing limit on that liability, while procurement and information purchases remain restricted to non-negative available cash. This asymmetric financing assumption is a limitation and must be stress-tested before interpreting liquidity results.
+The order constraint is (cq_tle C_t-ku_t-R_{min}), and orders arriving after the final period are prohibited. Holding charges are deducted even if they exceed remaining cash; negative cash therefore represents an implicit unpaid operating liability/overdraft. The model imposes no interest or borrowing limit on that liability, while procurement and information purchases remain restricted to non-negative available cash. This asymmetric financing assumption is a limitation and must be stress-tested before interpreting liquidity results.
 
 ## 5. Objective
 
