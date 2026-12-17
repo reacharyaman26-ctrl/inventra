@@ -607,7 +607,7 @@ async def analyze_multiple(
         prediction_frame[prediction_columns].to_json(orient="records")
     )
     return {
-        "selection_rule": "Top SKUs by units in their own initial 60% training window. Methods are ranked on a chronological validation window, then the selected method is tested on a final holdout of at least five observations where available.",
+        "selection_rule": "Top SKUs by units in an initial training window targeted at 60% (minimum 20 observations, while leaving at least five validation origins). Methods are ranked on a chronological validation window, then the selected method is tested on a final holdout of at least five observations where available.",
         "data_quality": {
             "input_rows": input_rows,
             "valid_rows": valid_rows,
@@ -632,6 +632,8 @@ async def analyze_multiple(
         "limitations": [
             "Cross-SKU metrics are descriptive and SKU demand scales differ; use within-SKU ranks alongside absolute errors.",
             "SKU selection uses only each SKU's initial training window, but eligibility requires at least 25 observations over its full available series.",
+            "The training window targets 60% but enforces a 20-observation minimum and at least five validation origins; actual proportions therefore differ for short series.",
+            "A final holdout is computed only when at least five observations remain after validation; shorter tails are not reported as a holdout.",
             "Each SKU is evaluated on its own date range and validation-origin count; these are not a common calendar holdout.",
             "Sales are observed transactions, not verified unconstrained demand or inventory availability.",
         ],
