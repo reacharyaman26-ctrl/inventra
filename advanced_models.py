@@ -97,6 +97,24 @@ def rolling_origin_backtest(series, *, initial_window: int = 30, step: int = 1) 
                 "Training observations": origin,
             })
     predictions = pd.DataFrame(rows)
+    # Prequential residual intervals use only forecast errors from earlier origins.
+    # A minimum calibration history avoids presenting unstable bands as precise.
+    for method, indices in predictions.groupby("Method", sort=False).groups.items():
+        ordered = sorted(indices, key=lambda idx: predictions.at[idx, "Origin"])
+        prior_errors: list[float] = []
+        for idx in ordered:
+            forecast = float(predictions.at[idx, "Forecast"])
+            if len(prior_errors) >= 5:
+                lower80, upper80 = np.quantile(prior_errors, [0.10, 0.90])
+                lower95, upper95 = np.quantile(prior_errors, [0.025, 0.975])
+                predictions.at[idx, "Lower 80"] = max(0.0, forecast + float(lower80))
+                predictions.at[idx, "Upper 80"] = max(0.0, forecast + float(upper80))
+                predictions.at[idx, "Lower 95"] = max(0.0, forecast + float(lower95))
+                predictions.at[idx, "Upper 95"] = max(0.0, forecast + float(upper95))
+            else:
+                for column in ("Lower 80", "Upper 80", "Lower 95", "Upper 95"):
+                    predictions.at[idx, column] = np.nan
+            prior_errors.append(float(predictions.at[idx, "Actual"]) - forecast)
     scores = []
     for method, frame in predictions.groupby("Method", sort=False):
         errors = frame["Actual"].to_numpy() - frame["Forecast"].to_numpy()
@@ -110,6 +128,10 @@ def rolling_origin_backtest(series, *, initial_window: int = 30, step: int = 1) 
             "Bias (forecast - actual)": float(np.mean(frame["Forecast"].to_numpy() - frame["Actual"].to_numpy())),
             "WAPE (%)": float(100 * np.sum(np.abs(errors)) / max(np.sum(np.abs(frame["Actual"])), 1.0)),
             "MASE": float(np.mean(np.abs(errors)) / scale) if scale > 0 else np.nan,
+            "80% interval coverage (%)": float(100 * ((frame["Actual"] >= frame["Lower 80"]) & (frame["Actual"] <= frame["Upper 80"])).dropna().mean()) if frame["Lower 80"].notna().any() else np.nan,
+            "95% interval coverage (%)": float(100 * ((frame["Actual"] >= frame["Lower 95"]) & (frame["Actual"] <= frame["Upper 95"])).dropna().mean()) if frame["Lower 95"].notna().any() else np.nan,
+            "Interval origins": int(frame["Lower 80"].notna().sum()),
+            "Mean 80% interval width": float((frame.loc[frame["Lower 80"].notna(), "Upper 80"] - frame.loc[frame["Lower 80"].notna(), "Lower 80"]).mean()) if frame["Lower 80"].notna().any() else np.nan,
         })
     return pd.DataFrame(scores).sort_values("MAE").reset_index(drop=True), predictions
 
