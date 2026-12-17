@@ -846,3 +846,14 @@ def test_lead_time_protection_window_matches_arrival_timing(lead_time, expected)
     from dynamic_engine import _lead_protection_days
 
     assert _lead_protection_days(lead_time) == expected
+
+
+def test_dynamic_episode_does_not_buy_information_when_no_order_can_arrive():
+    result = simulate_dynamic_episode(
+        seed=17, horizon=10, opening_cash=1000, opening_inventory=0,
+        unit_cost=2, selling_price=8, lead_time=10, information_cost=1,
+        acquire_information=True,
+    )
+    assert result.information_days == 0
+    assert result.information_cost == 0
+    assert result.procurement_cost == 0
