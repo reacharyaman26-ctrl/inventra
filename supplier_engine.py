@@ -16,10 +16,16 @@ def analyse_supplier_history(
     prior. It is a descriptive estimate, not a guarantee of future delivery.
     """
     required = [supplier_column, order_date_column, promised_date_column, received_date_column]
+    if any(not isinstance(column, str) or not column.strip() for column in required):
+        raise ValueError("Choose non-empty column names for supplier and all three dates.")
+    if len(set(required)) != len(required):
+        raise ValueError("Supplier, order, promised and received fields must use distinct columns.")
     missing = [c for c in required if c not in frame.columns]
     if missing:
         raise ValueError(f"Missing selected columns: {missing}")
-    if (not np.isfinite(prior_on_time_rate)
+    if (isinstance(prior_on_time_rate, (bool, np.bool_))
+            or isinstance(prior_strength, (bool, np.bool_))
+            or not np.isfinite(prior_on_time_rate)
             or not 0 < prior_on_time_rate < 1
             or not np.isfinite(prior_strength)
             or prior_strength <= 0):
