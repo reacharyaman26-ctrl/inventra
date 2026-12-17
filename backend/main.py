@@ -96,6 +96,7 @@ async def analyze(
     selected_product: str = Form(...),
 ) -> dict[str, Any]:
     frame = await read_table(file)
+    input_rows = int(len(frame))
     required = [date_column, product_column, quantity_column]
     missing = [c for c in required if c not in frame.columns]
     if missing:
@@ -104,8 +105,9 @@ async def analyze(
     frame["_date"] = pd.to_datetime(frame[date_column], errors="coerce", utc=True).dt.tz_convert(None)
     frame["_quantity"] = pd.to_numeric(frame[quantity_column], errors="coerce")
     frame["_product"] = frame[product_column].astype(str)
-    frame = frame.dropna(subset=["_date", "_quantity"])
+    frame = frame.dropna(subset=["_date", "_quantity", product_column])
     frame = frame[(frame["_quantity"] > 0) & (frame["_product"] == str(selected_product))]
+    valid_rows = int(len(frame))
     if frame.empty:
         raise HTTPException(status_code=400, detail="No positive-quantity rows match this product and date mapping.")
     frame["_day"] = frame["_date"].dt.normalize()
@@ -183,6 +185,23 @@ async def analyze(
     latest_forecasts = {method: forecast_demand(daily.to_numpy(), method) for method in FORECAST_METHODS}
     return {
         "product": str(selected_product),
+        "date_range": {
+            "start": daily.index.min().strftime("%Y-%m-%d"),
+            "end": daily.index.max().strftime("%Y-%m-%d"),
+        },
+        "data_quality": {
+            "input_rows": input_rows,
+            "valid_selected_sku_rows": valid_rows,
+            "excluded_rows": input_rows - valid_rows,
+            "date_column": date_column,
+            "product_column": product_column,
+            "quantity_column": quantity_column,
+            "cleaning_rules": [
+                "Exclude invalid dates, missing product identifiers, missing/non-numeric quantities and non-positive quantities.",
+                "Retain only the selected SKU.",
+                "Aggregate positive quantities to daily totals and insert zero days only between first and last valid transaction.",
+            ],
+        },
         "demand_pattern": {
             "classification": demand_class,
             "average_demand_interval": adi,
@@ -294,6 +313,7 @@ async def analyze_multiple(
     if isinstance(max_products, bool) or max_products < 2 or max_products > 30:
         raise HTTPException(status_code=400, detail="Select between 2 and 30 SKUs.")
     frame = await read_table(file)
+    input_rows = int(len(frame))
     missing = [column for column in (date_column, product_column, quantity_column) if column not in frame.columns]
     if missing:
         raise HTTPException(status_code=400, detail=f"Missing selected columns: {missing}")
@@ -303,6 +323,7 @@ async def analyze_multiple(
     frame["_product"] = frame[product_column].astype(str)
     frame = frame.dropna(subset=["_date", "_quantity", product_column])
     frame = frame[frame["_quantity"] > 0]
+    valid_rows = int(len(frame))
     if frame.empty:
         raise HTTPException(status_code=400, detail="No valid positive-quantity product observations found.")
     profiles = []
@@ -450,6 +471,18 @@ async def analyze_multiple(
     )
     return {
         "selection_rule": "Top SKUs by units in their own initial 60% training window; validation observations are excluded from SKU selection.",
+        "data_quality": {
+            "input_rows": input_rows,
+            "valid_rows": valid_rows,
+            "excluded_rows": input_rows - valid_rows,
+            "date_column": date_column,
+            "product_column": product_column,
+            "quantity_column": quantity_column,
+            "cleaning_rules": [
+                "Exclude invalid dates, missing product identifiers, missing/non-numeric quantities and non-positive quantities.",
+                "Aggregate positive quantities to daily SKU totals and insert zero days only between first and last valid transaction for each SKU.",
+            ],
+        },
         "max_products": max_products,
         "eligible_skus": len(profiles),
         "selected_skus": len(selected),
