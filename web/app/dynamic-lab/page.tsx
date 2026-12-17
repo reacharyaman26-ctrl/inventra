@@ -79,7 +79,7 @@ export default function DynamicLab() {
     ['Information samples', 'information_days_mean', ''],
     ['Cash-constrained days', 'cash_constraint_days_mean', ''],
   ];
-  return <main style={{ minHeight: '100vh', background: '#080e0a', color: '#edf4ec', padding: '28px clamp(16px,4vw,58px) 60px', fontFamily: 'Arial,sans-serif' }}>
+  return <main className="inventra-app dynamic-app" style={{ minHeight: '100vh', background: '#080e0a', color: '#edf4ec', padding: '28px clamp(16px,4vw,58px) 60px', fontFamily: 'Arial,sans-serif' }}>
     <div style={{ maxWidth: 1180, margin: '0 auto' }}>
       <Link href="/" style={{ color: '#a7b9aa', textDecoration: 'none', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 32 }}><ArrowLeft size={15}/> INVENTRA / WORKSPACE</Link>
       <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.2em', fontWeight: 800 }}>RESEARCH ENGINE / PHASE 03</div>
