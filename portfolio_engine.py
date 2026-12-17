@@ -112,6 +112,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
                 raise ValueError(f"{key} must be a whole number of at least {minimum} for {sku}.")
         for key in ("lead_time", "delay_days", "moq", "capacity"):
             x[key] = int(x[key])
+        x["supplier_name"] = str(raw.get("supplier_name", "")).strip()
         x["dist"] = _supplier_demand_distribution(x)
         prepared.append({"product": sku, **x})
 
@@ -161,7 +162,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
         target_order = max(0, target_position - int(np.floor(x["on_hand"])))
         achieved_service = 1.0 - _survival(x["dist"], int(np.floor(position)) + 1)
         rows.append({
-            "product": sku, "daily_mean": x["daily_mean"],
+            "product": sku, "supplier_name": x["supplier_name"], "daily_mean": x["daily_mean"],
             "daily_variance": x["daily_variance"],
             "lead_time_demand_mean": x["daily_mean"] * (
                 x["lead_time"] + (1 - x["supplier_reliability"]) * x["delay_days"]),
