@@ -2,28 +2,38 @@
 
 **Review date:** 19 December 2026  
 **Production URL:** https://inventra-beta-seven.vercel.app  
-**Reviewed production commit:** `dfba51ee16cb42d71bb72a43e9c4553a3009cd27`
+**Reviewed production commit:** `0cf802d539cb31719704b1a6ffccde7ae706c737`
 
 ## Release decision
 
 **Status: hosted research prototype is operational; commercial SaaS launch is not approved.**
 
-The hosted application and API are reachable, the production deployment is READY, and the production health endpoint reports the reviewed commit. That establishes deployment health, not security certification, forecast accuracy, or readiness to process confidential customer data.
+The hosted application and API are reachable, the production deployment is READY, and the production health endpoint reports the reviewed commit. This confirms deployment health only. That establishes deployment health, not security certification, forecast accuracy, or readiness to process confidential customer data.
 
 Use the current release for controlled demonstrations and research with synthetic, public, or appropriately anonymised data. Do not market it as a validated inventory optimiser, promise savings or service levels, or use it as the sole basis for material purchasing decisions.
 
 ## Verified in this review
 
 - Production deployment state: READY; production alias includes `inventra-beta-seven.vercel.app`.
-- `GET /api/health`: HTTP 200 and reports commit `dfba51ee16cb42d71bb72a43e9c4553a3009cd27`.
+- `GET /api/health`: HTTP 200 and reports commit `0cf802d539cb31719704b1a6ffccde7ae706c737`.
 - Latest live smoke test: all 18 public routes returned HTTP 200.
 - Live synthetic CSV smoke test: `POST /api/inspect` and `POST /api/analyze` returned HTTP 200.
 - The live analysis smoke test returned eight forecast-method result rows and a separate final-holdout result.
 - Python suite on the merged release source: 196 tests passed in a Vercel Python 3.13 sandbox. GitHub CI checks on the merged PR also passed; CI's configured Python 3.12 runtime remains the release compatibility gate.
 - Frontend production build passed under Node 24 and generated all 18 static pages. Shared first-load JavaScript is approximately 103 kB.
-- Dependency audit initially identified a high-severity PostCSS advisory through Next.js. A candidate fix upgrades the direct PostCSS dependency and pins the transitive dependency to `^8.5.35`; after the change, `npm audit` reported zero vulnerabilities and the production build passed. This patch must pass CI and deploy before it is considered live.
+- Dependency audit initially identified a high-severity PostCSS advisory through Next.js. PR #57 merged the PostCSS fix, adding a direct PostCSS dependency and pinning the transitive dependency to `^8.5.35`. The candidate branch passed `npm audit` with zero reported vulnerabilities; the merged production deployment is READY and the health endpoint reports the exact merged commit.
 - Browser-level visual and interaction testing has not been completed.
-- Vercel reported a 228.51 MB deployment bundle warning. The build completed, but the warning still needs investigation and reduction.
+- The latest production build completed and Vercel reported a 228.52 MB deployment bundle warning. Shared first-load JavaScript is approximately 103 kB; the deployment bundle warning remains under investigation.
+
+## Outstanding verification and launch blockers
+
+### Verification still outstanding
+
+- Repeat `scripts/launch_smoke.py` against the exact production commit `0cf802d539cb31719704b1a6ffccde7ae706c737`, including synthetic CSV upload and analysis.
+- Complete manual browser interaction, mobile layout, keyboard and screen-reader QA; prior attempts did not establish successful browser-based testing.
+- Investigate the 228.52 MB deployment bundle warning. The build succeeds, but the warning has not been resolved.
+- Reconcile open pull requests #27, #29 and #54: review their changes against current `main`, run checks, and merge only if still applicable; close if superseded.
+- Refresh this review whenever a new production commit is released.
 
 ## Launch blockers before accepting customer data or payments
 
