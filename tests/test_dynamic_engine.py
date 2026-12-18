@@ -100,7 +100,9 @@ def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
     assert result["configuration"]["minimum_cash_reserve"] == 0
     assert len(result["paired_effects"]) >= 1
     assert "censored_demand_days_mean" in result["policy_summary"][0]
+    assert "unpaid_holding_cost_mean" in result["policy_summary"][0]
     assert all("censored_demand_days" in row for row in rows)
+    assert all("unpaid_holding_cost" in row for row in rows)
     censored_effect = next(
         item for item in result["paired_effects"]
         if item["metric"] == "censored_demand_days"
