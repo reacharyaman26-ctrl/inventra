@@ -539,10 +539,10 @@ export default function DynamicLab() {
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>{robustness.interpretation}</p>
           <button onClick={downloadRobustnessReplications} style={{ margin: '4px 0 12px', background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export paired robustness replications (CSV)</button>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
-            <thead><tr>{['Demand process','Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Censored days','Paired wealth effect'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <thead><tr>{['Demand process','Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Unpaid holding liability','Censored days','Paired wealth effect'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
             <tbody>{robustness.results.flatMap((process: any) => Object.entries(process.mean_outcomes_by_policy).map(([policy, metrics]: [string, any]) => {
               const effect = process.paired_effects.find((x: any) => x.metric === 'terminal_wealth');
-              return <tr key={process.demand_process + policy}>{[process.demand_process, policy, '₹' + fmt(metrics.terminal_wealth), fmt(metrics.fill_rate) + '%', fmt(metrics.lost_sales), fmt(metrics.censored_demand_days), policy === 'Information enabled' ? '₹' + fmt(effect.difference_mean) : ''].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>;
+              return <tr key={process.demand_process + policy}>{[process.demand_process, policy, '₹' + fmt(metrics.terminal_wealth), fmt(metrics.fill_rate) + '%', fmt(metrics.lost_sales), '₹' + fmt(metrics.unpaid_holding_cost), fmt(metrics.censored_demand_days), policy === 'Information enabled' ? '₹' + fmt(effect.difference_mean) : ''].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>;
             }))}</tbody>
           </table>
         </div>
