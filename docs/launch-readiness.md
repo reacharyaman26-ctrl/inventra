@@ -54,7 +54,7 @@ For each release candidate:
 
 1. Run the complete Python test suite on Python 3.12 and compile all backend modules.
 2. Run the Next.js production build on the supported Node runtime.
-3. Run live smoke tests for health, upload inspection, analysis, supplier performance, portfolio optimisation and research exports against the candidate deployment using synthetic fixtures.
+3. Run `INVENTRA_BASE_URL=<candidate-url> INVENTRA_EXPECTED_COMMIT=<candidate-sha> python scripts/launch_smoke.py` against the candidate deployment. This checks all public routes plus synthetic upload inspection and forecast analysis. Run the supplier, portfolio, dynamic and research-export API integration tests in CI as additional coverage.
 4. Run a route sweep and browser-based interaction/accessibility checks.
 5. Inspect Vercel build and runtime logs; resolve errors and review bundle warnings.
 6. Verify the deployed health response reports the exact candidate commit before announcing the release.
