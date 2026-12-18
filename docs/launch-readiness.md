@@ -19,7 +19,7 @@ Use the current release for controlled demonstrations and research with syntheti
 - Public page and platform route sweep: 18 of 18 routes returned HTTP 200.
 - Live synthetic CSV smoke test: `POST /api/inspect` and `POST /api/analyze` returned HTTP 200.
 - The analysis smoke test returned eight forecast-method result rows and a separate final-holdout result.
-- Python suite: 194 tests passed in the Vercel Python 3.13 sandbox; one Starlette/httpx deprecation warning was emitted. The repository CI workflow targets Python 3.12, so its result remains the authoritative compatibility check for that runtime.
+- Python suite on the reviewed follow-up branch: 196 tests passed in the Vercel Python 3.13 sandbox; one Starlette/httpx deprecation warning was emitted. The repository CI workflow targets Python 3.12, so its result remains the authoritative compatibility check for that runtime.
 - Frontend: `npm run build` passed under Node 24; Next.js generated all 18 static pages. Recharts 2.x emitted a deprecation notice.
 - Browser-level visual and interaction testing has not been completed.
 - Vercel reported a 228.51 MB deployment bundle warning. The build completed, but the warning still needs investigation and reduction.
