@@ -35,7 +35,9 @@ class DynamicEpisode:
     lost_sales: float
     fill_rate: float
     procurement_cost: float
+    holding_cost: float
     unpaid_holding_cost: float
+    information_cost: float
 
     information_days: int
     cash_constraint_days: int
