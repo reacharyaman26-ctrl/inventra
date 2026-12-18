@@ -198,7 +198,8 @@ def test_portfolio_api_accepts_inbound_pipeline_and_preserves_supplier_for_po_wo
     assert row["supplier_name"] == "Northwind Supplies"
     assert row["eligible_inbound_units"] == 6
     assert row["available_inventory_for_replenishment"] == 8
-    assert "does not simulate demand timing" in response.json()["inventory_pipeline_note"]
+    assert "single full inbound receipt" in response.json()["inventory_pipeline_note"]
+    assert "newly recommended order is excluded" in response.json()["inventory_pipeline_note"]
 
 
 
@@ -305,3 +306,57 @@ def test_greedy_allocator_is_benchmarked_against_exact_small_case():
     assert chosen == {"A"}  # current greedy heuristic
     assert result["portfolio_expected_marginal_contribution"] == pytest.approx(contribution_a)
     assert exact_best_value > result["portfolio_expected_marginal_contribution"]
+
+
+
+def test_lead_time_risk_counts_inbound_only_from_its_receipt_day():
+    base = {
+        "product": "A", "daily_mean": 5, "daily_variance": 5,
+        "unit_cost": 2, "selling_price": 10, "lead_time": 2,
+        "on_hand": 0, "target_service_level": 0.95,
+    }
+    no_receipt = optimise_portfolio([{**base, "inbound_units": 0}], opening_cash=0)["allocation"][0]
+    receipt_at_start = optimise_portfolio([{
+        **base, "inbound_units": 10, "inbound_due_days": 0
+    }], opening_cash=0)["allocation"][0]
+    receipt_after_one_day = optimise_portfolio([{
+        **base, "inbound_units": 10, "inbound_due_days": 1
+    }], opening_cash=0)["allocation"][0]
+    receipt_at_horizon = optimise_portfolio([{
+        **base, "inbound_units": 10, "inbound_due_days": 2
+    }], opening_cash=0)["allocation"][0]
+
+    assert receipt_at_start["estimated_lead_time_stockout_probability"] < no_receipt["estimated_lead_time_stockout_probability"]
+    assert receipt_after_one_day["estimated_lead_time_stockout_probability"] > receipt_at_start["estimated_lead_time_stockout_probability"]
+    assert receipt_at_horizon["estimated_lead_time_stockout_probability"] == pytest.approx(
+        no_receipt["estimated_lead_time_stockout_probability"]
+    )
+
+
+def test_new_recommended_order_does_not_reduce_stockout_risk_before_it_arrives():
+    product = {
+        "product": "A", "daily_mean": 5, "daily_variance": 5,
+        "unit_cost": 2, "selling_price": 100, "lead_time": 3,
+        "on_hand": 0, "target_service_level": 0.95,
+    }
+    unfunded = optimise_portfolio([product], opening_cash=0)["allocation"][0]
+    funded = optimise_portfolio([product], opening_cash=500)["allocation"][0]
+    assert funded["recommended_order"] > unfunded["recommended_order"]
+    assert funded["estimated_lead_time_stockout_probability"] == pytest.approx(
+        unfunded["estimated_lead_time_stockout_probability"]
+    )
+    assert "new recommendation is excluded" in funded["stockout_probability_basis"]
+
+
+def test_delayed_supplier_scenario_extends_timed_inbound_exposure():
+    product = {
+        "product": "A", "daily_mean": 4, "daily_variance": 4,
+        "unit_cost": 2, "selling_price": 10, "lead_time": 2,
+        "on_hand": 3, "inbound_units": 5, "inbound_due_days": 3,
+        "supplier_reliability": 0.5, "delay_days": 3,
+    }
+    mixed = optimise_portfolio([product], opening_cash=0)["allocation"][0]
+    reliable = optimise_portfolio([{
+        **product, "supplier_reliability": 1.0
+    }], opening_cash=0)["allocation"][0]
+    assert mixed["estimated_lead_time_stockout_probability"] > reliable["estimated_lead_time_stockout_probability"]
