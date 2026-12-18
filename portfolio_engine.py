@@ -60,15 +60,6 @@ def _cdf_one(dist, value: int) -> float:
     return float(nbinom.cdf(value, shape, prob))
 
 
-def _pmf_one(dist, value: int) -> float:
-    if value < 0:
-        return 0.0
-    if dist[0] == "poisson":
-        return float(poisson.pmf(value, dist[1]))
-    shape, prob = dist[1]
-    return float(nbinom.pmf(value, shape, prob))
-
-
 def _stockout_probability_with_timed_inbound(
     *, daily_mean: float, daily_variance: float, opening_stock: int,
     inbound_units: int, inbound_due_days: int, horizon_days: int,
