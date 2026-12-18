@@ -38,6 +38,7 @@ class DynamicEpisode:
     holding_cost: float
     unpaid_holding_cost: float
     information_cost: float
+    censored_demand_days: int
 
     information_days: int
     cash_constraint_days: int
@@ -142,7 +143,7 @@ def simulate_dynamic_episode(
     pipeline: dict[int, float] = {}
     totals = dict(demand=0.0, sold=0.0, lost=0.0, procurement=0.0,
                   holding=0.0, unpaid_holding=0.0, info_cost=0.0)
-    info_days = constraint_days = 0
+    info_days = constraint_days = censored_demand_days = 0
     protection = _lead_protection_days(lead_time)
     high_regime = bool(regime_rng.random() < initial_high_probability) if demand_process == "markov_regime_switching" else False
     regime_days = {"low": 0, "high": 0}
@@ -227,6 +228,10 @@ def simulate_dynamic_episode(
         if lost == 0:
             shape += demand
             rate += 1.0
+        else:
+            # Sales are only a lower bound on demand during a stockout.
+            # Do not treat the observed sales count as an exact Poisson draw.
+            censored_demand_days += 1
 
     fill = 100.0 * totals["sold"] / totals["demand"] if totals["demand"] else 100.0
     wealth = (cash + inventory * unit_cost * recovery_rate
@@ -239,6 +244,7 @@ def simulate_dynamic_episode(
         holding_cost=float(totals["holding"]),
         unpaid_holding_cost=float(totals["unpaid_holding"]),
         information_cost=float(totals["info_cost"]),
+        censored_demand_days=int(censored_demand_days),
         information_days=int(info_days), cash_constraint_days=int(constraint_days),
         posterior_mean_daily=float(shape / rate),
         high_regime_days=int(regime_days["high"]),
@@ -272,7 +278,7 @@ def compare_information_policies(*, replications: int = 100, seed: int = 42, **k
     metrics = [
         "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
         "holding_cost", "unpaid_holding_cost", "information_cost", "information_days",
-        "cash_constraint_days",
+        "censored_demand_days", "cash_constraint_days",
     ]
     summary = detail.groupby("policy")[metrics].agg(["mean", "std"]).round(4)
     return detail, summary
@@ -290,7 +296,8 @@ def paired_bootstrap_effects(detail: pd.DataFrame, *, metrics=None, seed: int = 
     if metrics is None:
         metrics = [
             "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
-            "holding_cost", "unpaid_holding_cost", "information_cost", "cash_constraint_days",
+            "holding_cost", "unpaid_holding_cost", "information_cost",
+            "censored_demand_days", "cash_constraint_days",
         ]
     if not isinstance(detail, pd.DataFrame):
         raise ValueError("Paired results must be supplied as a pandas DataFrame.")
