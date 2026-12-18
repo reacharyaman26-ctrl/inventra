@@ -984,7 +984,6 @@ def test_paired_policy_summary_and_effects_include_censored_observation_days():
         replications=4, seed=56, horizon=10, opening_cash=0,
         opening_inventory=0, unit_cost=4, selling_price=8,
         lead_time=1, prior_shape=100, prior_rate=1,
-        acquire_information=False,
     )
     assert "censored_demand_days" in detail.columns
     assert "censored_demand_days" in summary.columns.get_level_values(0)
