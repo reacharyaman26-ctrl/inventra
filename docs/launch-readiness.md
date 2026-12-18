@@ -2,25 +2,26 @@
 
 **Review date:** 19 December 2026  
 **Production URL:** https://inventra-beta-seven.vercel.app  
-**Reviewed production commit:** `c58ac4b476d56d059812d216142966bbcbf58a74`
+**Reviewed production commit:** `dfba51ee16cb42d71bb72a43e9c4553a3009cd27`
 
 ## Release decision
 
 **Status: hosted research prototype is operational; commercial SaaS launch is not approved.**
 
-The hosted application and API are reachable, the current production deployment is READY, and the production health endpoint reports the reviewed commit. That establishes deployment health, not security certification, forecast accuracy, or readiness to process confidential customer data.
+The hosted application and API are reachable, the production deployment is READY, and the production health endpoint reports the reviewed commit. That establishes deployment health, not security certification, forecast accuracy, or readiness to process confidential customer data.
 
 Use the current release for controlled demonstrations and research with synthetic, public, or appropriately anonymised data. Do not market it as a validated inventory optimiser, promise savings or service levels, or use it as the sole basis for material purchasing decisions.
 
 ## Verified in this review
 
 - Production deployment state: READY; production alias includes `inventra-beta-seven.vercel.app`.
-- `GET /api/health`: HTTP 200 and commit matches the reviewed release.
-- Public page and platform route sweep: 18 of 18 routes returned HTTP 200.
+- `GET /api/health`: HTTP 200 and reports commit `dfba51ee16cb42d71bb72a43e9c4553a3009cd27`.
+- Latest live smoke test: all 18 public routes returned HTTP 200.
 - Live synthetic CSV smoke test: `POST /api/inspect` and `POST /api/analyze` returned HTTP 200.
-- The analysis smoke test returned eight forecast-method result rows and a separate final-holdout result.
-- Python suite on the reviewed follow-up branch: 196 tests passed in the Vercel Python 3.13 sandbox; one Starlette/httpx deprecation warning was emitted. The repository CI workflow targets Python 3.12, so its result remains the authoritative compatibility check for that runtime.
-- Frontend: `npm run build` passed under Node 24; Next.js generated all 18 static pages. Recharts 2.x emitted a deprecation notice.
+- The live analysis smoke test returned eight forecast-method result rows and a separate final-holdout result.
+- Python suite on the merged release source: 196 tests passed in a Vercel Python 3.13 sandbox. GitHub CI checks on the merged PR also passed; CI's configured Python 3.12 runtime remains the release compatibility gate.
+- Frontend production build passed under Node 24 and generated all 18 static pages. Shared first-load JavaScript is approximately 103 kB.
+- Dependency audit initially identified a high-severity PostCSS advisory through Next.js. A candidate fix upgrades the direct PostCSS dependency and pins the transitive dependency to `^8.5.35`; after the change, `npm audit` reported zero vulnerabilities and the production build passed. This patch must pass CI and deploy before it is considered live.
 - Browser-level visual and interaction testing has not been completed.
 - Vercel reported a 228.51 MB deployment bundle warning. The build completed, but the warning still needs investigation and reduction.
 
@@ -53,7 +54,7 @@ Use the current release for controlled demonstrations and research with syntheti
 For each release candidate:
 
 1. Run the complete Python test suite on Python 3.12 and compile all backend modules.
-2. Run the Next.js production build on the supported Node runtime.
+2. Run the Next.js production build on the supported Node runtime and `npm audit`.
 3. Run `INVENTRA_BASE_URL=<candidate-url> INVENTRA_EXPECTED_COMMIT=<candidate-sha> python scripts/launch_smoke.py` against the candidate deployment. This checks all public routes plus synthetic upload inspection and forecast analysis. Run the supplier, portfolio, dynamic and research-export API integration tests in CI as additional coverage.
 4. Run a route sweep and browser-based interaction/accessibility checks.
 5. Inspect Vercel build and runtime logs; resolve errors and review bundle warnings.
