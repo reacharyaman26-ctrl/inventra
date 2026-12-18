@@ -120,7 +120,6 @@ async def inspect(file: UploadFile = File(...)) -> dict[str, Any]:
         "columns": columns,
         "suggested": hints,
         "products": products,
-        "preview": json.loads(frame.head(5).to_json(orient="records", date_format="iso")),
     }
 
 

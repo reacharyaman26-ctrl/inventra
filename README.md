@@ -124,19 +124,21 @@ python -m pytest -q
 Report all assumptions, data-cleaning decisions, forecast benchmarks, validation rules and out-of-sample results. Distinguish observed sales from latent demand, and simulated stockouts from recorded stockouts. Do not claim global optimality, causal impact or real-world savings from this prototype.
 
 
-## Premium web application (in development)
+## Hosted research edition
 
-The separate premium interface is in \`web/\`. It preserves the original Streamlit research workbench at the repository root and uses the FastAPI adapter in \`backend/\` to expose the existing forecasting and inventory simulation code.
+The hosted research edition is live at [inventra-beta-seven.vercel.app](https://inventra-beta-seven.vercel.app). It is operational as a controlled research prototype, not yet a commercial SaaS product. See the [launch-readiness review](docs/launch-readiness.md) for verified checks, known limitations and the gates that remain before customer data or payments should be accepted.
 
-- Frontend: Next.js, React, Tailwind CSS, Recharts
-- API: FastAPI, pandas, SciPy
-- API endpoints: \`/health\`, \`/inspect\`, \`/analyze\`, \`/optimise\`
-- The optimisation endpoint uses a chronological 60% development / 20% validation / 20% final holdout split. Candidate policy selection occurs on validation data; the selected policy is then frozen and evaluated on the final holdout.
+## Web application architecture
 
-See [the web application setup guide](web/README.md). Deployment configuration for the API is provided in \`render.yaml\`.
+The hosted web application lives in `web/`. It uses Next.js, React, Tailwind CSS and Recharts. The FastAPI adapter in `backend/` exposes the forecasting, inventory, portfolio, supplier and research engines.
 
-**Important:** this is a development foundation, not a production SaaS launch. Authentication, tenant isolation, persistent storage, ERP integrations, billing, monitoring and security review remain outstanding. Demo dashboard figures are illustrative. Sales-only datasets cannot establish actual stock-on-hand, service level or working-capital availability.
+- Frontend: Next.js 15, React 19, Tailwind CSS and Recharts
+- API: FastAPI, pandas, NumPy and SciPy
+- Main API workflows: dataset inspection, demand analysis, chronological optimisation, demand calibration, dynamic experiments, portfolio optimisation, supplier performance and research-package exports
+- Uploads are processed in memory by the API. The application does not currently provide customer accounts, tenant-isolated server-side storage, ERP order transmission or paid billing.
+- The purchase-order workbench is a local planning aid. It does not transmit purchase orders to suppliers.
 
+See [the web application setup guide](web/README.md), [deployment notes](DEPLOYMENT.md) and the [launch-readiness review](docs/launch-readiness.md).
 
 ### Supplier Intelligence
 

@@ -216,3 +216,24 @@ def test_multi_sku_forecast_rejects_reused_mapping_columns():
     )
     assert response.status_code == 400
     assert "different" in response.json()["detail"]
+
+
+def test_inspect_does_not_echo_raw_uploaded_rows():
+    response = client.post(
+        "/api/inspect",
+        files={"file": ("sales.csv", sales_csv(30), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["rows"] == 30
+    assert payload["columns"] == ["date", "sku", "quantity"]
+    assert "preview" not in payload
+    assert payload["products"] == ["SKU-A"]
+    assert "2025-01-01" not in json.dumps(payload)
+
+
+def test_workspace_displays_persistent_prototype_data_safety_notice():
+    workspace = (ROOT / "web" / "app" / "workspace" / "page.tsx").read_text()
+    assert "Research prototype data safety notice" in workspace
+    assert "Do not upload personal, confidential or payment data" in workspace
+    assert "Outputs are estimates, not purchasing instructions" in workspace
