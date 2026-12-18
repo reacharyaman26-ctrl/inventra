@@ -229,7 +229,7 @@ elif page == "Forecast lab":
     else:
         default_window=max(20,int(len(daily)*.6))
         initial_window=st.slider("Initial training window (days)",20,len(daily)-5,min(default_window,len(daily)-5),step=1)
-        with st.spinner("Running expanding-window backtests across six forecasting models..."):
+        with st.spinner("Running expanding-window backtests across all available forecasting methods..."):
             metrics,predictions,window=forecast_data(daily,initial_window)
         best=metrics.iloc[0]
         a,b,c,d=st.columns(4)
