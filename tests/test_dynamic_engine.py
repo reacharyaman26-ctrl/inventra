@@ -99,6 +99,15 @@ def test_dynamic_api_returns_replication_rows_and_reproducibility_metadata():
     assert result["reproducibility"]["pairing_unit"] == "replication"
     assert result["configuration"]["minimum_cash_reserve"] == 0
     assert len(result["paired_effects"]) >= 1
+    assert "censored_demand_days_mean" in result["policy_summary"][0]
+    assert "unpaid_holding_cost_mean" in result["policy_summary"][0]
+    assert all("censored_demand_days" in row for row in rows)
+    assert all("unpaid_holding_cost" in row for row in rows)
+    censored_effect = next(
+        item for item in result["paired_effects"]
+        if item["metric"] == "censored_demand_days"
+    )
+    assert censored_effect["replications"] == 3
 
     # Independently reconstruct the primary paired effect from the exported rows.
     by_replication = {}
@@ -138,9 +147,21 @@ def test_dynamic_sensitivity_endpoint_varies_one_factor_and_returns_paired_effec
     assert [row["parameter_value"] for row in result["results"]] == [0, 2]
     assert len(result["results"]) == 2
     for row in result["results"]:
-        assert len(row["paired_effects"]) == 3
+        assert len(row["paired_effects"]) == 5
         wealth = next(x for x in row["paired_effects"] if x["metric"] == "terminal_wealth")
+        liability = next(x for x in row["paired_effects"] if x["metric"] == "unpaid_holding_cost")
         assert wealth["replications"] == 3
+        assert liability["replications"] == 3
+        assert set(row["mean_unpaid_holding_cost_by_policy"]) == {
+            "No paid information", "Information enabled"
+        }
+        assert set(row["mean_censored_demand_days_by_policy"]) == {
+            "No paid information", "Information enabled"
+        }
+        assert {item["metric"] for item in row["paired_effects"]} == {
+            "terminal_wealth", "fill_rate", "lost_sales",
+            "censored_demand_days", "unpaid_holding_cost",
+        }
 
 
 def test_dynamic_sensitivity_rejects_unapproved_parameters():
@@ -963,3 +984,33 @@ def test_holding_cost_cannot_create_unexplained_negative_cash():
         + result.ending_inventory * 4 * 0.75
         - result.unpaid_holding_cost
     )
+
+
+
+def test_dynamic_episode_counts_stockout_days_as_censored_observations():
+    result = simulate_dynamic_episode(
+        seed=12, horizon=8, opening_cash=0, opening_inventory=0,
+        unit_cost=4, selling_price=8, lead_time=1,
+        prior_shape=100, prior_rate=1, acquire_information=False,
+    )
+    assert result.censored_demand_days == 8
+    assert result.lost_sales == result.total_demand
+    assert result.censored_demand_days <= 8
+
+
+def test_paired_policy_summary_and_effects_include_censored_observation_days():
+    from dynamic_engine import paired_bootstrap_effects
+
+    detail, summary = compare_information_policies(
+        replications=4, seed=56, horizon=10, opening_cash=0,
+        opening_inventory=0, unit_cost=4, selling_price=8,
+        lead_time=1, prior_shape=100, prior_rate=1,
+    )
+    assert "censored_demand_days" in detail.columns
+    assert "censored_demand_days" in summary.columns.get_level_values(0)
+    effects = paired_bootstrap_effects(
+        detail, metrics=["censored_demand_days"],
+        seed=7, bootstrap_samples=100,
+    )
+    assert effects[0]["metric"] == "censored_demand_days"
+    assert effects[0]["replications"] == 4

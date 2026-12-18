@@ -334,6 +334,7 @@ export default function DynamicLab() {
     ['Mean terminal wealth', 'terminal_wealth_mean', '₹'],
     ['Mean fill rate', 'fill_rate_mean', '%'],
     ['Mean lost sales', 'lost_sales_mean', ' units'],
+    ['Censored demand days', 'censored_demand_days_mean', ' days'],
     ['Information spend', 'information_cost_mean', '₹'],
     ['Unpaid holding liability', 'unpaid_holding_cost_mean', '₹'],
     ['Information samples', 'information_days_mean', ''],
@@ -345,6 +346,7 @@ export default function DynamicLab() {
       <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.2em', fontWeight: 800 }}>RESEARCH ENGINE / PHASE 03</div>
       <h1 style={{ fontSize: 'clamp(32px,5vw,52px)', letterSpacing: '-.05em', margin: '12px 0' }}>Dynamic Bayesian lab<span style={{ color: '#b9e878' }}>.</span></h1>
       <p style={{ maxWidth: 760, color: '#91a196', lineHeight: 1.7, fontSize: 14 }}>Run paired Monte Carlo experiments comparing a capital-constrained replenishment policy with and without paid demand information. Both policies face the same simulated latent demand path in each replication.</p>
+      <p style={{ maxWidth: 760, color: '#d6b47c', lineHeight: 1.65, fontSize: 11, marginTop: 9 }}>Stockout days create censored observations: recorded sales are only a lower bound on demand. The current Bayesian update skips those days rather than treating sales as complete demand; the experiment reports how many observation days were censored.</p>
       <section style={{ ...panel, marginTop: 24 }}>
         <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.18em', fontWeight: 800 }}>EMPIRICAL INPUT / CALIBRATION</div>
         <h2 style={{ fontSize: 19, margin: '8px 0' }}>Calibrate the simulator from observed sales</h2>
@@ -503,8 +505,8 @@ export default function DynamicLab() {
         <div style={{ ...panel, overflowX: 'auto' }}>
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6, marginTop: 0 }}>The same two policies are tested under four designed environments. A demand shock is a step increase from the midpoint; the liquidity squeeze halves opening cash.</p>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 700 }}>
-            <thead><tr>{['Scenario','Policy','Terminal wealth','Fill rate','Lost sales','Cash constraint days'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
-            <tbody>{stress.results.map((r: any) => <tr key={r.scenario + r.policy}>{[r.scenario,r.policy,'₹' + fmt(r.mean_terminal_wealth),fmt(r.mean_fill_rate) + '%',fmt(r.mean_lost_sales),fmt(r.mean_cash_constraint_days)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
+            <thead><tr>{['Scenario','Policy','Terminal wealth','Fill rate','Lost sales','Unpaid holding liability','Censored days','Cash constraint days'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <tbody>{stress.results.map((r: any) => <tr key={r.scenario + r.policy}>{[r.scenario,r.policy,'₹' + fmt(r.mean_terminal_wealth),fmt(r.mean_fill_rate) + '%',fmt(r.mean_lost_sales),'₹' + fmt(r.mean_unpaid_holding_cost),fmt(r.mean_censored_demand_days),fmt(r.mean_cash_constraint_days)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
           </table>
           <button onClick={downloadStressSummary} style={{ marginTop: 10, background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export stress-scenario summary (CSV)</button>
           {stress.limitations?.map((x: string)=><p key={x} style={{ color: '#718477', fontSize: 10, lineHeight: 1.6 }}>• {x}</p>)}
@@ -525,8 +527,8 @@ export default function DynamicLab() {
             a.href = url; a.download = 'inventra-markov-regime-replications.csv'; a.click(); URL.revokeObjectURL(url);
           }} style={{ margin: '4px 0 12px', background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export regime replication data (CSV)</button>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
-            <thead><tr>{['Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Mean information spend','Cash-constraint days','High-regime days','Low-regime days'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
-            <tbody>{regimeResult.policy_summary.map((row: any) => <tr key={row.policy}>{[row.policy, '₹' + fmt(row.terminal_wealth_mean), fmt(row.fill_rate_mean) + '%', fmt(row.lost_sales_mean), '₹' + fmt(row.information_cost_mean), fmt(row.cash_constraint_days_mean), fmt(row.high_regime_days_mean), fmt(row.low_regime_days_mean)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
+            <thead><tr>{['Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Unpaid holding liability','Censored days','Mean information spend','Cash-constraint days','High-regime days','Low-regime days'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <tbody>{regimeResult.policy_summary.map((row: any) => <tr key={row.policy}>{[row.policy, '₹' + fmt(row.terminal_wealth_mean), fmt(row.fill_rate_mean) + '%', fmt(row.lost_sales_mean), '₹' + fmt(row.unpaid_holding_cost_mean), fmt(row.censored_demand_days_mean), '₹' + fmt(row.information_cost_mean), fmt(row.cash_constraint_days_mean), fmt(row.high_regime_days_mean), fmt(row.low_regime_days_mean)].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>)}</tbody>
           </table>
           <div style={{ color: '#aab9ad', fontSize: 11, marginTop: 12 }}>Paired terminal-wealth effect: ₹{fmt(regimeResult.paired_effects.find((x: any) => x.metric === 'terminal_wealth')?.difference_mean)} (95% Monte Carlo interval: ₹{fmt(regimeResult.paired_effects.find((x: any) => x.metric === 'terminal_wealth')?.ci_95_low)} to ₹{fmt(regimeResult.paired_effects.find((x: any) => x.metric === 'terminal_wealth')?.ci_95_high)})</div>
         </div>
@@ -537,10 +539,10 @@ export default function DynamicLab() {
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>{robustness.interpretation}</p>
           <button onClick={downloadRobustnessReplications} style={{ margin: '4px 0 12px', background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export paired robustness replications (CSV)</button>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
-            <thead><tr>{['Demand process','Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Paired wealth effect'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <thead><tr>{['Demand process','Policy','Mean terminal wealth','Mean fill rate','Mean lost sales','Unpaid holding liability','Censored days','Paired wealth effect'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
             <tbody>{robustness.results.flatMap((process: any) => Object.entries(process.mean_outcomes_by_policy).map(([policy, metrics]: [string, any]) => {
               const effect = process.paired_effects.find((x: any) => x.metric === 'terminal_wealth');
-              return <tr key={process.demand_process + policy}>{[process.demand_process, policy, '₹' + fmt(metrics.terminal_wealth), fmt(metrics.fill_rate) + '%', fmt(metrics.lost_sales), policy === 'Information enabled' ? '₹' + fmt(effect.difference_mean) : ''].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>;
+              return <tr key={process.demand_process + policy}>{[process.demand_process, policy, '₹' + fmt(metrics.terminal_wealth), fmt(metrics.fill_rate) + '%', fmt(metrics.lost_sales), '₹' + fmt(metrics.unpaid_holding_cost), fmt(metrics.censored_demand_days), policy === 'Information enabled' ? '₹' + fmt(effect.difference_mean) : ''].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>;
             }))}</tbody>
           </table>
         </div>
@@ -551,8 +553,8 @@ export default function DynamicLab() {
           <p style={{ color: '#91a196', fontSize: 11, lineHeight: 1.6 }}>Parameter: <b>{sensitivity.parameter}</b>. Each point uses {sensitivity.replications_per_policy_per_value} paired replications. {sensitivity.interpretation}</p>
           <button onClick={downloadSensitivityReplications} style={{ margin: '4px 0 12px', background: '#17251b', color: '#dff2cf', border: '1px solid #536c4d', borderRadius: 8, padding: '9px 12px', fontSize: 11, cursor: 'pointer' }}>Export all sensitivity replications (CSV)</button>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, minWidth: 760 }}>
-            <thead><tr>{['Parameter value','No information: wealth','Information: wealth','Paired wealth effect','95% interval'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
-            <tbody>{sensitivity.results.map((r: any, i: number) => { const effect = r.paired_effects.find((x: any) => x.metric === 'terminal_wealth'); return <tr key={i}>{[fmt(Number(r.parameter_value)), '₹' + fmt(r.mean_terminal_wealth_by_policy['No paid information']), '₹' + fmt(r.mean_terminal_wealth_by_policy['Information enabled']), '₹' + fmt(effect.difference_mean), '[' + fmt(effect.ci_95_low) + ', ' + fmt(effect.ci_95_high) + ']'].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>; })}</tbody>
+            <thead><tr>{['Parameter value','No information: wealth','Information: wealth','Paired wealth effect','95% interval','No-info unpaid holding','Info unpaid holding','No-info censored days','Info censored days'].map(x=><th key={x} style={{ textAlign: 'left', color: '#819487', padding: 10, borderBottom: '1px solid #314337' }}>{x}</th>)}</tr></thead>
+            <tbody>{sensitivity.results.map((r: any, i: number) => { const effect = r.paired_effects.find((x: any) => x.metric === 'terminal_wealth'); return <tr key={i}>{[fmt(Number(r.parameter_value)), '₹' + fmt(r.mean_terminal_wealth_by_policy['No paid information']), '₹' + fmt(r.mean_terminal_wealth_by_policy['Information enabled']), '₹' + fmt(effect.difference_mean), '[' + fmt(effect.ci_95_low) + ', ' + fmt(effect.ci_95_high) + ']', '₹' + fmt(r.mean_unpaid_holding_cost_by_policy['No paid information']), '₹' + fmt(r.mean_unpaid_holding_cost_by_policy['Information enabled']), fmt(r.mean_censored_demand_days_by_policy['No paid information']), fmt(r.mean_censored_demand_days_by_policy['Information enabled'])].map((x: string, j: number)=><td key={j} style={{ padding: 10, color: j === 0 ? '#dff2cf' : '#aab9ad', borderBottom: '1px solid #203126' }}>{x}</td>)}</tr>; })}</tbody>
           </table>
         </div>
       </section>}
