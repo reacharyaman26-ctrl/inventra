@@ -198,7 +198,8 @@ def test_portfolio_api_accepts_inbound_pipeline_and_preserves_supplier_for_po_wo
     assert row["supplier_name"] == "Northwind Supplies"
     assert row["eligible_inbound_units"] == 6
     assert row["available_inventory_for_replenishment"] == 8
-    assert "does not simulate demand timing" in response.json()["inventory_pipeline_note"]
+    assert "single full inbound receipt" in response.json()["inventory_pipeline_note"]
+    assert "newly recommended order is excluded" in response.json()["inventory_pipeline_note"]
 
 
 
