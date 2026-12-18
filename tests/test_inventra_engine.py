@@ -354,3 +354,30 @@ def test_policy_lead_time_protection_window_matches_arrival_timing(lead_time, ex
     from inventra_engine import _lead_protection_days
 
     assert _lead_protection_days(lead_time) == expected
+
+
+def test_shift_detector_uses_strictly_historical_baseline():
+    from advanced_models import detect_demand_shifts
+
+    window = 7
+    series = [2] * window + [10] * window
+    result = detect_demand_shifts(series, window=window, threshold=2.0)
+
+    assert result["Baseline mean"].eq(2.0).all()
+    assert result.loc[: 2 * window - 2, "Standardised deviation"].isna().all()
+    assert not result.loc[: 2 * window - 2, "Shift flag"].any()
+    assert result.loc[2 * window - 1, "Shift flag"]
+
+
+def test_shift_detector_past_results_are_invariant_to_future_appends():
+    from advanced_models import detect_demand_shifts
+
+    prefix = [2, 3, 2, 1, 2, 3, 2, 2, 4, 2, 3, 1, 2, 2, 2, 2, 2, 2]
+    extended = prefix + [30, 35, 40, 45, 50, 55]
+    prior = detect_demand_shifts(prefix, window=6)
+    later = detect_demand_shifts(extended, window=6)
+
+    pd.testing.assert_frame_equal(
+        prior,
+        later.iloc[: len(prefix)].reset_index(drop=True),
+    )
