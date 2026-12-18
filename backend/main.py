@@ -1140,7 +1140,15 @@ def dynamic_sensitivity(
                 str(policy): float(group["censored_demand_days"].mean())
                 for policy, group in detail.groupby("policy", sort=False)
             },
-            "paired_effects": [wealth, fill, lost, next(item for item in effects if item["metric"] == "censored_demand_days")],
+            "mean_unpaid_holding_cost_by_policy": {
+                str(policy): float(group["unpaid_holding_cost"].mean())
+                for policy, group in detail.groupby("policy", sort=False)
+            },
+            "paired_effects": [
+                wealth, fill, lost,
+                next(item for item in effects if item["metric"] == "censored_demand_days"),
+                next(item for item in effects if item["metric"] == "unpaid_holding_cost"),
+            ],
             "replication_results": json.loads(detail.to_json(orient="records")),
         })
     return {
