@@ -946,7 +946,7 @@ def dynamic_regime_experiment(
                 "policy": str(policy),
                 **{f"{metric}_mean": float(group[metric].mean()) for metric in (
                     "terminal_wealth", "fill_rate", "lost_sales",
-                    "information_cost", "censored_demand_days", "cash_constraint_days",
+                    "information_cost", "unpaid_holding_cost", "censored_demand_days", "cash_constraint_days",
                     "high_regime_days", "low_regime_days"
                 )}
             }
@@ -1204,6 +1204,7 @@ def dynamic_stress_test(
                 "policy": str(policy),
                 "mean_terminal_wealth": float(group["terminal_wealth"].mean()),
                 "sd_terminal_wealth": float(group["terminal_wealth"].std(ddof=1)),
+                "mean_unpaid_holding_cost": float(group["unpaid_holding_cost"].mean()),
                 "mean_fill_rate": float(group["fill_rate"].mean()),
                 "mean_lost_sales": float(group["lost_sales"].mean()),
                 "mean_censored_demand_days": float(group["censored_demand_days"].mean()),
