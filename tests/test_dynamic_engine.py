@@ -147,9 +147,14 @@ def test_dynamic_sensitivity_endpoint_varies_one_factor_and_returns_paired_effec
     assert [row["parameter_value"] for row in result["results"]] == [0, 2]
     assert len(result["results"]) == 2
     for row in result["results"]:
-        assert len(row["paired_effects"]) == 3
+        assert len(row["paired_effects"]) == 5
         wealth = next(x for x in row["paired_effects"] if x["metric"] == "terminal_wealth")
+        liability = next(x for x in row["paired_effects"] if x["metric"] == "unpaid_holding_cost")
         assert wealth["replications"] == 3
+        assert liability["replications"] == 3
+        assert set(row["mean_unpaid_holding_cost_by_policy"]) == {
+            "No paid information", "Information enabled"
+        }
 
 
 def test_dynamic_sensitivity_rejects_unapproved_parameters():
