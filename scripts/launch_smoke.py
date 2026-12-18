@@ -14,8 +14,10 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
+import zipfile
 
 BASE_URL = os.getenv(
     "INVENTRA_BASE_URL", "https://inventra-beta-seven.vercel.app"
@@ -137,6 +139,50 @@ def main():
     if "detail" not in error_payload:
         raise RuntimeError(f"Unexpected validation error payload: {error_payload}")
     print("PASS POST /api/analyze rejects duplicate field mappings (HTTP 400)")
+
+    dynamic_fields = {"replications": "4", "seed": "17", "horizon": "20"}
+    dynamic_body = urllib.parse.urlencode(dynamic_fields).encode("utf-8")
+    dynamic_result = json.loads(request(
+        "/api/dynamic-experiment",
+        dynamic_body,
+        "application/x-www-form-urlencoded",
+    ))
+    replication_rows = dynamic_result.get("replication_results") or []
+    policies = {row.get("policy") for row in replication_rows}
+    if len(replication_rows) != 8 or policies != {
+        "Information enabled", "No paid information"
+    }:
+        raise RuntimeError("Dynamic experiment did not return four paired replications.")
+    print("PASS POST /api/dynamic-experiment (four paired replications)")
+
+    ledger = [{
+        "kind": "dynamic-smoke",
+        "configuration": dynamic_result.get("configuration", {}),
+        "result": {"replication_results": replication_rows},
+        "reproducibility": dynamic_result.get("reproducibility", {}),
+    }]
+    package_body = urllib.parse.urlencode({
+        "ledger_json": json.dumps(ledger)
+    }).encode("utf-8")
+    package = request(
+        "/api/research-package",
+        package_body,
+        "application/x-www-form-urlencoded",
+    )
+    with zipfile.ZipFile(io.BytesIO(package)) as archive:
+        names = set(archive.namelist())
+        required_files = {
+            "manifest.json", "experiment_ledger.json",
+            "replication_results.csv", "paired_policy_differences.csv",
+        }
+        if not required_files.issubset(names):
+            raise RuntimeError(f"Research package is missing files: {required_files - names}")
+        manifest = json.loads(archive.read("manifest.json"))
+        if manifest.get("replication_row_count") != 8:
+            raise RuntimeError(f"Unexpected replication count in manifest: {manifest}")
+        if manifest.get("paired_policy_difference_row_count") != 4:
+            raise RuntimeError(f"Unexpected paired-row count in manifest: {manifest}")
+    print("PASS POST /api/research-package (manifest and paired export verified)")
     print("INVENTRA smoke checks passed.")
 
 
