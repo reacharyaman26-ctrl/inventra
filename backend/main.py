@@ -947,7 +947,7 @@ def dynamic_regime_experiment(
                 **{f"{metric}_mean": float(group[metric].mean()) for metric in (
                     "terminal_wealth", "fill_rate", "lost_sales",
                     "information_cost", "censored_demand_days", "cash_constraint_days",
-                    "high_regime_days", "low_regime_days", "censored_demand_days"
+                    "high_regime_days", "low_regime_days"
                 )}
             }
             for policy, group in detail.groupby("policy", sort=False)
