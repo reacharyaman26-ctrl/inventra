@@ -57,9 +57,9 @@ def analyse_supplier_history(
             data = data.drop_duplicates(subset=["_po_id"], keep="first").copy()
             duplicate_records_removed = before - len(data)
     data["_supplier"] = data[supplier_column].astype("string").str.strip()
-    data["_ordered"] = pd.to_datetime(data[order_date_column], errors="coerce", utc=True)
-    data["_promised"] = pd.to_datetime(data[promised_date_column], errors="coerce", utc=True)
-    data["_received"] = pd.to_datetime(data[received_date_column], errors="coerce", utc=True)
+    data["_ordered"] = pd.to_datetime(data[order_date_column], format="mixed", errors="coerce", utc=True)
+    data["_promised"] = pd.to_datetime(data[promised_date_column], format="mixed", errors="coerce", utc=True)
+    data["_received"] = pd.to_datetime(data[received_date_column], format="mixed", errors="coerce", utc=True)
     data = data.dropna(subset=["_supplier", "_ordered", "_promised", "_received"])
     data = data[data["_supplier"] != ""]
     data = data[(data["_received"] >= data["_ordered"]) &
