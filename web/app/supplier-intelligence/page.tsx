@@ -52,7 +52,8 @@ export default function SupplierIntelligence(){
  const save=()=>{
   if(!result?.suppliers)return;
   const payload={saved_at:new Date().toISOString(),prior:result.prior,suppliers:result.suppliers};
-  localStorage.setItem('inventra-supplier-estimates',JSON.stringify(payload));setSaved(true);
+  try{localStorage.setItem('inventra-supplier-estimates',JSON.stringify(payload));setSaved(true);setNotice('Supplier estimates saved in this browser.');}
+  catch{setSaved(false);setNotice('Browser storage is unavailable or full. Export the supplier CSV to keep a copy; estimates were not saved.');}
  };
  const exportCsv=()=>{
   if(!result?.suppliers?.length)return;
