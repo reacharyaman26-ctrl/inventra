@@ -15,7 +15,7 @@ Use the current release for controlled demonstrations and research with syntheti
 ## Verified in this review
 
 - Production deployment state: READY; production alias includes `inventra-beta-seven.vercel.app`.
-- `GET /api/health`: HTTP 200 and reports commit `0cf802d539cb31719704b1a6ffccde7ae706c737`.
+- `GET /api/health`: HTTP 200 and reports commit `49bc911247f1f101e71b1477c683c8bbecfcf7f6`.
 - Latest live smoke test against the exact production commit: all 18 public routes returned HTTP 200.
 - Live synthetic CSV checks: `POST /api/inspect` and `POST /api/analyze` returned HTTP 200; analysis returned eight forecast-method result rows and a separate final-holdout result.
 - Python suite on the merged source: 196 tests passed in a Vercel Python 3.13 sandbox after installing backend requirements and test dependencies. Python bytecode compilation passed. GitHub Actions test and validation workflows for this production commit both completed successfully.
@@ -28,7 +28,7 @@ Use the current release for controlled demonstrations and research with syntheti
 
 ### Verification still outstanding
 
-- Repeat `scripts/launch_smoke.py` against the exact production commit `0cf802d539cb31719704b1a6ffccde7ae706c737`, including synthetic CSV upload and analysis.
+- Repeat `scripts/launch_smoke.py` against the exact production commit `49bc911247f1f101e71b1477c683c8bbecfcf7f6`, including synthetic CSV upload and analysis.
 - Complete manual browser interaction, mobile layout, keyboard and screen-reader QA; prior attempts did not establish successful browser-based testing.
 - Investigate the 228.52 MB deployment bundle warning. The build succeeds, but the warning has not been resolved.
 - Refresh this review whenever a new production commit is released.
