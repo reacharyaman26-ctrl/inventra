@@ -834,7 +834,7 @@ def dynamic_experiment(
 
     metrics = [
         "terminal_wealth", "fill_rate", "lost_sales", "procurement_cost",
-        "holding_cost", "information_cost", "information_days",
+        "holding_cost", "unpaid_holding_cost", "information_cost", "information_days",
         "censored_demand_days", "cash_constraint_days",
     ]
     policy_summary = []
