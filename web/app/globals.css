@@ -71,3 +71,27 @@
 .supplier-app .table-mini th{background:#142018;color:#93a695;position:sticky;top:0;padding:12px 10px}
 .supplier-app .table-mini td{padding:11px 10px;border-bottom:1px solid rgba(151,183,144,.09)}
 @media(max-width:700px){.inventra-chart{height:210px}.dynamic-app{padding:18px 12px 40px!important}.dynamic-app section{padding:16px!important}.supplier-app .inventra-main{padding:16px 12px 45px!important}.supplier-app .inventra-main>div:nth-child(2) h1{font-size:38px!important}}
+
+/* Guided onboarding and simplified workspace controls */
+.workspace-tools{position:relative}
+.workspace-tools summary{list-style:none;cursor:pointer;padding:10px 13px;border:1px solid #304337;border-radius:9px;background:#17231c;color:#dce9dd;font-size:11px;font-weight:700;white-space:nowrap}
+.workspace-tools summary::-webkit-details-marker{display:none}
+.workspace-tools summary:after{content:"⌄";margin-left:9px;color:#c8f27a}
+.workspace-tools[open] summary{border-color:#9ab76c}
+.workspace-tools-menu{position:absolute;right:0;top:calc(100% + 7px);z-index:40;min-width:210px;display:grid;gap:3px;padding:8px;border:1px solid #35483a;border-radius:12px;background:#101a13;box-shadow:0 16px 40px rgba(0,0,0,.4)}
+.workspace-tools-menu a{padding:11px 12px;border-radius:7px;color:#c3d0c5;font-size:12px}
+.workspace-tools-menu a:hover,.workspace-tools-menu a:focus-visible{background:#1a2b20;color:#c8f27a;outline:none}
+.getting-started{margin:0 0 18px;padding:22px!important;border:1px solid rgba(200,242,122,.25)!important;background:linear-gradient(135deg,rgba(25,42,28,.98),rgba(12,21,15,.98))!important}
+.getting-started-heading{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.getting-started-heading h2{margin:8px 0 6px;font-size:clamp(20px,2.4vw,27px);letter-spacing:-.8px}
+.getting-started-heading p,.getting-started-step p{margin:0;color:#9aa99e;font-size:12px;line-height:1.65}
+.guide-dismiss{width:32px;height:32px;border:1px solid #3a4e3c;border-radius:8px;background:#142019;color:#b9c8ba;font-size:20px;cursor:pointer}
+.getting-started-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:19px}
+.getting-started-step{display:flex;gap:12px;padding:15px;border:1px solid rgba(154,184,151,.16);border-radius:12px;background:rgba(6,13,9,.35)}
+.getting-started-step>span{flex:0 0 27px;width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:#c8f27a;color:#10180e;font-size:12px;font-weight:900}
+.getting-started-step b{display:block;font-size:12px;margin:4px 0 5px}
+.getting-started-step button{margin-top:11px;padding:0;border:0;background:transparent;color:#c8f27a;font-size:11px;font-weight:800;cursor:pointer}
+.getting-started-step button:hover{text-decoration:underline;text-underline-offset:4px}
+.getting-started-foot{margin-top:13px;color:#82958a;font-size:10px;line-height:1.6}
+@media(max-width:900px){.getting-started-steps{grid-template-columns:1fr}.getting-started-step{padding:13px}}
+@media(max-width:720px){.inventra-app .topbar{align-items:flex-start;gap:12px;flex-direction:column}.inventra-app .top-actions{width:100%;display:flex;flex-wrap:wrap;gap:8px}.workspace-tools-menu{left:0;right:auto}}
