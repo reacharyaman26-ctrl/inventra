@@ -21,7 +21,7 @@ const fmt=(v:any)=>v==null?'—':new Intl.NumberFormat('en-GB',{maximumFractionD
 export default function SupplierIntelligence(){
  const picker=useRef<HTMLInputElement>(null);
  const [file,setFile]=useState<File|null>(null),[columns,setColumns]=useState<string[]>([]);
- const [supplier,setSupplier]=useState(''),[ordered,setOrdered]=useState(''),[promised,setPromised]=useState(''),[received,setReceived]=useState('');
+ const [supplier,setSupplier]=useState(''),[ordered,setOrdered]=useState(''),[promised,setPromised]=useState(''),[received,setReceived]=useState(''),[poColumn,setPoColumn]=useState('');
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState('Import completed purchase-order records to begin.'),[result,setResult]=useState<any>(null);
  const [saved,setSaved]=useState(false);
  const choices=useMemo(()=>[
@@ -37,13 +37,14 @@ export default function SupplierIntelligence(){
    const find=(words:string[],fallback:string)=>cols.find((x:string)=>words.some(w=>x.toLowerCase().includes(w)))||fallback;
    setSupplier(find(['supplier','vendor'],cols[0]||''));setOrdered(find(['order date','po date','purchase date'],cols.find((x:string)=>x.toLowerCase().includes('date'))||cols[0]||''));
    setPromised(find(['promised','expected','due'],cols[0]||''));setReceived(find(['received','receipt','actual delivery'],cols[0]||''));
+   setPoColumn(find(['purchase order id','po number','po id','order id'],''));
    setNotice('Records inspected. Confirm the four column mappings and analyse.');
   }catch(e:any){setNotice(e.message);}finally{setBusy(false);}
  };
  const run=async()=>{
   if(!file)return;setBusy(true);setResult(null);setSaved(false);setNotice('Estimating completed-order reliability and lead-time distributions…');
   try{
-   const fd=new FormData();fd.append('file',await uploadFile(file));fd.append('supplier_column',supplier);fd.append('order_date_column',ordered);fd.append('promised_date_column',promised);fd.append('received_date_column',received);
+   const fd=new FormData();fd.append('file',await uploadFile(file));fd.append('supplier_column',supplier);fd.append('order_date_column',ordered);fd.append('promised_date_column',promised);fd.append('received_date_column',received);if(poColumn)fd.append('purchase_order_column',poColumn);
    const r=await fetch(API+'/supplier-performance',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Supplier analysis failed.');
    setResult(j);setNotice('Supplier performance analysis complete. Review sample sizes and prior assumptions.');
   }catch(e:any){setNotice(e.message);}finally{setBusy(false);}
@@ -69,12 +70,13 @@ export default function SupplierIntelligence(){
    <button className="action-btn primary" onClick={()=>picker.current?.click()} disabled={busy}><FileUp size={13} style={{display:'inline',marginRight:7}}/>Import PO / receipt dataset</button>
    {columns.length>0&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12,marginTop:16}}>
     {choices.map(([name,value,set]:any)=><label key={name}><span style={label}>{name}</span><select style={field} value={value} onChange={e=>set(e.target.value)}>{columns.map((col:string)=><option key={col} value={col}>{col}</option>)}</select></label>)}
+    <label><span style={label}>Purchase-order ID / number (optional)</span><select style={field} value={poColumn} onChange={e=>setPoColumn(e.target.value)}><option value="">Not supplied</option>{columns.map((col:string)=><option key={col} value={col}>{col}</option>)}</select></label>
    </div>}
    {columns.length>0&&<button className="action-btn primary" style={{marginTop:14}} onClick={run} disabled={busy}><Play size={13} style={{display:'inline',marginRight:7}}/>{busy?'Analysing…':'Analyse supplier performance'}</button>}
   </div>
   <div style={{fontSize:11,color:'#a7b8aa',padding:'11px 14px',border:'1px solid #2a3b2e',borderRadius:9,background:'#101a13',marginBottom:14}}>{busy?'◌ ':''}{notice}</div>
   {result&&<><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:10,marginBottom:14}}>
-   { [['SUPPLIERS ANALYSED',fmt(result.suppliers.length)],['VALID COMPLETED ORDERS',fmt(result.valid_completed_orders)],['EXCLUDED RECORDS',fmt(result.excluded_records)],['RELIABILITY PRIOR',fmt(result.prior.prior_mean*100)+'%']].map(([k,v])=><div key={k} style={panel}><div className="signal-tag">{k}</div><div style={{fontSize:25,fontWeight:850,marginTop:11,color:'#dff2cf'}}>{v}</div></div>)}
+   { [['SUPPLIERS ANALYSED',fmt(result.suppliers.length)],['VALID COMPLETED ORDERS',fmt(result.valid_completed_orders)],['DUPLICATE ROWS REMOVED',fmt(result.duplicate_records_removed||0)],['EXCLUDED RECORDS',fmt(result.excluded_records)],['RELIABILITY PRIOR',fmt(result.prior.prior_mean*100)+'%']].map(([k,v])=><div key={k} style={panel}><div className="signal-tag">{k}</div><div style={{fontSize:25,fontWeight:850,marginTop:11,color:'#dff2cf'}}>{v}</div></div>)}
   </div>
   <div style={{...panel,marginBottom:14}}>
    <div style={{...panel,marginBottom:14}}><div className="section-head"><h2>Supplier reliability landscape</h2><span>POSTERIOR ESTIMATES</span></div><div style={{height:Math.max(220,Math.min(440,result.suppliers.length*34)),width:"100%"}}><ResponsiveContainer width="100%" height="100%"><BarChart data={result.suppliers.slice(0,12).map((x:any)=>({supplier:x.supplier,reliability:Number(x.posterior_on_time_reliability||0)*100,observed:Number(x.observed_on_time_rate||0)*100}))} layout="vertical" margin={{top:4,right:18,left:18,bottom:4}}><CartesianGrid stroke="rgba(151,190,143,.12)" horizontal={false}/><XAxis type="number" domain={[0,100]} tick={{fill:"#718579",fontSize:9}} axisLine={false} tickLine={false}/><YAxis type="category" dataKey="supplier" width={115} tick={{fill:"#a9b9ab",fontSize:10}} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:"#101a13",border:"1px solid #344b37",borderRadius:10,color:"#eaf2e8",fontSize:11}} formatter={(v:any)=>Number(v).toFixed(1)+"%"}/><Bar dataKey="reliability" name="Posterior reliability" fill="#c8f27a" radius={[0,5,5,0]}/><Bar dataKey="observed" name="Observed on-time rate" fill="#83b9ff" radius={[0,5,5,0]}/></BarChart></ResponsiveContainer></div><p style={{fontSize:10,color:"#82958a",lineHeight:1.6}}>Top 12 suppliers by input order. Posterior estimates shrink small samples toward the stated prior; observed rates are shown alongside for comparison.</p></div><div className="section-head"><h2>02 / Supplier scorecard</h2><button className="action-btn" onClick={exportCsv}><Download size={12} style={{display:'inline',marginRight:6}}/>Export CSV</button></div>
