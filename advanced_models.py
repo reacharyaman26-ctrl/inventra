@@ -179,7 +179,14 @@ def rolling_origin_backtest(series, *, initial_window: int = 30, step: int = 1) 
 
 
 def detect_demand_shifts(series, *, window: int = 14, threshold: float = 2.0) -> pd.DataFrame:
-    """Flag rolling-mean deviations from an initial baseline; descriptive, not causal."""
+    """Flag rolling-mean deviations from a fixed, strictly historical baseline.
+
+    The first window observations establish the baseline. A shift is not
+    evaluated until a complete, non-overlapping post-baseline window exists.
+    This prevents early observations from being scored against a baseline that
+    contains future demand. The detector is descriptive, not causal, and its
+    fixed baseline is not designed to adapt to gradual drift.
+    """
     raw_values = np.asarray(series, dtype=float)
     if raw_values.ndim != 1 or not np.all(np.isfinite(raw_values)) or np.any(raw_values < 0):
         raise ValueError("Demand series must be one-dimensional, finite and non-negative.")
@@ -193,18 +200,23 @@ def detect_demand_shifts(series, *, window: int = 14, threshold: float = 2.0) ->
     values = pd.Series(raw_values)
     if len(values) < window * 2:
         raise ValueError("At least two rolling windows are required.")
-    baseline = values.iloc[:window * 2]
+
+    baseline = values.iloc[:window]
     mean = float(baseline.mean())
     sd = float(baseline.std(ddof=1))
     rolling = values.rolling(window, min_periods=window).mean()
+    # Only evaluate a full rolling window that begins after the baseline.
+    first_evaluable = 2 * int(window) - 1
     z = (rolling - mean) / max(sd / np.sqrt(window), 1e-9)
+    evaluable = pd.Series(np.arange(len(values)) >= first_evaluable, index=values.index)
+    z = z.where(evaluable)
     return pd.DataFrame({
         "Observation": np.arange(len(values)),
         "Actual demand": values,
         f"{window}-day rolling mean": rolling,
         "Baseline mean": mean,
         "Standardised deviation": z,
-        "Shift flag": z.abs() >= threshold,
+        "Shift flag": (z.abs() >= threshold).fillna(False),
     })
 
 
