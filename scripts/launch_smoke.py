@@ -30,7 +30,12 @@ ROUTES = (
 )
 
 
-def request(path: str, data: bytes | None = None, content_type: str | None = None):
+def request(
+    path: str,
+    data: bytes | None = None,
+    content_type: str | None = None,
+    expected_status: int = 200,
+):
     headers = {"User-Agent": "INVENTRA-launch-smoke/1.0"}
     if content_type:
         headers["Content-Type"] = content_type
@@ -38,12 +43,17 @@ def request(path: str, data: bytes | None = None, content_type: str | None = Non
     try:
         with urllib.request.urlopen(req, timeout=45) as response:
             body = response.read()
-            if response.status != 200:
-                raise RuntimeError(f"{path}: expected HTTP 200, got {response.status}")
+            if response.status != expected_status:
+                raise RuntimeError(
+                    f"{path}: expected HTTP {expected_status}, got {response.status}"
+                )
             return body
     except urllib.error.HTTPError as exc:
-        detail = exc.read(500).decode("utf-8", errors="replace")
-        raise RuntimeError(f"{path}: HTTP {exc.code}: {detail}") from exc
+        body = exc.read()
+        if exc.code == expected_status:
+            return body
+        detail = body[:500].decode("utf-8", errors="replace")
+        raise RuntimeError(f"{path}: expected HTTP {expected_status}, got {exc.code}: {detail}") from exc
 
 
 def multipart(fields: dict[str, str], filename: str, content: bytes):
@@ -95,7 +105,9 @@ def main():
     inspected = json.loads(request("/api/inspect", inspect_body, inspect_type))
     if inspected.get("rows") != 100 or inspected.get("suggested", {}).get("product") != "sku":
         raise RuntimeError(f"Unexpected inspect response: {inspected}")
-    print("PASS POST /api/inspect")
+    if "preview" in inspected:
+        raise RuntimeError("Inspect response unexpectedly includes raw uploaded-row previews.")
+    print("PASS POST /api/inspect (schema only; no raw-row preview)")
 
     fields = {
         "date_column": "date",
@@ -111,6 +123,20 @@ def main():
             "Analysis did not return the expected forecast benchmark and final holdout."
         )
     print(f"PASS POST /api/analyze ({len(metrics)} forecast methods; final holdout present)")
+
+    invalid_fields = {
+        "date_column": "date",
+        "product_column": "date",
+        "quantity_column": "quantity",
+        "selected_product": "SKU-SMOKE",
+    }
+    invalid_body, invalid_type = multipart(invalid_fields, "inventra-smoke.csv", csv_bytes)
+    error_payload = json.loads(
+        request("/api/analyze", invalid_body, invalid_type, expected_status=400)
+    )
+    if "detail" not in error_payload:
+        raise RuntimeError(f"Unexpected validation error payload: {error_payload}")
+    print("PASS POST /api/analyze rejects duplicate field mappings (HTTP 400)")
     print("INVENTRA smoke checks passed.")
 
 
