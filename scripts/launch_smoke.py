@@ -224,6 +224,69 @@ def main():
     if not calibration.get("training") or not calibration.get("test") or not calibration.get("forecast_metrics"):
         raise RuntimeError(f"Demand calibration response is incomplete: {calibration}")
     print("PASS POST /api/demand-calibration (chronological train/test split)")
+
+    assumptions = [
+        {
+            "product": sku,
+            "unit_cost": 3,
+            "selling_price": 8,
+            "on_hand": 2,
+            "lead_time": 3,
+            "supplier_reliability": 0.9,
+            "delay_days": 2,
+            "moq": 1,
+            "capacity": 100,
+            "target_service_level": 0.9,
+            "holding_cost": 0.05,
+            "salvage_value": 1,
+        }
+        for sku in ("SKU-A", "SKU-B", "SKU-C")
+    ]
+    portfolio_fields = {
+        "date_column": "date",
+        "product_column": "sku",
+        "quantity_column": "quantity",
+        "opening_cash": "1000",
+        "assumptions_json": json.dumps(assumptions),
+    }
+    portfolio_body, portfolio_type = multipart(
+        portfolio_fields, "inventra-portfolio-smoke.csv", multi_csv
+    )
+    portfolio = json.loads(
+        request("/api/portfolio-optimise", portfolio_body, portfolio_type)
+    )
+    if len(portfolio.get("allocation") or []) != 3 or len(portfolio.get("capital_frontier") or []) != 5:
+        raise RuntimeError("Portfolio API did not return three product allocations and five capital scenarios.")
+    print("PASS POST /api/portfolio-optimise (three products and capital frontier)")
+
+    supplier_output = io.StringIO()
+    supplier_writer = csv.writer(supplier_output)
+    supplier_writer.writerow([
+        "supplier", "order_date", "promised_date", "received_date", "po_id"
+    ])
+    supplier_writer.writerows([
+        ["Supplier A", "2026-01-01", "2026-01-05", "2026-01-05", "PO-1"],
+        ["Supplier A", "2026-01-10", "2026-01-14", "2026-01-15", "PO-2"],
+        ["Supplier B", "2026-01-03", "2026-01-08", "2026-01-07", "PO-3"],
+        ["Supplier B", "bad-date", "2026-01-10", "2026-01-11", "PO-4"],
+    ])
+    supplier_fields = {
+        "supplier_column": "supplier",
+        "order_date_column": "order_date",
+        "promised_date_column": "promised_date",
+        "received_date_column": "received_date",
+        "purchase_order_column": "po_id",
+    }
+    supplier_body, supplier_type = multipart(
+        supplier_fields, "inventra-supplier-smoke.csv",
+        supplier_output.getvalue().encode("utf-8"),
+    )
+    supplier = json.loads(
+        request("/api/supplier-performance", supplier_body, supplier_type)
+    )
+    if supplier.get("valid_completed_orders") != 3:
+        raise RuntimeError(f"Supplier API returned unexpected completed-order count: {supplier}")
+    print("PASS POST /api/supplier-performance (invalid date excluded)")
     print("INVENTRA smoke checks passed.")
 
 
