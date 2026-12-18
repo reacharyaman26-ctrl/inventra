@@ -216,3 +216,16 @@ def test_multi_sku_forecast_rejects_reused_mapping_columns():
     )
     assert response.status_code == 400
     assert "different" in response.json()["detail"]
+
+
+def test_inspect_does_not_echo_raw_uploaded_rows():
+    response = client.post(
+        "/api/inspect",
+        files={"file": ("sales.csv", sales_csv(30), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["rows"] == 30
+    assert payload["columns"] == ["date", "sku", "quantity"]
+    assert "preview" not in payload
+    assert "SKU-A" not in json.dumps(payload)
