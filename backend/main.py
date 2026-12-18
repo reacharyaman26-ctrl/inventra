@@ -1008,7 +1008,7 @@ def dynamic_model_robustness(
             "mean_outcomes_by_policy": {
                 str(policy): {
                     metric: float(group[metric].mean())
-                    for metric in ("terminal_wealth", "fill_rate", "lost_sales", "censored_demand_days", "cash_constraint_days")
+                    for metric in ("terminal_wealth", "fill_rate", "lost_sales", "unpaid_holding_cost", "censored_demand_days", "cash_constraint_days")
                 }
                 for policy, group in detail.groupby("policy", sort=False)
             },
