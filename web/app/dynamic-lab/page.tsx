@@ -334,6 +334,7 @@ export default function DynamicLab() {
     ['Mean terminal wealth', 'terminal_wealth_mean', '₹'],
     ['Mean fill rate', 'fill_rate_mean', '%'],
     ['Mean lost sales', 'lost_sales_mean', ' units'],
+    ['Censored demand days', 'censored_demand_days_mean', ' days'],
     ['Information spend', 'information_cost_mean', '₹'],
     ['Unpaid holding liability', 'unpaid_holding_cost_mean', '₹'],
     ['Information samples', 'information_days_mean', ''],
@@ -345,6 +346,7 @@ export default function DynamicLab() {
       <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.2em', fontWeight: 800 }}>RESEARCH ENGINE / PHASE 03</div>
       <h1 style={{ fontSize: 'clamp(32px,5vw,52px)', letterSpacing: '-.05em', margin: '12px 0' }}>Dynamic Bayesian lab<span style={{ color: '#b9e878' }}>.</span></h1>
       <p style={{ maxWidth: 760, color: '#91a196', lineHeight: 1.7, fontSize: 14 }}>Run paired Monte Carlo experiments comparing a capital-constrained replenishment policy with and without paid demand information. Both policies face the same simulated latent demand path in each replication.</p>
+      <p style={{ maxWidth: 760, color: '#d6b47c', lineHeight: 1.65, fontSize: 11, marginTop: 9 }}>Stockout days create censored observations: recorded sales are only a lower bound on demand. The current Bayesian update skips those days rather than treating sales as complete demand; the experiment reports how many observation days were censored.</p>
       <section style={{ ...panel, marginTop: 24 }}>
         <div style={{ color: '#b9e878', fontSize: 10, letterSpacing: '.18em', fontWeight: 800 }}>EMPIRICAL INPUT / CALIBRATION</div>
         <h2 style={{ fontSize: 19, margin: '8px 0' }}>Calibrate the simulator from observed sales</h2>
