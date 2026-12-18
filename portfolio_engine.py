@@ -60,6 +60,73 @@ def _cdf_one(dist, value: int) -> float:
     return float(nbinom.cdf(value, shape, prob))
 
 
+def _pmf_one(dist, value: int) -> float:
+    if value < 0:
+        return 0.0
+    if dist[0] == "poisson":
+        return float(poisson.pmf(value, dist[1]))
+    shape, prob = dist[1]
+    return float(nbinom.pmf(value, shape, prob))
+
+
+def _stockout_probability_with_timed_inbound(
+    *, daily_mean: float, daily_variance: float, opening_stock: int,
+    inbound_units: int, inbound_due_days: int, horizon_days: int,
+) -> float:
+    """Probability of any lead-window stockout with one receipt at its due day.
+
+    Demand before the receipt must fit in opening stock. Demand after receipt
+    must fit in opening stock plus the receipt. A receipt on/after the horizon
+    cannot prevent a stockout inside that horizon.
+    """
+    horizon = int(horizon_days)
+    stock = max(int(opening_stock), 0)
+    inbound = max(int(inbound_units), 0)
+    due = int(inbound_due_days)
+    if horizon <= 0:
+        return 0.0
+
+    if inbound == 0 or due >= horizon:
+        total = _distribution(daily_mean * horizon, daily_variance * horizon)
+        return float(np.clip(_survival_one(total, stock + 1), 0.0, 1.0))
+
+    if due <= 0:
+        total = _distribution(daily_mean * horizon, daily_variance * horizon)
+        return float(np.clip(_survival_one(total, stock + inbound + 1), 0.0, 1.0))
+
+    before = _distribution(daily_mean * due, daily_variance * due)
+    after_days = horizon - due
+    after = _distribution(daily_mean * after_days, daily_variance * after_days)
+    no_stockout = 0.0
+    for demand_before in range(stock + 1):
+        no_stockout += (
+            _pmf_one(before, demand_before)
+            * _cdf_one(after, stock + inbound - demand_before)
+        )
+    return float(np.clip(1.0 - no_stockout, 0.0, 1.0))
+
+
+def _portfolio_lead_time_stockout_probability(item: dict[str, Any]) -> float:
+    """Mix timed-inbound stockout risk over on-time and delayed supplier lead times."""
+    reliability = float(item["supplier_reliability"])
+    lead = int(item["lead_time"])
+    delay = int(item["delay_days"])
+    scenarios = [(1.0, lead)] if reliability >= 1.0 or delay == 0 else [
+        (reliability, lead), (1.0 - reliability, lead + delay)
+    ]
+    risk = 0.0
+    for weight, horizon in scenarios:
+        risk += weight * _stockout_probability_with_timed_inbound(
+            daily_mean=item["daily_mean"],
+            daily_variance=item["daily_variance"],
+            opening_stock=int(np.floor(item["on_hand"])),
+            inbound_units=int(np.floor(item["inbound_units"])),
+            inbound_due_days=int(item["inbound_due_days"]),
+            horizon_days=horizon,
+        )
+    return float(np.clip(risk, 0.0, 1.0))
+
+
 def _survival(components, threshold: int) -> float:
     return float(sum(weight * _survival_one(dist, threshold)
                      for weight, dist in components))
@@ -224,7 +291,8 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "service_level_shortfall": float(max(0.0, x["target_service_level"] - achieved_service)),
             "cash_allocated": float(orders[sku] * x["unit_cost"]),
             "expected_marginal_contribution": float(contributions[sku]),
-            "estimated_lead_time_stockout_probability": _survival(x["dist"], int(np.floor(position)) + 1),
+            "estimated_lead_time_stockout_probability": _portfolio_lead_time_stockout_probability(x),
+            "stockout_probability_basis": "Opening stock plus existing inbound only; receipts count from their due day; the new recommendation is excluded until it arrives.",
             "unit_cost": x["unit_cost"], "selling_price": x["selling_price"],
             "lead_time_days": x["lead_time"],
             "supplier_reliability_assumption": x["supplier_reliability"],
@@ -247,7 +315,8 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "Historical sales are a demand proxy and do not reveal censored demand during stockouts.",
             "Daily demand increments are assumed independent; supplier lateness is represented by a two-point on-time/delayed mixture.",
             "Supplier reliability, delay days, MOQ, capacity, costs, prices, opening stock, inbound purchase-order quantities and due dates, and salvage values are user-supplied assumptions, not inferred from sales.",
-            "Inbound quantities due after the new supplier's baseline lead time are excluded from the inventory position. Eligible inbound units are treated as an offset to aggregate lead-time demand; intra-period stockout timing before their receipt is not simulated, so the reported risk may understate exposure when receipts arrive partway through the lead-time window.",
+            "The lead-time stockout probability is a first-passage calculation over the on-time and delayed lead-time scenarios. Existing inbound units count only from their due day; the new recommended order is excluded because it cannot prevent stockouts before it arrives. Demand increments are independent and moment-matched Poisson/negative-binomial distributions.",
+            "The greedy expected-contribution allocator remains an aggregate approximation: it offsets eligible inbound units against lead-time demand and does not fully optimise the timing of interim lost sales or receipt-level cash flows.",
             "Expected contribution and stockout probabilities are modelled, not observed profit or guaranteed savings.",
             "The first order for each product must meet its MOQ; supplier capacity is a per-planning-cycle cap.",
             "Allocation search is capped by the configured incremental-unit limit (maximum 5,000 units per run)."
