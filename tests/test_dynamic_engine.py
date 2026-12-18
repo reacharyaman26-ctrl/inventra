@@ -963,3 +963,34 @@ def test_holding_cost_cannot_create_unexplained_negative_cash():
         + result.ending_inventory * 4 * 0.75
         - result.unpaid_holding_cost
     )
+
+
+
+def test_dynamic_episode_counts_stockout_days_as_censored_observations():
+    result = simulate_dynamic_episode(
+        seed=12, horizon=8, opening_cash=0, opening_inventory=0,
+        unit_cost=4, selling_price=8, lead_time=1,
+        prior_shape=100, prior_rate=1, acquire_information=False,
+    )
+    assert result.censored_demand_days == 8
+    assert result.lost_sales == result.total_demand
+    assert result.censored_demand_days <= 8
+
+
+def test_paired_policy_summary_and_effects_include_censored_observation_days():
+    from dynamic_engine import paired_bootstrap_effects
+
+    detail, summary = compare_information_policies(
+        replications=4, seed=56, horizon=10, opening_cash=0,
+        opening_inventory=0, unit_cost=4, selling_price=8,
+        lead_time=1, prior_shape=100, prior_rate=1,
+        acquire_information=False,
+    )
+    assert "censored_demand_days" in detail.columns
+    assert "censored_demand_days" in summary.columns.get_level_values(0)
+    effects = paired_bootstrap_effects(
+        detail, metrics=["censored_demand_days"],
+        seed=7, bootstrap_samples=100,
+    )
+    assert effects[0]["metric"] == "censored_demand_days"
+    assert effects[0]["replications"] == 4
