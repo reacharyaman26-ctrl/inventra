@@ -316,7 +316,7 @@ def optimise_portfolio(products: list[dict[str, Any]], *, opening_cash: float,
             "Daily demand increments are assumed independent; supplier lateness is represented by a two-point on-time/delayed mixture.",
             "Supplier reliability, delay days, MOQ, capacity, costs, prices, opening stock, inbound purchase-order quantities and due dates, and salvage values are user-supplied assumptions, not inferred from sales.",
             "The lead-time stockout probability is a first-passage calculation over the on-time and delayed lead-time scenarios. Existing inbound units count only from their due day; the new recommended order is excluded because it cannot prevent stockouts before it arrives. Demand increments are independent and moment-matched Poisson/negative-binomial distributions.",
-            "The greedy expected-contribution allocator remains an aggregate approximation: it offsets eligible inbound units against lead-time demand and does not fully optimise the timing of interim lost sales or receipt-level cash flows.",
+            "The greedy expected-contribution allocator and target service-level order quantity remain aggregate approximations: they offset eligible inbound units against lead-time demand and do not fully optimise interim lost sales, timed target-stock quantiles or receipt-level cash flows.",
             "Expected contribution and stockout probabilities are modelled, not observed profit or guaranteed savings.",
             "The first order for each product must meet its MOQ; supplier capacity is a per-planning-cycle cap.",
             "Allocation search is capped by the configured incremental-unit limit (maximum 5,000 units per run)."
