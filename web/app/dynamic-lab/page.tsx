@@ -335,6 +335,7 @@ export default function DynamicLab() {
     ['Mean fill rate', 'fill_rate_mean', '%'],
     ['Mean lost sales', 'lost_sales_mean', ' units'],
     ['Information spend', 'information_cost_mean', '₹'],
+    ['Unpaid holding liability', 'unpaid_holding_cost_mean', '₹'],
     ['Information samples', 'information_days_mean', ''],
     ['Cash-constrained days', 'cash_constraint_days_mean', ''],
   ];
