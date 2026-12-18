@@ -1234,6 +1234,7 @@ async def supplier_performance(
     order_date_column: str = Form(...),
     promised_date_column: str = Form(...),
     received_date_column: str = Form(...),
+    purchase_order_column: str | None = Form(None),
 ) -> dict[str, Any]:
     """Estimate supplier delivery performance from completed PO records."""
     frame = await read_table(file)
@@ -1243,6 +1244,7 @@ async def supplier_performance(
             order_date_column=order_date_column,
             promised_date_column=promised_date_column,
             received_date_column=received_date_column,
+            purchase_order_column=purchase_order_column or None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
