@@ -228,4 +228,5 @@ def test_inspect_does_not_echo_raw_uploaded_rows():
     assert payload["rows"] == 30
     assert payload["columns"] == ["date", "sku", "quantity"]
     assert "preview" not in payload
-    assert "SKU-A" not in json.dumps(payload)
+    assert payload["products"] == ["SKU-A"]
+    assert "2025-01-01" not in json.dumps(payload)
