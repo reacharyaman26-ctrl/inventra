@@ -370,6 +370,7 @@ def test_shift_detector_uses_strictly_historical_baseline():
 
 
 def test_shift_detector_past_results_are_invariant_to_future_appends():
+    import pandas as pd
     from advanced_models import detect_demand_shifts
 
     prefix = [2, 3, 2, 1, 2, 3, 2, 2, 4, 2, 3, 1, 2, 2, 2, 2, 2, 2]
