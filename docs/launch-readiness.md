@@ -28,7 +28,6 @@ Use the current release for controlled demonstrations and research with syntheti
 
 ### Verification still outstanding
 
-- Repeat `scripts/launch_smoke.py` against the exact production commit `49bc911247f1f101e71b1477c683c8bbecfcf7f6`, including synthetic CSV upload and analysis.
 - Complete manual browser interaction, mobile layout, keyboard and screen-reader QA; prior attempts did not establish successful browser-based testing.
 - Investigate the 228.52 MB deployment bundle warning. The build succeeds, but the warning has not been resolved.
 - Refresh this review whenever a new production commit is released.
@@ -46,7 +45,7 @@ Use the current release for controlled demonstrations and research with syntheti
 | Monitoring and support | Basic health endpoint exists; full operational monitoring/support commitments are not established | Add error monitoring, alert ownership, incident process, uptime monitoring, support route and recovery runbook |
 | Forecast/model validation | Synthetic and historical research tests exist; no broad customer-grade validation claim | Evaluate across multiple real, permissioned datasets and SKUs using frozen rolling-origin holdouts; publish limitations and calibration evidence |
 | Accessibility and UX | Production build passes; manual browser QA incomplete | Complete keyboard, screen-reader, mobile, empty/error/loading-state and cross-browser testing |
-| Deployment size | Build succeeds with a 228.51 MB warning | Identify largest bundled dependencies, exclude non-runtime assets, and set an agreed size budget |
+| Deployment size | Build succeeds with a 228.52 MB warning | Identify largest bundled dependencies, exclude non-runtime assets, and set an agreed size budget |
 
 ## Changes in the latest release
 
