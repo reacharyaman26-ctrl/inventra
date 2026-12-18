@@ -183,6 +183,47 @@ def main():
         if manifest.get("paired_policy_difference_row_count") != 4:
             raise RuntimeError(f"Unexpected paired-row count in manifest: {manifest}")
     print("PASS POST /api/research-package (manifest and paired export verified)")
+
+    multi_output = io.StringIO()
+    multi_writer = csv.writer(multi_output)
+    multi_writer.writerow(["date", "sku", "quantity"])
+    for sku, offset in (("SKU-A", 0), ("SKU-B", 4), ("SKU-C", 8)):
+        for index in range(100):
+            quantity = max(
+                0,
+                round(16 + offset + 3 * ((index % 7) - 3) + (5 if index >= 70 else 0)),
+            )
+            multi_writer.writerow([
+                (start + dt.timedelta(days=index)).isoformat(), sku, quantity
+            ])
+    multi_csv = multi_output.getvalue().encode("utf-8")
+    multi_fields = {
+        "date_column": "date",
+        "product_column": "sku",
+        "quantity_column": "quantity",
+        "max_products": "3",
+    }
+    multi_body, multi_type = multipart(multi_fields, "inventra-multi-sku-smoke.csv", multi_csv)
+    multi_result = json.loads(request("/api/analyze-multiple", multi_body, multi_type))
+    sku_summary = multi_result.get("sku_summary") or []
+    if len(sku_summary) != 3:
+        raise RuntimeError(f"Cross-SKU analysis did not return three SKU summaries: {multi_result}")
+    print("PASS POST /api/analyze-multiple (three synthetic SKUs)")
+
+    calibration_fields = {
+        "date_column": "date",
+        "demand_column": "quantity",
+        "train_fraction": "0.8",
+    }
+    calibration_body, calibration_type = multipart(
+        calibration_fields, "inventra-calibration-smoke.csv", multi_csv
+    )
+    calibration = json.loads(
+        request("/api/demand-calibration", calibration_body, calibration_type)
+    )
+    if not calibration.get("training") or not calibration.get("test") or not calibration.get("forecast_metrics"):
+        raise RuntimeError(f"Demand calibration response is incomplete: {calibration}")
+    print("PASS POST /api/demand-calibration (chronological train/test split)")
     print("INVENTRA smoke checks passed.")
 
 
