@@ -2,7 +2,7 @@
 
 **Review date:** 19 December 2026  
 **Production URL:** https://inventra-beta-seven.vercel.app  
-**Reviewed production commit:** `0cf802d539cb31719704b1a6ffccde7ae706c737`
+**Reviewed production commit:** `49bc911247f1f101e71b1477c683c8bbecfcf7f6`
 
 ## Release decision
 
@@ -16,11 +16,10 @@ Use the current release for controlled demonstrations and research with syntheti
 
 - Production deployment state: READY; production alias includes `inventra-beta-seven.vercel.app`.
 - `GET /api/health`: HTTP 200 and reports commit `0cf802d539cb31719704b1a6ffccde7ae706c737`.
-- Latest live smoke test: all 18 public routes returned HTTP 200.
-- Live synthetic CSV smoke test: `POST /api/inspect` and `POST /api/analyze` returned HTTP 200.
-- The live analysis smoke test returned eight forecast-method result rows and a separate final-holdout result.
-- Python suite on the merged release source: 196 tests passed in a Vercel Python 3.13 sandbox. GitHub CI checks on the merged PR also passed; CI's configured Python 3.12 runtime remains the release compatibility gate.
-- Frontend production build passed under Node 24 and generated all 18 static pages. Shared first-load JavaScript is approximately 103 kB.
+- Latest live smoke test against the exact production commit: all 18 public routes returned HTTP 200.
+- Live synthetic CSV checks: `POST /api/inspect` and `POST /api/analyze` returned HTTP 200; analysis returned eight forecast-method result rows and a separate final-holdout result.
+- Python suite on the merged source: 196 tests passed in a Vercel Python 3.13 sandbox after installing backend requirements and test dependencies. Python bytecode compilation passed. GitHub Actions test and validation workflows for this production commit both completed successfully.
+- The PR #62 production build completed successfully: Next.js compiled, lint/type checks passed, all 18 static pages generated and deployment completed. Shared first-load JavaScript is approximately 103 kB.
 - Dependency audit initially identified a high-severity PostCSS advisory through Next.js. PR #57 merged the PostCSS fix, adding a direct PostCSS dependency and pinning the transitive dependency to `^8.5.35`. The candidate branch passed `npm audit` with zero reported vulnerabilities; the merged production deployment is READY and the health endpoint reports the exact merged commit.
 - Browser-level visual and interaction testing has not been completed.
 - The latest production build completed and Vercel reported a 228.52 MB deployment bundle warning. Shared first-load JavaScript is approximately 103 kB; the deployment bundle warning remains under investigation.
@@ -32,7 +31,6 @@ Use the current release for controlled demonstrations and research with syntheti
 - Repeat `scripts/launch_smoke.py` against the exact production commit `0cf802d539cb31719704b1a6ffccde7ae706c737`, including synthetic CSV upload and analysis.
 - Complete manual browser interaction, mobile layout, keyboard and screen-reader QA; prior attempts did not establish successful browser-based testing.
 - Investigate the 228.52 MB deployment bundle warning. The build succeeds, but the warning has not been resolved.
-- Reconcile open pull requests #27, #29 and #54: review their changes against current `main`, run checks, and merge only if still applicable; close if superseded.
 - Refresh this review whenever a new production commit is released.
 
 ## Launch blockers before accepting customer data or payments
@@ -49,6 +47,10 @@ Use the current release for controlled demonstrations and research with syntheti
 | Forecast/model validation | Synthetic and historical research tests exist; no broad customer-grade validation claim | Evaluate across multiple real, permissioned datasets and SKUs using frozen rolling-origin holdouts; publish limitations and calibration evidence |
 | Accessibility and UX | Production build passes; manual browser QA incomplete | Complete keyboard, screen-reader, mobile, empty/error/loading-state and cross-browser testing |
 | Deployment size | Build succeeds with a 228.51 MB warning | Identify largest bundled dependencies, exclude non-runtime assets, and set an agreed size budget |
+
+## Changes in the latest release
+
+PR #62 added a three-step guided onboarding flow and simplified the workspace's primary navigation. Its six PR checks passed before merge. The live smoke test confirms route availability and the main synthetic upload/analysis API path; it does not replace browser-based visual or interaction QA.
 
 ## Safe pilot operating rules
 
