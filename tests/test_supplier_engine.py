@@ -122,3 +122,53 @@ def test_supplier_reliability_small_sample_is_prior_sensitive():
     assert conservative["posterior_on_time_reliability"] == pytest.approx(8 / 11)
     assert optimistic["posterior_on_time_reliability"] == pytest.approx(10.8 / 11)
     assert conservative["sample_warning"] is not None
+
+
+
+def test_duplicate_purchase_order_rows_are_counted_once_when_identical():
+    data = sample()
+    data["PO ID"] = ["PO-1", "PO-2", "PO-3", "PO-4", "PO-5"]
+    data = pd.concat([data, data.iloc[[1]]], ignore_index=True)
+    data.loc[5, "PO ID"] = "PO-2"
+    result = analyse_supplier_history(
+        data, supplier_column="Vendor", order_date_column="PO Date",
+        promised_date_column="Promised", received_date_column="Received",
+        purchase_order_column="PO ID",
+    )
+    vendor_a = next(row for row in result["suppliers"] if row["supplier"] == "A")
+    assert vendor_a["completed_orders"] == 3
+    assert result["valid_completed_orders"] == 5
+    assert result["duplicate_records_removed"] == 1
+    assert result["excluded_records"] == 0
+
+
+def test_conflicting_rows_with_same_purchase_order_id_are_rejected():
+    data = sample()
+    data["PO ID"] = ["PO-1", "PO-2", "PO-3", "PO-4", "PO-5"]
+    duplicate = data.iloc[[1]].copy()
+    duplicate.loc[:, "Received"] = "2026-01-16"
+    duplicate.loc[:, "PO ID"] = "PO-2"
+    data = pd.concat([data, duplicate], ignore_index=True)
+    with pytest.raises(ValueError, match="Conflicting rows share a purchase-order identifier"):
+        analyse_supplier_history(
+            data, supplier_column="Vendor", order_date_column="PO Date",
+            promised_date_column="Promised", received_date_column="Received",
+            purchase_order_column="PO ID",
+        )
+
+
+def test_purchase_order_duplicate_check_requires_complete_unique_identifiers():
+    data = sample()
+    data["PO ID"] = ["PO-1", "PO-2", "", "PO-4", "PO-5"]
+    with pytest.raises(ValueError, match="identifiers must be present"):
+        analyse_supplier_history(
+            data, supplier_column="Vendor", order_date_column="PO Date",
+            promised_date_column="Promised", received_date_column="Received",
+            purchase_order_column="PO ID",
+        )
+    with pytest.raises(ValueError, match="distinct columns"):
+        analyse_supplier_history(
+            sample(), supplier_column="Vendor", order_date_column="PO Date",
+            promised_date_column="Promised", received_date_column="Received",
+            purchase_order_column="Vendor",
+        )
