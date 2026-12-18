@@ -155,6 +155,13 @@ def test_dynamic_sensitivity_endpoint_varies_one_factor_and_returns_paired_effec
         assert set(row["mean_unpaid_holding_cost_by_policy"]) == {
             "No paid information", "Information enabled"
         }
+        assert set(row["mean_censored_demand_days_by_policy"]) == {
+            "No paid information", "Information enabled"
+        }
+        assert {item["metric"] for item in row["paired_effects"]} == {
+            "terminal_wealth", "fill_rate", "lost_sales",
+            "censored_demand_days", "unpaid_holding_cost",
+        }
 
 
 def test_dynamic_sensitivity_rejects_unapproved_parameters():
