@@ -117,7 +117,7 @@ export default function PortfolioLab(){
   </div>
   <div id="inventory-risk" style={{...panel,marginBottom:14}}>
    <div className="section-head"><div><h2>06 / Inventory risk intelligence</h2><span>SKU-LEVEL EXPOSURE / MODEL-DERIVED</span></div><span style={{color:'#c8f27a'}}>LIVE FROM THIS RUN</span></div>
-   <p style={{fontSize:10,color:'#82958a',lineHeight:1.65,marginBottom:14}}>The risk band is determined only by the modelled lead-time stockout probability. Days of cover, opening-stock capital and the excess-stock screen are separate context metrics. Missing or invalid probabilities are shown as unavailable, never as zero risk.</p>
+   <p style={{fontSize:10,color:'#82958a',lineHeight:1.65,marginBottom:14}}>The risk band uses the probability of stockout before the newly recommended order can arrive. Existing inbound units count only from their due day, across on-time and delayed supplier lead-time scenarios. Days of cover, opening-stock capital and the excess-stock screen are separate context metrics. Missing or invalid probabilities are shown as unavailable, never as zero risk.</p>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,marginBottom:14}}>
     <div className="result-kpi"><small>HIGH / ELEVATED RISK SKUS</small><strong>{riskRows.filter((x:any)=>x.risk_band==='HIGH'||x.risk_band==='ELEVATED').length}</strong></div>
     <div className="result-kpi"><small>OPENING STOCK CAPITAL</small><strong>{fmt(riskRows.reduce((a:number,x:any)=>a+(x.opening_stock_capital??0),0))}</strong></div>
