@@ -124,7 +124,11 @@ python -m pytest -q
 Report all assumptions, data-cleaning decisions, forecast benchmarks, validation rules and out-of-sample results. Distinguish observed sales from latent demand, and simulated stockouts from recorded stockouts. Do not claim global optimality, causal impact or real-world savings from this prototype.
 
 
-## Premium web application (in development)
+## Hosted research edition
+
+The hosted research edition is live at [inventra-beta-seven.vercel.app](https://inventra-beta-seven.vercel.app). It is operational as a controlled research prototype, not yet a commercial SaaS product. See the [launch-readiness review](docs/launch-readiness.md) for verified checks, known limitations and the gates that remain before customer data or payments should be accepted.
+
+## Web application architecture
 
 The separate premium interface is in \`web/\`. It preserves the original Streamlit research workbench at the repository root and uses the FastAPI adapter in \`backend/\` to expose the existing forecasting and inventory simulation code.
 
