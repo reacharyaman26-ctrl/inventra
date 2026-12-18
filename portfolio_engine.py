@@ -98,11 +98,22 @@ def _stockout_probability_with_timed_inbound(
     after_days = horizon - due
     after = _distribution(daily_mean * after_days, daily_variance * after_days)
     no_stockout = 0.0
-    for demand_before in range(stock + 1):
-        no_stockout += (
-            _pmf_one(before, demand_before)
-            * _cdf_one(after, stock + inbound - demand_before)
-        )
+    # Chunk the exact discrete convolution so large opening-stock inputs do
+    # not create an unbounded temporary array.
+    for start in range(0, stock + 1, 50000):
+        demand_before = np.arange(start, min(stock + 1, start + 50000))
+        if before[0] == "poisson":
+            before_pmf = poisson.pmf(demand_before, before[1])
+        else:
+            before_shape, before_prob = before[1]
+            before_pmf = nbinom.pmf(demand_before, before_shape, before_prob)
+        remaining = stock + inbound - demand_before
+        if after[0] == "poisson":
+            after_cdf = poisson.cdf(remaining, after[1])
+        else:
+            after_shape, after_prob = after[1]
+            after_cdf = nbinom.cdf(remaining, after_shape, after_prob)
+        no_stockout += float(np.dot(before_pmf, after_cdf))
     return float(np.clip(1.0 - no_stockout, 0.0, 1.0))
 
 
