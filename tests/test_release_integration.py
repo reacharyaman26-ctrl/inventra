@@ -230,3 +230,10 @@ def test_inspect_does_not_echo_raw_uploaded_rows():
     assert "preview" not in payload
     assert payload["products"] == ["SKU-A"]
     assert "2025-01-01" not in json.dumps(payload)
+
+
+def test_workspace_displays_persistent_prototype_data_safety_notice():
+    workspace = (ROOT / "web" / "app" / "workspace" / "page.tsx").read_text()
+    assert "Research prototype data safety notice" in workspace
+    assert "Do not upload personal, confidential or payment data" in workspace
+    assert "Outputs are estimates, not purchasing instructions" in workspace
