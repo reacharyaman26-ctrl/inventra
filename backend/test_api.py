@@ -124,3 +124,66 @@ def test_capital_intelligence_returns_bayesian_outputs():
     assert body["bayesian_reorder"]["reorder_point"] >= 0
     assert "net_value_of_information" in body["value_of_information"]
     assert len(body["assumptions"]) >= 3
+
+
+def test_analyze_excludes_non_finite_quantities():
+    csv = sales_csv().decode() + (
+        "\n2024-03-05,SKU-A,inf"
+        "\n2024-03-06,SKU-A,-inf"
+        "\n2024-03-07,SKU-A,nan"
+    )
+    response = client.post(
+        "/api/analyze",
+        data=mapping_fields(),
+        files={"file": ("sales.csv", csv.encode(), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data_quality"]["input_rows"] == 67
+    assert body["data_quality"]["valid_selected_sku_rows"] == 64
+    assert body["data_quality"]["excluded_rows"] == 3
+    assert body["metrics"]["units"] == sum(
+        10 + (index % 7) * 3 + (25 if index > 45 else 0)
+        for index in range(64)
+    )
+
+
+def test_analyze_multiple_excludes_non_finite_quantities():
+    start = date(2024, 1, 1)
+    valid_second_sku = "\n".join(
+        f"{start + timedelta(days=i)},SKU-B,{5 + (i % 4)}"
+        for i in range(30)
+    )
+    csv = sales_csv().decode() + "\n" + valid_second_sku + (
+        "\n2024-03-05,SKU-B,inf"
+        "\n2024-03-06,SKU-B,-inf"
+        "\n2024-03-07,SKU-B,nan"
+    )
+    response = client.post(
+        "/api/analyze-multiple",
+        data={"date_column": "Date", "product_column": "SKU",
+              "quantity_column": "Qty", "max_products": "2"},
+        files={"file": ("sales.csv", csv.encode(), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    summary = {row["SKU"]: row for row in response.json()["sku_summary"]}
+    assert set(summary) == {"SKU-A", "SKU-B"}
+    assert summary["SKU-B"]["Observations"] == 30
+    assert summary["SKU-B"]["Total units"] == sum(5 + (i % 4) for i in range(30))
+
+
+def test_portfolio_excludes_non_finite_quantities():
+    csv = sales_csv().decode() + (
+        "\n2024-03-05,SKU-A,inf"
+        "\n2024-03-06,SKU-A,-inf"
+        "\n2024-03-07,SKU-A,nan"
+    )
+    response = client.post(
+        "/api/portfolio-optimise",
+        data={"date_column": "Date", "product_column": "SKU",
+              "quantity_column": "Qty", "opening_cash": "1000",
+              "assumptions_json": '[{"product":"SKU-A","unit_cost":1,"selling_price":2}]'},
+        files={"file": ("sales.csv", csv.encode(), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["data_diagnostics"][0]["observations"] == 64
