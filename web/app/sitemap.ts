@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-const base = 'https://inventra-hackeraw012-3200.vercel.app';
+const base = 'https://inventra-beta-seven.vercel.app';
 export default function sitemap(): MetadataRoute.Sitemap {
   const pages = [
     ['', 1], ['/product', 0.9], ['/research', 0.8], ['/pricing', 0.7],
