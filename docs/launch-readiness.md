@@ -2,7 +2,7 @@
 
 **Review date:** 19 December 2026  
 **Production URL:** https://inventra-beta-seven.vercel.app  
-**Reviewed production commit:** `fa0e1f9fb7862583490433d20c05ae9a845c1ebc`
+**Reviewed production commit:** `5e07d85a7e8f6898b73b6a6ccaa3580629d13d1e`
 
 ## Release decision
 
@@ -15,17 +15,17 @@ Use the current release for controlled demonstrations and research with syntheti
 ## Verified in this review
 
 - Production deployment state: READY; production alias includes `inventra-beta-seven.vercel.app`.
-- `GET /api/health`: HTTP 200 and reports commit `fa0e1f9fb7862583490433d20c05ae9a845c1ebc`.
+- `GET /api/health`: HTTP 200 and reports commit `5e07d85a7e8f6898b73b6a6ccaa3580629d13d1e`.
 - `GET /sitemap.xml`: HTTP 200; all generated canonical URLs use `https://inventra-beta-seven.vercel.app`.
 - `GET /robots.txt`: HTTP 200; the sitemap directive points to `https://inventra-beta-seven.vercel.app/sitemap.xml`.
-- The production deployment for the sitemap/robots correction is READY and reports the exact merged commit.
+- The production deployment for the sitemap/robots correction is READY. The current production alias now serves the exact reviewed commit `5e07d85a7e8f6898b73b6a6ccaa3580629d13d1e`.
 - Latest live smoke test against the exact production commit: all 18 public routes returned HTTP 200.
 - Live synthetic CSV checks: `POST /api/inspect` and `POST /api/analyze` returned HTTP 200; analysis returned eight forecast-method result rows and a separate final-holdout result. The smoke suite also verified duplicate field mappings are rejected with HTTP 400, a four-replication paired Dynamic Lab experiment returns both policies, the Research Package ZIP contains a manifest and paired replication exports, cross-SKU analysis returns three SKU summaries, demand calibration returns a chronological training/test split, portfolio allocation returns three product allocations and a five-point capital frontier, and supplier analysis correctly excludes a deliberately invalid-date record.
 - Python suite on the merged source: 196 tests passed in a Vercel Python 3.13 sandbox after installing backend requirements and test dependencies. Python bytecode compilation passed. GitHub Actions test and validation workflows for this production commit both completed successfully.
 - The PR #62 production build completed successfully: Next.js compiled, lint/type checks passed, all 18 static pages generated and deployment completed. Shared first-load JavaScript is approximately 103 kB.
 - Dependency audit initially identified a high-severity PostCSS advisory through Next.js. PR #57 merged the PostCSS fix, adding a direct PostCSS dependency and pinning the transitive dependency to `^8.5.35`. The candidate branch passed `npm audit` with zero reported vulnerabilities; the merged production deployment is READY and the health endpoint reports the exact merged commit.
 - Browser-level visual and interaction testing has not been completed.
-- The latest production build completed and Vercel reported a 228.52 MB deployment bundle warning. Shared first-load JavaScript is approximately 103 kB; the deployment bundle warning remains under investigation.
+- The latest production build completed and Vercel reported a 228.53 MB deployment bundle warning. The current release also adds the reproducible research experiment-log CSV template at `docs/experiment-log-template.csv`. Shared first-load JavaScript is approximately 103 kB; the deployment bundle warning remains under investigation.
 
 ## Outstanding verification and launch blockers
 
