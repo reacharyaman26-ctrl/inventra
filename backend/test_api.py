@@ -128,9 +128,9 @@ def test_capital_intelligence_returns_bayesian_outputs():
 
 def test_analyze_excludes_non_finite_quantities():
     csv = sales_csv().decode() + (
-        "\\n2024-03-05,SKU-A,inf"
-        "\\n2024-03-06,SKU-A,-inf"
-        "\\n2024-03-07,SKU-A,nan"
+        "\n2024-03-05,SKU-A,inf"
+        "\n2024-03-06,SKU-A,-inf"
+        "\n2024-03-07,SKU-A,nan"
     )
     response = client.post(
         "/api/analyze",
