@@ -2,7 +2,8 @@
 
 **Review date:** 20 December 2026  
 **Production URL:** https://inventra-beta-seven.vercel.app  
-**Reviewed production commit:** `8c3a1b3e181f39eb7a289dbf99e023bb625acee5`
+**Current production commit:** `2da0bd32cb4134ea7a216440181483f74593bc0f`  
+**Application code audited:** `8c3a1b3e181f39eb7a289dbf99e023bb625acee5`
 
 ## Release decision
 
@@ -15,7 +16,7 @@ Use the current release for controlled demonstrations and research with syntheti
 ## Verified in this review
 
 - Production deployment state: READY; the production alias `inventra-beta-seven.vercel.app` is assigned to the reviewed release.
-- `GET /api/health`: HTTP 200 and reports commit `8c3a1b3e181f39eb7a289dbf99e023bb625acee5`.
+- `GET /api/health`: HTTP 200 and reports commit `2da0bd32cb4134ea7a216440181483f74593bc0f`.
 - All 18 public website and API routes in `scripts/launch_smoke.py` returned HTTP 200 on the exact production commit.
 - Nine synthetic API integration checks passed: upload inspection; eight-method forecast analysis with a separate chronological final holdout; duplicate-column mapping rejection; paired Dynamic Lab experiment; research-package ZIP manifest and paired exports; three-SKU analysis; chronological demand calibration; portfolio allocation with capital frontier; and supplier analysis excluding an invalid-date record.
 - Python test suite on the exact merged source: **199 tests passed** in a Vercel Python 3.13 sandbox; bytecode compilation passed. One non-failing Starlette deprecation warning was emitted because the test client currently uses `httpx`.
