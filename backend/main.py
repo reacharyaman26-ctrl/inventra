@@ -49,7 +49,7 @@ MAX_XLSX_MEMBERS = 1000
 
 async def read_table(file: UploadFile) -> pd.DataFrame:
     name = (file.filename or "").lower()
-    raw = await file.read()
+    raw = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Upload exceeds the 4 MB transfer limit. CSV files are compressed in your browser before upload; if the compressed file is still too large, filter the data or use a smaller export.")
     try:

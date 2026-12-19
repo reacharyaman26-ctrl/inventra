@@ -36,3 +36,10 @@ def test_gzip_upload_with_small_expanded_csv_is_read():
     assert frame.to_dict(orient="records") == [
         {"date": "2026-01-01", "sku": "A", "quantity": 3}
     ]
+
+
+def test_raw_upload_is_rejected_after_reading_only_limit_plus_one_bytes():
+    payload = b"x" * (5 * 1024 * 1024)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(read_table(upload("oversized.csv", payload)))
+    assert error.value.status_code == 413
