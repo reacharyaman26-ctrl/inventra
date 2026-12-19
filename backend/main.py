@@ -143,6 +143,9 @@ async def analyze(
     frame["_quantity"] = pd.to_numeric(frame[quantity_column], errors="coerce")
     frame["_product"] = frame[product_column].astype(str)
     frame = frame.dropna(subset=["_date", "_quantity", product_column])
+    # Reject NaN and +/- infinity before aggregation; non-finite quantities
+    # can otherwise poison demand statistics and downstream forecasts.
+    frame = frame[np.isfinite(frame["_quantity"].to_numpy(dtype=float))]
     frame = frame[(frame["_quantity"] > 0) & (frame["_product"] == str(selected_product))]
     valid_rows = int(len(frame))
     if frame.empty:
