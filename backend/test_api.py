@@ -178,4 +178,4 @@ def test_portfolio_excludes_non_finite_quantities():
         files={"file": ("sales.csv", csv.encode(), "text/csv")},
     )
     assert response.status_code == 200, response.text
-    assert response.json()["diagnostics"][0]["observations"] == 64
+    assert response.json()["data_diagnostics"][0]["observations"] == 64
