@@ -377,6 +377,7 @@ async def capital_intelligence(
     frame["_quantity"] = pd.to_numeric(frame[quantity_column], errors="coerce")
     frame["_product"] = frame[product_column].astype(str)
     frame = frame.dropna(subset=["_date", "_quantity"])
+    frame = frame[np.isfinite(frame["_quantity"].to_numpy(dtype=float))]
     frame = frame[(frame["_quantity"] > 0) & (frame["_product"] == str(selected_product))]
     if frame.empty:
         raise HTTPException(status_code=400, detail="No positive-quantity observations match this product.")
@@ -731,6 +732,7 @@ async def optimise(
     frame["_quantity"] = pd.to_numeric(frame[quantity_column], errors="coerce")
     frame["_product"] = frame[product_column].astype(str)
     frame = frame.dropna(subset=["_date", "_quantity"])
+    frame = frame[np.isfinite(frame["_quantity"].to_numpy(dtype=float))]
     frame = frame[(frame["_quantity"] > 0) & (frame["_product"] == str(selected_product))]
     if frame.empty:
         raise HTTPException(status_code=400, detail="No positive-quantity rows match this product.")
