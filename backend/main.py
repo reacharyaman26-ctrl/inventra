@@ -440,6 +440,7 @@ async def analyze_multiple(
     frame["_quantity"] = pd.to_numeric(frame[quantity_column], errors="coerce")
     frame["_product"] = frame[product_column].astype(str)
     frame = frame.dropna(subset=["_date", "_quantity", product_column])
+    frame = frame[np.isfinite(frame["_quantity"].to_numpy(dtype=float))]
     frame = frame[frame["_quantity"] > 0]
     valid_rows = int(len(frame))
     if frame.empty:
@@ -1294,6 +1295,7 @@ async def portfolio_optimise(
     data["_quantity"] = pd.to_numeric(data[quantity_column], errors="coerce")
     data["_product"] = data[product_column].astype(str)
     data = data.dropna(subset=["_date", "_quantity"])
+    data = data[np.isfinite(data["_quantity"].to_numpy(dtype=float))]
     data = data[data["_quantity"] > 0]
     if data.empty:
         raise HTTPException(status_code=400, detail="No positive-quantity sales observations were found.")
