@@ -2,7 +2,7 @@
 
 **Review date:** 19 December 2026  
 **Production URL:** https://inventra-beta-seven.vercel.app  
-**Reviewed production commit:** `49bc911247f1f101e71b1477c683c8bbecfcf7f6`
+**Reviewed production commit:** `fa0e1f9fb7862583490433d20c05ae9a845c1ebc`
 
 ## Release decision
 
@@ -15,7 +15,10 @@ Use the current release for controlled demonstrations and research with syntheti
 ## Verified in this review
 
 - Production deployment state: READY; production alias includes `inventra-beta-seven.vercel.app`.
-- `GET /api/health`: HTTP 200 and reports commit `49bc911247f1f101e71b1477c683c8bbecfcf7f6`.
+- `GET /api/health`: HTTP 200 and reports commit `fa0e1f9fb7862583490433d20c05ae9a845c1ebc`.
+- `GET /sitemap.xml`: HTTP 200; all generated canonical URLs use `https://inventra-beta-seven.vercel.app`.
+- `GET /robots.txt`: HTTP 200; the sitemap directive points to `https://inventra-beta-seven.vercel.app/sitemap.xml`.
+- The production deployment for the sitemap/robots correction is READY and reports the exact merged commit.
 - Latest live smoke test against the exact production commit: all 18 public routes returned HTTP 200.
 - Live synthetic CSV checks: `POST /api/inspect` and `POST /api/analyze` returned HTTP 200; analysis returned eight forecast-method result rows and a separate final-holdout result. The smoke suite also verified duplicate field mappings are rejected with HTTP 400, a four-replication paired Dynamic Lab experiment returns both policies, the Research Package ZIP contains a manifest and paired replication exports, cross-SKU analysis returns three SKU summaries, demand calibration returns a chronological training/test split, portfolio allocation returns three product allocations and a five-point capital frontier, and supplier analysis correctly excludes a deliberately invalid-date record.
 - Python suite on the merged source: 196 tests passed in a Vercel Python 3.13 sandbox after installing backend requirements and test dependencies. Python bytecode compilation passed. GitHub Actions test and validation workflows for this production commit both completed successfully.
