@@ -146,3 +146,36 @@ def test_analyze_excludes_non_finite_quantities():
         10 + (index % 7) * 3 + (25 if index > 45 else 0)
         for index in range(64)
     )
+
+
+def test_analyze_multiple_excludes_non_finite_quantities():
+    csv = sales_csv().decode() + (
+        "\n2024-03-05,SKU-B,inf"
+        "\n2024-03-06,SKU-B,-inf"
+        "\n2024-03-07,SKU-B,nan"
+    )
+    response = client.post(
+        "/api/analyze-multiple",
+        data={"date_column": "Date", "product_column": "SKU",
+              "quantity_column": "Qty", "max_products": "2"},
+        files={"file": ("sales.csv", csv.encode(), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    assert all(row["sku"] == "SKU-A" for row in response.json()["sku_summary"])
+
+
+def test_portfolio_excludes_non_finite_quantities():
+    csv = sales_csv().decode() + (
+        "\n2024-03-05,SKU-A,inf"
+        "\n2024-03-06,SKU-A,-inf"
+        "\n2024-03-07,SKU-A,nan"
+    )
+    response = client.post(
+        "/api/portfolio-optimise",
+        data={"date_column": "Date", "product_column": "SKU",
+              "quantity_column": "Qty", "opening_cash": "1000",
+              "assumptions_json": '[{"product":"SKU-A","unit_cost":1,"selling_price":2}]'},
+        files={"file": ("sales.csv", csv.encode(), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["diagnostics"][0]["observations"] == 64
