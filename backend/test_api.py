@@ -124,3 +124,25 @@ def test_capital_intelligence_returns_bayesian_outputs():
     assert body["bayesian_reorder"]["reorder_point"] >= 0
     assert "net_value_of_information" in body["value_of_information"]
     assert len(body["assumptions"]) >= 3
+
+
+def test_analyze_excludes_non_finite_quantities():
+    csv = sales_csv().decode() + (
+        "\\n2024-03-05,SKU-A,inf"
+        "\\n2024-03-06,SKU-A,-inf"
+        "\\n2024-03-07,SKU-A,nan"
+    )
+    response = client.post(
+        "/api/analyze",
+        data=mapping_fields(),
+        files={"file": ("sales.csv", csv.encode(), "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data_quality"]["input_rows"] == 67
+    assert body["data_quality"]["valid_selected_sku_rows"] == 64
+    assert body["data_quality"]["excluded_rows"] == 3
+    assert body["metrics"]["units"] == sum(
+        10 + (index % 7) * 3 + (25 if index > 45 else 0)
+        for index in range(64)
+    )
