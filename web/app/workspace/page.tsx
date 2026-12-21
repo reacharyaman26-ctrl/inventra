@@ -8,7 +8,6 @@ import '../inventra.css';
 const SystemScene=dynamic(()=>import('@/components/SystemScene'),{ssr:false,loading:()=> <div className="scene-wrap"><div className="scene-canvas"/></div>});
 const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
 const MAX_API_UPLOAD=4*1024*1024;
-const MAX_SOURCE_UPLOAD=20*1024*1024;
 const csvCell=(value:unknown)=>'"'+String(value??'').replaceAll('"','""')+'"';
 async function gzipCsv(csv:string,name:string):Promise<File>{
  if(typeof CompressionStream==='undefined')throw new Error('This browser does not support compressed uploads. Please use a recent version of Chrome or Edge.');
@@ -18,7 +17,6 @@ async function gzipCsv(csv:string,name:string):Promise<File>{
  return new File([compressed],name+'.csv.gz',{type:'application/gzip'});
 }
 async function prepareUploadFile(file:File,selectedColumns?:string[]):Promise<File>{
- if(file.size>MAX_SOURCE_UPLOAD)throw new Error('This file is larger than INVENTRA’s 20 MB browser-import limit.');
  const lower=file.name.toLowerCase();
  if(lower.endsWith('.xlsx')||lower.endsWith('.xls')){
   let XLSX:any;
