@@ -5,6 +5,7 @@ import { RegionSelector } from '@/components/RegionSelector';
 const navigation = [
   ['Platform', '/product'],
   ['Research', '/research'],
+  ['Experiment Lab', '/experimental-lab'],
   ['Pricing', '/pricing'],
   ['FAQ', '/faq'],
   ['Contact', '/contact'],
