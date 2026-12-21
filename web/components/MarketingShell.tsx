@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AuthActions } from '@/components/AuthActions';
 
 const navigation = [
   ['Platform', '/product'],
@@ -18,12 +19,15 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
         </Link>
         <nav className="mk-links" aria-label="Main navigation">
           {navigation.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}
+          <AuthActions />
           <Link href="/workspace" className="mk-nav-cta">Open workspace ↗</Link>
         </nav>
         <details className="mk-mobile-menu">
           <summary aria-label="Open navigation menu"><span>Menu</span><span aria-hidden="true">☰</span></summary>
           <nav className="mk-mobile-panel" aria-label="Mobile navigation">
             {navigation.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}
+            <Link href="/sign-in">Sign in</Link>
+            <Link href="/sign-up">Create account</Link>
             <Link href="/workspace" className="mk-mobile-cta">Open workspace ↗</Link>
           </nav>
         </details>
