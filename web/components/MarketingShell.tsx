@@ -22,27 +22,26 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
           {navigation.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}
           <RegionSelector />
           <AuthActions />
-          <Link href="/workspace" className="mk-nav-cta">Open workspace ↗</Link>
+          <Link href="/workspace" className="mk-nav-cta">Try research edition ↗</Link>
         </nav>
         <details className="mk-mobile-menu">
           <summary aria-label="Open navigation menu"><span>Menu</span><span aria-hidden="true">☰</span></summary>
           <nav className="mk-mobile-panel" aria-label="Mobile navigation">
             {navigation.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}
             <RegionSelector />
-            <Link href="/sign-in">Sign in</Link>
-            <Link href="/sign-up">Create account</Link>
-            <Link href="/workspace" className="mk-mobile-cta">Open workspace ↗</Link>
+            <Link href="/contact">Early access</Link>
+            <Link href="/workspace" className="mk-mobile-cta">Try research edition ↗</Link>
           </nav>
         </details>
       </header>
       <main className="mk-main">{children}</main>
       <footer className="mk-footer">
-        <div>© {new Date().getFullYear()} INVENTRA · Inventory decision intelligence</div>
+        <div>© {new Date().getFullYear()} INVENTRA · Research edition</div>
         <nav className="mk-footer-links" aria-label="Footer navigation">
           <Link href="/product">Platform</Link>
           <Link href="/workspace">Workspace</Link>
           <Link href="/research">Methodology</Link>
-          <Link href="/pricing">Pricing</Link>
+          <Link href="/pricing">Access</Link>
           <Link href="/faq">FAQ</Link>
           <Link href="/contact">Contact</Link>
           <Link href="/privacy">Privacy</Link>
