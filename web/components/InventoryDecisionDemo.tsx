@@ -2,10 +2,12 @@
 
 import {useMemo, useState} from 'react';
 import {ArrowUpRight, RotateCcw, SlidersHorizontal} from 'lucide-react';
+import {useRegion} from '@/components/RegionProvider';
 
 const initial = {dailyDemand:42,leadTime:8,safetyDays:3,onHand:180,cash:2400,unitCost:6.5};
 
 export function InventoryDecisionDemo(){
+  const {country,currency,formatMoney}=useRegion();
   const [values,setValues]=useState(initial);
   const [stress,setStress]=useState(false);
   const result=useMemo(()=>{
@@ -27,7 +29,8 @@ export function InventoryDecisionDemo(){
     const safe=Number.isFinite(parsed)?parsed:limits[key].min;
     setValues(v=>({...v,[key]:Math.min(limits[key].max,Math.max(limits[key].min,safe))}));
   };
-  const money=(n:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
+  const number=(n:number)=>new Intl.NumberFormat(country.locale,{maximumFractionDigits:0}).format(n);
+  const money=(n:number)=>formatMoney(n,{maximumFractionDigits:0});
   return <section className="id-demo" aria-labelledby="id-demo-title">
     <div className="id-demo-head">
       <div><div className="mk-kicker">INTERACTIVE PRODUCT PREVIEW</div><h2 id="id-demo-title">Test an inventory decision.</h2><p>Change the operating assumptions. See how the stock target and available cash move together, instantly in your browser.</p></div>
@@ -41,23 +44,23 @@ export function InventoryDecisionDemo(){
           ['leadTime','Supplier lead time','days',1,90],
           ['safetyDays','Safety-stock buffer','days',0,60],
           ['onHand','Current stock on hand','units',0,20000],
-          ['cash','Available purchasing cash','INR',0,1000000],
-          ['unitCost','Purchase cost per unit','INR / unit',0.01,100000],
+          ['cash','Available purchasing cash',currency,0,1000000],
+          ['unitCost','Purchase cost per unit',`${currency} / unit`,0.01,100000],
         ] as const).map(([key,label,unit,min,max])=><label className="id-demo-field" key={key}><span>{label}<small>{unit}</small></span><input type="number" min={min} max={max} step={key==='unitCost'?'0.5':'1'} value={values[key]} onChange={e=>set(key,e.target.value)}/></label>)}
         <button type="button" className={stress?'id-stress active':'id-stress'} onClick={()=>setStress(v=>!v)}><span><b>Demand shock</b><small>Model a 35% temporary uplift in daily demand</small></span><span className="id-toggle">{stress?'ON':'OFF'}</span></button>
       </div>
       <div className="id-demo-results">
         <div className="id-demo-results-head"><span>MODELLED REPLENISHMENT PLAN</span><span className="id-demo-live">● INSTANT UPDATE</span></div>
         <div className="id-demo-kpis">
-          <div><small>Target stock</small><strong>{result.target.toLocaleString('en-IN')}</strong><em>units incl. buffer</em></div>
-          <div><small>Suggested order</small><strong>{result.order.toLocaleString('en-IN')}</strong><em>units before cash limit</em></div>
-          <div><small>Cash-funded order</small><strong>{result.funded.toLocaleString('en-IN')}</strong><em>units affordable now</em></div>
+          <div><small>Target stock</small><strong>{number(result.target)}</strong><em>units incl. buffer</em></div>
+          <div><small>Suggested order</small><strong>{number(result.order)}</strong><em>units before cash limit</em></div>
+          <div><small>Cash-funded order</small><strong>{number(result.funded)}</strong><em>units affordable now</em></div>
           <div><small>Funding gap</small><strong>{money(result.gap)}</strong><em>unfunded order value</em></div>
         </div>
         <div className="id-demo-bars">
           <div className="id-bar-label"><span>Order funding coverage</span><b>{result.order===0?'No order needed':Math.round(result.funded/Math.max(1,result.order)*100)+'%'}</b></div>
           <div className="id-bar-track"><span style={{width:(result.order===0?100:Math.min(100,result.funded/result.order*100))+'%'}}/></div>
-          <div className="id-demo-facts"><div><small>Current stock cover</small><b>{result.cover.toFixed(1)} days</b></div><div><small>Estimated funded spend</small><b>{money(result.spend)}</b></div><div><small>Lead-time demand</small><b>{Math.ceil(result.leadDemand).toLocaleString('en-IN')} units</b></div></div>
+          <div className="id-demo-facts"><div><small>Current stock cover</small><b>{result.cover.toFixed(1)} days</b></div><div><small>Estimated funded spend</small><b>{money(result.spend)}</b></div><div><small>Lead-time demand</small><b>{number(Math.ceil(result.leadDemand))} units</b></div></div>
         </div>
         <div className="id-demo-foot"><span>Illustrative calculation, not a forecast or purchase order.</span><a href="/research">Read the methodology <ArrowUpRight size={13}/></a></div>
       </div>
