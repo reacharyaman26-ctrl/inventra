@@ -79,7 +79,7 @@ export default function Home(){
   setBusy(true);setNotice('Running rolling-origin forecast validation across selected SKUs…');setMultiSkuResult(null);
   try{
    if(!file)throw new Error('Import a dataset first.');
-   const fd=new FormData();fd.append('file',await prepareUploadFile(file));
+   const fd=new FormData();fd.append('file',await prepareUploadFile(file,[dateCol,productCol,qtyCol]));
    fd.append('date_column',dateCol);fd.append('product_column',productCol);fd.append('quantity_column',qtyCol);
    fd.append('max_products',String(multiSkuCount));
    const r=await fetch(API+'/analyze-multiple',{method:'POST',body:fd});const j=await r.json();
