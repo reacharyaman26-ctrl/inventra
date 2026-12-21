@@ -4,25 +4,25 @@ import {CustomerProofPanel,InventoryDecisionDemo} from '@/components/InventoryDe
 
 const modules = [
   ['Demand Intelligence', 'Inspect CSV and Excel sales data, map fields, aggregate SKU demand and compare forecasting methods with rolling-origin validation.', '/workspace', 'Open workspace'],
-  ['Procurement Optimiser', 'Evaluate replenishment policies against service-level targets, inventory recovery assumptions, lead times and available cash.', '/workspace', 'Open procurement'],
-  ['Capital Intelligence', 'Explore Bayesian demand uncertainty and the potential value of information when research itself has a cost.', '/workspace', 'Open capital tools'],
-  ['Portfolio Lab', 'Allocate a shared capital budget across SKUs using estimated marginal contribution, lead-time demand and supplier assumptions.', '/portfolio-lab', 'Open Portfolio Lab'],
-  ['Supplier Intelligence', 'Estimate supplier on-time reliability and lead-time distributions from completed purchase-order records.', '/supplier-intelligence', 'Open Supplier Intelligence'],
-  ['Dynamic Lab', 'Run paired Monte Carlo experiments, stress tests, sensitivity analysis and alternative demand-process robustness checks.', '/dynamic-lab', 'Open Dynamic Lab'],
-  ['Scenario Laboratory', 'Compare lower-demand, base and demand-shock cases to understand protection-stock requirements and cash-funding gaps.', '/scenario-lab', 'Open Scenario Lab'],
-  ['Purchase Order Workbench', 'Create local draft purchase orders by supplier, track workflow status and include eligible inbound inventory in planning.', '/workspace', 'Open workspace'],
-  ['Inventory Risk Intelligence', 'Screen SKU-level stockout exposure, days of cover and potential excess positions under stated model assumptions.', '/workspace', 'Open workspace'],
+  ['Procurement Optimiser', 'Explore replenishment policies against service-level targets, lead times, inventory assumptions and available cash. Outputs are planning estimates, not orders.', '/workspace', 'Open workspace'],
+  ['Capital Intelligence', 'Explore demand uncertainty and the modelled value of information when research itself has a cost.', '/workspace', 'Open capital tools'],
+  ['Portfolio Lab', 'Explore a heuristic allocation of a shared capital budget across SKUs using estimated marginal contribution and stated assumptions.', '/portfolio-lab', 'Open Portfolio Lab'],
+  ['Supplier Intelligence', 'Analyse supplied purchase-order history using a Beta-Binomial estimate with prior shrinkage and sample-size context.', '/supplier-intelligence', 'Open Supplier Intelligence'],
+  ['Dynamic Lab', 'Run paired Monte Carlo experiments, stress tests and sensitivity analysis under explicit demand-process assumptions.', '/dynamic-lab', 'Open Dynamic Lab'],
+  ['Scenario Laboratory', 'Compare lower-demand, base and demand-shock cases to understand protection-stock requirements and modelled cash-funding gaps.', '/scenario-lab', 'Open Scenario Lab'],
+  ['Purchase Order Workbench', 'Create local draft purchase-order records for planning and export. No orders are sent to suppliers.', '/workspace', 'Open workspace'],
+  ['Inventory Risk Intelligence', 'Explore modelled stockout exposure, days of cover and potential excess positions under stated assumptions.', '/workspace', 'Open workspace'],
 ];
 
 export default function Product() {
   return (
     <MarketingShell>
       <section className="mk-page-hero">
-        <div className="mk-kicker">THE PLATFORM</div>
-        <h1>A connected toolkit for inventory decisions.</h1>
-        <p>INVENTRA connects demand analysis, replenishment, supplier context and working-capital decisions. Each module is designed to make inputs and trade-offs visible.</p>
+        <div className="mk-kicker">RESEARCH EDITION · MODULE GUIDE</div>
+        <h1>A connected toolkit for inventory research.</h1>
+        <p>INVENTRA is an early-access research workspace. Use it to explore demand, replenishment and working-capital questions. Individual modules have different levels of maturity; inspect the methodology and validate outputs before operational use.</p>
         <div className="mk-actions">
-          <Link className="mk-button" href="/workspace">Open workspace ↗</Link>
+          <Link className="mk-button" href="/workspace">Try the workspace ↗</Link>
           <Link className="mk-button secondary" href="/research">Explore methodology</Link>
         </div>
       </section>
@@ -41,9 +41,14 @@ export default function Product() {
       </section>
       <section className="mk-section"><CustomerProofPanel/></section>
       <section className="mk-section mk-prose">
-        <h2>Designed around transparent decisions</h2>
-        <p>Recommendations depend on uploaded data, user-entered costs and assumptions. The application distinguishes historical observations from estimated parameters and simulated outcomes. It does not silently convert a scenario into a forecast or a heuristic into a proven optimum.</p>
-        <div className="mk-callout">The purchase-order workbench is a local planning tool. It does not send orders to suppliers, move money or update an external inventory system.</div>
+        <h2>What this release does not do</h2>
+        <ul>
+          <li>It does not create a private multi-user workspace or enforce customer-level data isolation.</li>
+          <li>It does not connect to live ERP, accounting, inventory or supplier systems.</li>
+          <li>It does not transmit purchase orders, move money or provide a payment service.</li>
+          <li>It does not guarantee forecast accuracy, stock availability, savings or optimal decisions.</li>
+        </ul>
+        <div className="mk-callout">Use synthetic, public or properly anonymised data in this release. Do not upload confidential customer records, personal information, trade secrets or credentials.</div>
       </section>
     </MarketingShell>
   );
