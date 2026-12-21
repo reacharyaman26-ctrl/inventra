@@ -5,7 +5,6 @@ import {ArrowLeft,Database,FileUp,Play,Download,Truck,ClipboardList,PackageCheck
 import {Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
 const MAX_UPLOAD=4*1024*1024;
-const MAX_SOURCE_UPLOAD=20*1024*1024;
 const csvCell=(value:unknown)=>'"'+String(value??'').replaceAll('"','""')+'"';
 async function gzipCsv(csv:string,name:string):Promise<File>{
  if(typeof CompressionStream==='undefined')throw new Error('Use a recent version of Chrome or Edge for compressed workbook imports.');
@@ -14,7 +13,6 @@ async function gzipCsv(csv:string,name:string):Promise<File>{
  return new File([blob],name+'.csv.gz',{type:'application/gzip'});
 }
 async function uploadFile(file:File,selectedColumns?:string[]):Promise<File>{
- if(file.size>MAX_SOURCE_UPLOAD)throw new Error('This file is larger than INVENTRA’s 20 MB browser-import limit.');
  const lower=file.name.toLowerCase();
  if(lower.endsWith('.xlsx')||lower.endsWith('.xls')){
   const XLSX:any=await import('xlsx');
@@ -38,6 +36,21 @@ async function uploadFile(file:File,selectedColumns?:string[]):Promise<File>{
  }
  if(file.size>MAX_UPLOAD)throw new Error('This file must be CSV or Excel so INVENTRA can compress it in your browser.');
  return file;
+}
+async function inspectLocally(file:File):Promise<{columns:string[];suggested:{date:string;product:string;quantity:string};products:string[]}|null>{
+ const lower=file.name.toLowerCase();
+ if(!lower.endsWith('.xlsx')&&!lower.endsWith('.xls')&&!lower.endsWith('.csv'))return null;
+ const XLSX:any=await import('xlsx');
+ const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
+ const sheet=workbook.Sheets[workbook.SheetNames[0]];
+ if(!sheet)throw new Error('The workbook has no readable worksheet.');
+ const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:''}) as unknown[][];
+ if(rows.length<2)throw new Error('The first worksheet does not contain a header and data rows.');
+ const columns=(rows[0]||[]).map(v=>String(v??'').trim());
+ const detect=(pattern:RegExp)=>columns.find(h=>pattern.test(h.toLowerCase()))||'';
+ const productColumn=detect(/stockcode|product|sku|item/);
+ const products=productColumn?Array.from(new Set(rows.slice(1).map(row=>String(row?.[columns.indexOf(productColumn)]??'').trim()).filter(Boolean))).slice(0,500):[];
+ return {columns,suggested:{date:detect(/date|time|day/),product:productColumn,quantity:detect(/quantity|qty|units|demand/)},products};
 }
 const panel:React.CSSProperties={background:'linear-gradient(145deg,#111b14,#0d1510)',border:'1px solid #24362a',borderRadius:14,padding:18,minWidth:0};
 const field:React.CSSProperties={width:'100%',background:'#0a130d',border:'1px solid #304236',borderRadius:7,color:'#e5eee5',padding:'9px 10px',fontSize:12};
@@ -63,8 +76,7 @@ export default function PortfolioLab(){
  const inspect=async(f:File)=>{
   setFile(f);setResult(null);setBusy(true);setNotice('Inspecting product catalogue…');
   try{
-   const fd=new FormData();fd.append('file',await uploadFile(f));
-   const r=await fetch(API+'/inspect',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Dataset inspection failed.');
+   let j:any;const local=await inspectLocally(f);if(local){j=local;}else{const fd=new FormData();fd.append('file',await uploadFile(f));const r=await fetch(API+'/inspect',{method:'POST',body:fd});j=await r.json();if(!r.ok)throw new Error(j.detail||'Dataset inspection failed.');}
    setColumns(j.columns||[]);setDateCol(j.suggested?.date||j.columns[0]||'');setProductCol(j.suggested?.product||j.columns[0]||'');setQtyCol(j.suggested?.quantity||j.columns[0]||'');
    const skus=(j.products||[]).slice(0,40);
    setProducts(skus.map((product:string)=>({product,unit_cost:'4',selling_price:'9',on_hand:'0',inbound_units:'0',inbound_due_days:'0',lead_time:'3',holding_cost:'0.02',salvage_value:'0',supplier_name:'',supplier_reliability:'0.95',delay_days:'2',moq:'1',capacity:'500',target_service_level:'0.95'})));

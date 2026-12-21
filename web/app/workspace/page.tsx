@@ -8,7 +8,6 @@ import '../inventra.css';
 const SystemScene=dynamic(()=>import('@/components/SystemScene'),{ssr:false,loading:()=> <div className="scene-wrap"><div className="scene-canvas"/></div>});
 const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
 const MAX_API_UPLOAD=4*1024*1024;
-const MAX_SOURCE_UPLOAD=20*1024*1024;
 const csvCell=(value:unknown)=>'"'+String(value??'').replaceAll('"','""')+'"';
 async function gzipCsv(csv:string,name:string):Promise<File>{
  if(typeof CompressionStream==='undefined')throw new Error('This browser does not support compressed uploads. Please use a recent version of Chrome or Edge.');
@@ -17,8 +16,7 @@ async function gzipCsv(csv:string,name:string):Promise<File>{
  if(compressed.size>MAX_API_UPLOAD)throw new Error('The selected data is still larger than the secure transfer limit after compression. Try a smaller date range.');
  return new File([compressed],name+'.csv.gz',{type:'application/gzip'});
 }
-async function prepareUploadFile(file:File,selectedColumns?:string[]):Promise<File>{
- if(file.size>MAX_SOURCE_UPLOAD)throw new Error('This file is larger than INVENTRA’s 20 MB browser-import limit.');
+async function prepareUploadFile(file:File,selectedColumns?:string[],selectedProduct?:string):Promise<File>{
  const lower=file.name.toLowerCase();
  if(lower.endsWith('.xlsx')||lower.endsWith('.xls')){
   let XLSX:any;
@@ -35,7 +33,7 @@ async function prepareUploadFile(file:File,selectedColumns?:string[]):Promise<Fi
    : [detect(/date|time|day/),detect(/stockcode|product|sku|item/),detect(/quantity|qty|units|demand/)];
   if(indices.some(i=>i<0))throw new Error('Could not identify the date, product/SKU and quantity columns in the first worksheet.');
   const chosen=indices.map(i=>headers[i]);
-  const csv=[chosen.map(csvCell).join(','),...rows.slice(1).map(row=>indices.map(i=>csvCell(row?.[i]??'')).join(','))].join('\n');
+  const csv=[chosen.map(csvCell).join(','),...rows.slice(1).filter(row=>!selectedProduct||String(row?.[indices[1]]??'').trim()===selectedProduct).map(row=>indices.map(i=>csvCell(row?.[i]??'')).join(','))].join('\n');
   return gzipCsv(csv,file.name.replace(/\.(xlsx|xls)$/i,''));
  }
  if(lower.endsWith('.csv')&&typeof CompressionStream!=='undefined'){
@@ -46,6 +44,21 @@ async function prepareUploadFile(file:File,selectedColumns?:string[]):Promise<Fi
  }
  if(file.size>MAX_API_UPLOAD)throw new Error('This file needs to be a CSV or Excel workbook so INVENTRA can compress it in your browser.');
  return file;
+}
+async function inspectLocally(file:File):Promise<{columns:string[];suggested:{date:string;product:string;quantity:string};products:string[]}|null>{
+ const lower=file.name.toLowerCase();
+ if(!lower.endsWith('.xlsx')&&!lower.endsWith('.xls')&&!lower.endsWith('.csv'))return null;
+ const XLSX:any=await import('xlsx');
+ const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
+ const sheet=workbook.Sheets[workbook.SheetNames[0]];
+ if(!sheet)throw new Error('The workbook has no readable worksheet.');
+ const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:''}) as unknown[][];
+ if(rows.length<2)throw new Error('The first worksheet does not contain a header and data rows.');
+ const columns=(rows[0]||[]).map(v=>String(v??'').trim());
+ const detect=(pattern:RegExp)=>columns.find(h=>pattern.test(h.toLowerCase()))||'';
+ const productColumn=detect(/stockcode|product|sku|item/);
+ const products=productColumn?Array.from(new Set(rows.slice(1).map(row=>String(row?.[columns.indexOf(productColumn)]??'').trim()).filter(Boolean))).slice(0,500):[];
+ return {columns,suggested:{date:detect(/date|time|day/),product:productColumn,quantity:detect(/quantity|qty|units|demand/)},products};
 }
 type View='Command'|'Demand'|'Procurement'|'Capital'|'Research';
 const nav:{name:View;icon:any;group:string}[]=[{name:'Command',icon:LayoutDashboard,group:'OPERATIONS'},{name:'Demand',icon:Activity,group:'INTELLIGENCE'},{name:'Procurement',icon:Boxes,group:'INTELLIGENCE'},{name:'Capital',icon:Wallet,group:'INTELLIGENCE'},{name:'Research',icon:FlaskConical,group:'RESEARCH'}];
@@ -59,14 +72,14 @@ export default function Home(){
  const series=analysis?.series?.length?analysis.series:demo;
  const metrics=analysis?.metrics;
  const forecast=analysis?.forecast_metrics||[];
- const upload=async(f:File)=>{setFile(f);setAnalysis(null);setOptim(null);setCapital(null);setMultiSkuResult(null);setColumns([]);setProducts([]);setDateCol('');setProductCol('');setQtyCol('');setProduct('');setBusy(true);setNotice('Inspecting file structure…');try{if(!API)throw new Error('API connection unavailable. Check that the INVENTRA backend service is deployed.');const fd=new FormData();fd.append('file',await prepareUploadFile(f));const r=await fetch(API+'/inspect',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Could not inspect file');setColumns(j.columns);setProducts(j.products||[]);setDateCol(j.suggested.date||j.columns[0]);setProductCol(j.suggested.product||j.columns[0]);setQtyCol(j.suggested.quantity||j.columns[0]);setProduct(j.products?.[0]||'');setNotice('Dataset loaded · confirm the field mapping, then run analysis.');}catch(e:any){setFile(null);setColumns([]);setProducts([]);setDateCol('');setProductCol('');setQtyCol('');setProduct('');setAnalysis(null);setOptim(null);setCapital(null);setMultiSkuResult(null);setNotice(e instanceof Error?e.message:'Could not inspect this dataset. Check the file and try again.');}finally{setBusy(false);}};
- const baseForm=async()=>{const fd=new FormData();if(!file)throw new Error('Import a dataset first.');fd.append('file',await prepareUploadFile(file));fd.append('date_column',dateCol);fd.append('product_column',productCol);fd.append('quantity_column',qtyCol);fd.append('selected_product',product);return fd;};
+ const upload=async(f:File)=>{setFile(f);setAnalysis(null);setOptim(null);setCapital(null);setMultiSkuResult(null);setColumns([]);setProducts([]);setDateCol('');setProductCol('');setQtyCol('');setProduct('');setBusy(true);setNotice('Inspecting file locally in your browser…');try{const local=await inspectLocally(f);let j:any;if(local){j=local;}else{if(!API)throw new Error('API connection unavailable. Check that the INVENTRA backend service is deployed.');const fd=new FormData();fd.append('file',await prepareUploadFile(f));const r=await fetch(API+'/inspect',{method:'POST',body:fd});j=await r.json();if(!r.ok)throw new Error(j.detail||'Could not inspect file');}setColumns(j.columns);setProducts(j.products||[]);setDateCol(j.suggested.date||j.columns[0]);setProductCol(j.suggested.product||j.columns[0]);setQtyCol(j.suggested.quantity||j.columns[0]);setProduct(j.products?.[0]||'');setNotice('Dataset inspected locally · confirm the field mapping, then run analysis.');}catch(e:any){setFile(null);setColumns([]);setProducts([]);setDateCol('');setProductCol('');setQtyCol('');setProduct('');setAnalysis(null);setOptim(null);setCapital(null);setMultiSkuResult(null);setNotice(e instanceof Error?e.message:'Could not inspect this dataset. Check the file and try again.');}finally{setBusy(false);}};
+ const baseForm=async()=>{const fd=new FormData();if(!file)throw new Error('Import a dataset first.');fd.append('file',await prepareUploadFile(file,[dateCol,productCol,qtyCol],product));fd.append('date_column',dateCol);fd.append('product_column',productCol);fd.append('quantity_column',qtyCol);fd.append('selected_product',product);return fd;};
  const runAnalysis=async()=>{setBusy(true);setNotice('Running eight forecasting methods and rolling-origin validation…');try{const fd=await baseForm();const r=await fetch(API+'/analyze',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Analysis failed');setAnalysis(j);setView('Demand');setNotice('Analysis complete · validation results loaded from the Python engine.');}catch(e:any){setNotice(e.message);}finally{setBusy(false);}};
  const runMultiSkuStudy=async()=>{
   setBusy(true);setNotice('Running rolling-origin forecast validation across selected SKUs…');setMultiSkuResult(null);
   try{
    if(!file)throw new Error('Import a dataset first.');
-   const fd=new FormData();fd.append('file',await prepareUploadFile(file));
+   const fd=new FormData();fd.append('file',await prepareUploadFile(file,[dateCol,productCol,qtyCol]));
    fd.append('date_column',dateCol);fd.append('product_column',productCol);fd.append('quantity_column',qtyCol);
    fd.append('max_products',String(multiSkuCount));
    const r=await fetch(API+'/analyze-multiple',{method:'POST',body:fd});const j=await r.json();
