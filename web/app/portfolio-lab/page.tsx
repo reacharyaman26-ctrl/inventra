@@ -76,7 +76,7 @@ export default function PortfolioLab(){
  const inspect=async(f:File)=>{
   setFile(f);setResult(null);setBusy(true);setNotice('Inspecting product catalogue…');
   try{
-   let j:any;const local=await inspectLocally(f);if(local){j=local;}else{const fd=new FormData();fd.append('file',await uploadFile(f));const r=await fetch(API+'/inspect',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Dataset inspection failed.');}
+   let j:any;const local=await inspectLocally(f);if(local){j=local;}else{const fd=new FormData();fd.append('file',await uploadFile(f));const r=await fetch(API+'/inspect',{method:'POST',body:fd});j=await r.json();if(!r.ok)throw new Error(j.detail||'Dataset inspection failed.');}
    setColumns(j.columns||[]);setDateCol(j.suggested?.date||j.columns[0]||'');setProductCol(j.suggested?.product||j.columns[0]||'');setQtyCol(j.suggested?.quantity||j.columns[0]||'');
    const skus=(j.products||[]).slice(0,40);
    setProducts(skus.map((product:string)=>({product,unit_cost:'4',selling_price:'9',on_hand:'0',inbound_units:'0',inbound_due_days:'0',lead_time:'3',holding_cost:'0.02',salvage_value:'0',supplier_name:'',supplier_reliability:'0.95',delay_days:'2',moq:'1',capacity:'500',target_service_level:'0.95'})));
