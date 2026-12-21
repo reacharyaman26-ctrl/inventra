@@ -77,7 +77,7 @@ export function RegionProvider({ children }: { children: React.ReactNode }) {
       setCurrencyState(next);
       try { localStorage.setItem('inventra-region', JSON.stringify({ country: country.code, currency: next })); } catch { /* Storage is optional. */ }
     },
-    formatMoney: (amount, options = {}) => new Intl.NumberFormat(country.locale, { style: 'currency', currency, maximumFractionDigits: currency === 'JPY' || currency === 'KRW' ? 0 : 2, ...options }).format(amount),
+    formatMoney: (amount, options = {}) => new Intl.NumberFormat(country.locale, { style: 'currency', currency, ...options }).format(amount),
   }), [country, currency]);
 
   return <RegionContext.Provider value={value}>{children}</RegionContext.Provider>;
