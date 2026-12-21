@@ -5,7 +5,6 @@ import {ArrowLeft,Database,FileUp,Play,Download,Truck,ClipboardList,PackageCheck
 import {Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
 const MAX_UPLOAD=4*1024*1024;
-const MAX_SOURCE_UPLOAD=20*1024*1024;
 const csvCell=(value:unknown)=>'"'+String(value??'').replaceAll('"','""')+'"';
 async function gzipCsv(csv:string,name:string):Promise<File>{
  if(typeof CompressionStream==='undefined')throw new Error('Use a recent version of Chrome or Edge for compressed workbook imports.');
@@ -14,7 +13,6 @@ async function gzipCsv(csv:string,name:string):Promise<File>{
  return new File([blob],name+'.csv.gz',{type:'application/gzip'});
 }
 async function uploadFile(file:File,selectedColumns?:string[]):Promise<File>{
- if(file.size>MAX_SOURCE_UPLOAD)throw new Error('This file is larger than INVENTRA’s 20 MB browser-import limit.');
  const lower=file.name.toLowerCase();
  if(lower.endsWith('.xlsx')||lower.endsWith('.xls')){
   const XLSX:any=await import('xlsx');
