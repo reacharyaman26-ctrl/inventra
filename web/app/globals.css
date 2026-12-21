@@ -95,3 +95,18 @@
 .getting-started-foot{margin-top:13px;color:#82958a;font-size:10px;line-height:1.6}
 @media(max-width:900px){.getting-started-steps{grid-template-columns:1fr}.getting-started-step{padding:13px}}
 @media(max-width:720px){.inventra-app .topbar{align-items:flex-start;gap:12px;flex-direction:column}.inventra-app .top-actions{width:100%;display:flex;flex-wrap:wrap;gap:8px}.workspace-tools-menu{left:0;right:auto}}
+
+
+.auth-nav-actions{display:inline-flex;align-items:center;gap:9px;margin-left:5px}
+.auth-nav-link{display:inline-flex;align-items:center;justify-content:center;padding:9px 13px;border:1px solid rgba(174,202,165,.25);border-radius:9px;color:#dce9dd!important;font-size:11px;font-weight:700;white-space:nowrap}
+.auth-nav-link:hover{border-color:#c8f27a;color:#c8f27a!important}
+.auth-nav-link.primary{background:#c8f27a;color:#10170e!important;border-color:#c8f27a}
+.auth-user-button{display:inline-flex;align-items:center;min-height:36px}
+.auth-page{min-height:calc(100vh - 150px);display:grid;place-items:center;padding:56px 20px;background:radial-gradient(ellipse at 50% 0%,rgba(125,169,91,.13),transparent 42%)}
+.auth-card{width:min(100%,480px);padding:34px;border:1px solid rgba(156,192,147,.2);border-radius:20px;background:linear-gradient(145deg,rgba(19,31,22,.98),rgba(9,16,11,.98));box-shadow:0 24px 80px rgba(0,0,0,.28)}
+.auth-card h1{margin:10px 0 8px;font-size:clamp(30px,5vw,42px);letter-spacing:-1.8px}
+.auth-card p{color:#9aa99e;font-size:13px;line-height:1.7}
+.auth-card a{color:#c8f27a;text-decoration:underline;text-underline-offset:3px}
+.auth-kicker{font:500 10px 'DM Mono',monospace;letter-spacing:.16em;color:#c8f27a;text-transform:uppercase}
+.auth-setup-note{margin-top:20px;padding:14px;border:1px solid rgba(200,242,122,.2);border-radius:10px;background:rgba(200,242,122,.05);color:#c4d2c4;font-size:12px;line-height:1.7}
+@media(max-width:720px){.auth-nav-actions{display:none}.auth-card{padding:24px}}
