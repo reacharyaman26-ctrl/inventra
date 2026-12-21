@@ -4,9 +4,8 @@ import Link from 'next/link';
 import { MarketingShell } from '@/components/MarketingShell';
 import { useRegion } from '@/components/RegionProvider';
 
-function Checkout({ envKey, label }: { envKey: string; label: string }) {
-  const url = process.env[envKey];
-  return url ? <a className="mk-button" href={url} target="_blank" rel="noreferrer">{label} ↗</a> : <div><span className="mk-small">CHECKOUT NOT YET CONNECTED</span><div style={{ marginTop: 10 }}><Link className="mk-button secondary" href="/contact">Request early access</Link></div></div>;
+function Checkout({ label }: { label: string }) {
+  return <div><span className="mk-small">PAID CHECKOUT NOT YET ENABLED</span><div style={{ marginTop: 10 }}><Link className="mk-button secondary" href="/contact">{label}</Link></div></div>;
 }
 
 export default function Pricing() {
@@ -24,8 +23,8 @@ export default function Pricing() {
       </div>
       <div className="mk-pricing">
         <article className="mk-price-card"><div className="mk-small">01 / OPEN ACCESS</div><h3>Community</h3><div className="mk-price">Free</div><p>Explore INVENTRA's research workspace.</p><ul><li>Core demand analysis</li><li>Forecast comparison</li><li>Research and methodology pages</li><li>Prototype access</li></ul><Link href="/workspace" className="mk-button secondary">Open workspace ↗</Link></article>
-        <article className="mk-price-card featured"><div className="mk-small">02 / ADVANCED</div><h3>Research</h3><div className="mk-price">Early access</div><p>For analysts and researchers who need deeper experiments.</p><ul><li>Dynamic policy experiments</li><li>Portfolio and supplier analysis</li><li>Reproducibility exports</li><li>Priority feedback channel</li></ul><Checkout envKey="NEXT_PUBLIC_INVENTRA_RESEARCH_CHECKOUT_URL" label="Continue to checkout"/></article>
-        <article className="mk-price-card"><div className="mk-small">03 / ORGANISATIONS</div><h3>Team</h3><div className="mk-price">Let's talk</div><p>For organisations exploring a tailored workflow.</p><ul><li>Multi-user workflow discovery</li><li>Operational data mapping</li><li>Custom deployment discussion</li><li>Implementation scoping</li></ul><Checkout envKey="NEXT_PUBLIC_INVENTRA_TEAM_CHECKOUT_URL" label="Enquire about a team plan"/></article>
+        <article className="mk-price-card featured"><div className="mk-small">02 / ADVANCED</div><h3>Research</h3><div className="mk-price">Early access</div><p>For analysts and researchers who need deeper experiments.</p><ul><li>Dynamic policy experiments</li><li>Portfolio and supplier analysis</li><li>Reproducibility exports</li><li>Priority feedback channel</li></ul><Checkout label="Request research access"/></article>
+        <article className="mk-price-card"><div className="mk-small">03 / ORGANISATIONS</div><h3>Team</h3><div className="mk-price">Let's talk</div><p>For organisations exploring a tailored workflow.</p><ul><li>Multi-user workflow discovery</li><li>Operational data mapping</li><li>Custom deployment discussion</li><li>Implementation scoping</li></ul><Checkout label="Discuss a team plan"/></article>
       </div>
       <div className="mk-callout">Regional availability and payment methods will be confirmed before checkout is enabled. Taxes, invoices, refunds and any country-specific requirements will be shown clearly before a customer pays. No exchange-rate conversions or regional prices are being invented while commercial pricing is still being finalised.</div>
     </section>
