@@ -8,14 +8,43 @@ import '../inventra.css';
 const SystemScene=dynamic(()=>import('@/components/SystemScene'),{ssr:false,loading:()=> <div className="scene-wrap"><div className="scene-canvas"/></div>});
 const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
 const MAX_API_UPLOAD=4*1024*1024;
-async function prepareUploadFile(file:File):Promise<File>{
- if(file.name.toLowerCase().endsWith('.csv')&&typeof CompressionStream!=='undefined'){
+const MAX_SOURCE_UPLOAD=20*1024*1024;
+const csvCell=(value:unknown)=>'"'+String(value??'').replaceAll('"','""')+'"';
+async function gzipCsv(csv:string,name:string):Promise<File>{
+ if(typeof CompressionStream==='undefined')throw new Error('This browser does not support compressed uploads. Please use a recent version of Chrome or Edge.');
+ const stream=new Blob([csv]).stream().pipeThrough(new CompressionStream('gzip'));
+ const compressed=await new Response(stream).blob();
+ if(compressed.size>MAX_API_UPLOAD)throw new Error('The selected data is still larger than the secure transfer limit after compression. Try a smaller date range.');
+ return new File([compressed],name+'.csv.gz',{type:'application/gzip'});
+}
+async function prepareUploadFile(file:File,selectedColumns?:string[]):Promise<File>{
+ if(file.size>MAX_SOURCE_UPLOAD)throw new Error('This file is larger than INVENTRA’s 20 MB browser-import limit.');
+ const lower=file.name.toLowerCase();
+ if(lower.endsWith('.xlsx')||lower.endsWith('.xls')){
+  let XLSX:any;
+  try{XLSX=await import('xlsx');}catch{throw new Error('The workbook reader could not load. Refresh the page and try again.');}
+  const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
+  const firstSheet=workbook.Sheets[workbook.SheetNames[0]];
+  if(!firstSheet)throw new Error('The workbook has no readable worksheet.');
+  const rows=XLSX.utils.sheet_to_json(firstSheet,{header:1,raw:false,defval:''}) as unknown[][];
+  if(rows.length<2)throw new Error('The first worksheet does not contain a header and data rows.');
+  const headers=(rows[0]||[]).map(v=>String(v??'').trim());
+  const detect=(pattern:RegExp)=>headers.findIndex(h=>pattern.test(h.toLowerCase()));
+  const indices=selectedColumns?.length
+   ? selectedColumns.map(h=>headers.indexOf(h))
+   : [detect(/date|time|day/),detect(/stockcode|product|sku|item/),detect(/quantity|qty|units|demand/)];
+  if(indices.some(i=>i<0))throw new Error('Could not identify the date, product/SKU and quantity columns in the first worksheet.');
+  const chosen=indices.map(i=>headers[i]);
+  const csv=[chosen.map(csvCell).join(','),...rows.slice(1).map(row=>indices.map(i=>csvCell(row?.[i]??'')).join(','))].join('\n');
+  return gzipCsv(csv,file.name.replace(/\.(xlsx|xls)$/i,''));
+ }
+ if(lower.endsWith('.csv')&&typeof CompressionStream!=='undefined'){
   const stream=file.stream().pipeThrough(new CompressionStream('gzip'));
   const compressed=await new Response(stream).blob();
-  if(compressed.size>MAX_API_UPLOAD)throw new Error('This CSV is still over 4 MB after compression. Filter the dataset or export a smaller sample before uploading.');
+  if(compressed.size>MAX_API_UPLOAD)throw new Error('This CSV is still over the 4 MB transfer limit after compression. Try a smaller date range.');
   return new File([compressed],file.name+'.gz',{type:'application/gzip'});
  }
- if(file.size>MAX_API_UPLOAD)throw new Error('This Excel file is over the 4 MB transfer limit. Export the data as CSV so INVENTRA can compress it before upload.');
+ if(file.size>MAX_API_UPLOAD)throw new Error('This file needs to be a CSV or Excel workbook so INVENTRA can compress it in your browser.');
  return file;
 }
 type View='Command'|'Demand'|'Procurement'|'Capital'|'Research';

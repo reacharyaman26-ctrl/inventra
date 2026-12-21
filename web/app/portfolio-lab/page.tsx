@@ -5,13 +5,38 @@ import {ArrowLeft,Database,FileUp,Play,Download,Truck,ClipboardList,PackageCheck
 import {Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 const API=(process.env.NEXT_PUBLIC_INVENTRA_API_URL||'/api').replace(/\/$/,'');
 const MAX_UPLOAD=4*1024*1024;
-async function uploadFile(file:File):Promise<File>{
- if(file.name.toLowerCase().endsWith('.csv')&&typeof CompressionStream!=='undefined'){
+const MAX_SOURCE_UPLOAD=20*1024*1024;
+const csvCell=(value:unknown)=>'"'+String(value??'').replaceAll('"','""')+'"';
+async function gzipCsv(csv:string,name:string):Promise<File>{
+ if(typeof CompressionStream==='undefined')throw new Error('Use a recent version of Chrome or Edge for compressed workbook imports.');
+ const blob=await new Response(new Blob([csv]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+ if(blob.size>MAX_UPLOAD)throw new Error('The selected data is still larger than the secure transfer limit after compression. Try a smaller date range.');
+ return new File([blob],name+'.csv.gz',{type:'application/gzip'});
+}
+async function uploadFile(file:File,selectedColumns?:string[]):Promise<File>{
+ if(file.size>MAX_SOURCE_UPLOAD)throw new Error('This file is larger than INVENTRA’s 20 MB browser-import limit.');
+ const lower=file.name.toLowerCase();
+ if(lower.endsWith('.xlsx')||lower.endsWith('.xls')){
+  const XLSX:any=await import('xlsx');
+  const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
+  const sheet=workbook.Sheets[workbook.SheetNames[0]];
+  if(!sheet)throw new Error('The workbook has no readable worksheet.');
+  const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:''}) as unknown[][];
+  if(rows.length<2)throw new Error('The first worksheet does not contain a header and data rows.');
+  const headers=(rows[0]||[]).map(v=>String(v??'').trim());
+  const detect=(pattern:RegExp)=>headers.findIndex(h=>pattern.test(h.toLowerCase()));
+  const indices=selectedColumns?.length?selectedColumns.map(h=>headers.indexOf(h)):[detect(/date|time|day/),detect(/stockcode|product|sku|item/),detect(/quantity|qty|units|demand/)];
+  if(indices.some(i=>i<0))throw new Error('Could not identify the date, product/SKU and quantity columns in the first worksheet.');
+  const chosen=indices.map(i=>headers[i]);
+  const csv=[chosen.map(csvCell).join(','),...rows.slice(1).map(row=>indices.map(i=>csvCell(row?.[i]??'')).join(','))].join('\n');
+  return gzipCsv(csv,file.name.replace(/\.(xlsx|xls)$/i,''));
+ }
+ if(lower.endsWith('.csv')&&typeof CompressionStream!=='undefined'){
   const blob=await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob();
-  if(blob.size>MAX_UPLOAD)throw new Error('Compressed file exceeds the 4 MB upload limit.');
+  if(blob.size>MAX_UPLOAD)throw new Error('Compressed file exceeds the 4 MB transfer limit. Try a smaller date range.');
   return new File([blob],file.name+'.gz',{type:'application/gzip'});
  }
- if(file.size>MAX_UPLOAD)throw new Error('Excel file exceeds 4 MB. Export as CSV to enable compression.');
+ if(file.size>MAX_UPLOAD)throw new Error('This file must be CSV or Excel so INVENTRA can compress it in your browser.');
  return file;
 }
 const panel:React.CSSProperties={background:'linear-gradient(145deg,#111b14,#0d1510)',border:'1px solid #24362a',borderRadius:14,padding:18,minWidth:0};
@@ -50,7 +75,7 @@ export default function PortfolioLab(){
   if(!file||!products.length)return;
   setBusy(true);setResult(null);setNotice('Estimating product demand distributions and allocating shared working capital…');
   try{
-   const fd=new FormData();fd.append('file',await uploadFile(file));fd.append('date_column',dateCol);fd.append('product_column',productCol);fd.append('quantity_column',qtyCol);fd.append('opening_cash',cash);
+   const fd=new FormData();fd.append('file',await uploadFile(file,[dateCol,productCol,qtyCol]));fd.append('date_column',dateCol);fd.append('product_column',productCol);fd.append('quantity_column',qtyCol);fd.append('opening_cash',cash);
    fd.append('assumptions_json',JSON.stringify(products.map(p=>({product:p.product,unit_cost:Number(p.unit_cost),selling_price:Number(p.selling_price),on_hand:Number(p.on_hand),inbound_units:Number(p.inbound_units),inbound_due_days:Number(p.inbound_due_days),lead_time:Number(p.lead_time),holding_cost:Number(p.holding_cost),salvage_value:Number(p.salvage_value),supplier_name:p.supplier_name,supplier_reliability:Number(supplierEstimates.find(s=>s.supplier===p.supplier_name)?.posterior_on_time_reliability??p.supplier_reliability),delay_days:Number(supplierEstimates.find(s=>s.supplier===p.supplier_name)?Math.ceil(supplierEstimates.find(s=>s.supplier===p.supplier_name).mean_delay_if_late_days):p.delay_days),moq:Number(p.moq),capacity:Number(p.capacity),target_service_level:Number(p.target_service_level)}))));
    const r=await fetch(API+'/portfolio-optimise',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Portfolio allocation failed.');
    setResult(j);setNotice('Portfolio allocation complete. Review excluded products and assumptions before using the output.');
